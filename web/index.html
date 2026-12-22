@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#02070e">
-  <title>Trinity v2.15.0 · Media Studio</title>
+  <title>Trinity v2.80.0 · Media Studio</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%235edfff' d='M16 0l16 29H0zM16 9L8 24h16z' fill-rule='evenodd'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
@@ -52,7 +52,7 @@
           <use href="#facet" transform="rotate(120)" class="facet-2"/>
           <use href="#facet" transform="rotate(240)" class="facet-3"/>
         </svg>
-        <h1>Trinity</h1><span class="edition">v2.15.0</span>
+        <h1>Trinity</h1><span class="edition">v2.80.0</span>
       </div>
       <fieldset class="modes" id="workflows">
         <legend class="sr-only">Workflow</legend>
@@ -88,7 +88,31 @@
     <form id="editor" class="panel" aria-label="Generation settings" autocomplete="off">
       <div id="controls">
       <div class="renderer-choice">
-        <label for="renderer" class="field-title">Renderer</label>
+        <div class="row">
+          <label for="renderer" class="field-title">Renderer</label>
+          <button id="profiles-open" type="button" class="small-action" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#layers-icon"/></svg>Profiles</button>
+        </div>
+        <div id="profile-bar" hidden>
+          <div class="row"><strong id="profile-active"></strong><button id="profile-detach" class="small-action" type="button">Detach</button></div>
+          <small id="profile-model"></small>
+          <div id="profile-subject" hidden>
+            <small id="profile-method"></small>
+            <div id="guide-controls">
+              <button id="guide-open" class="secondary" type="button" aria-haspopup="dialog" aria-controls="guide-dialog"><svg class="icon" aria-hidden="true"><use href="#photo"/></svg>Preview guide</button>
+              <small id="guide-seed"></small>
+            </div>
+            <div id="profile-redraw" hidden>
+              <div class="row"><label for="subject-redraw-level">Subject redraw</label><output id="subject-redraw-value" for="subject-redraw-level">40%</output></div>
+              <input id="subject-redraw-level" type="range" min="10" max="85" step="1" value="40" aria-describedby="profile-redraw-tip">
+              <small id="profile-redraw-tip">Lower keeps more of the guide. Higher gives the prompt more influence.</small>
+            </div>
+          </div>
+          <div id="profile-blend" hidden>
+            <div class="row"><label for="color-mix">Learned colors</label><output id="color-value" for="color-mix">100%</output></div>
+            <input id="color-mix" type="range" min="0" max="100" step="1" value="100">
+            <button type="button" id="colors-open" class="secondary" aria-haspopup="dialog" aria-controls="colors-dialog"><svg class="icon" aria-hidden="true"><use href="#adjust"/></svg>Preview colors</button>
+          </div>
+        </div>
         <div class="engine-select">
         <svg aria-hidden="true" class="icon"><use href="#chip-icon"/></svg>
         <select id="renderer">
@@ -99,6 +123,7 @@
         <svg aria-hidden="true" class="icon"><use href="#arrow"/></svg>
         </div>
         <p id="workflow-detail" class="hint" hidden></p>
+        <p id="private-note" class="hint" hidden></p>
         <div id="restyle-option" hidden>
           <label><input type="checkbox" id="restyle" aria-describedby="restyle-note" disabled>AI restyle a short shot</label>
           <p id="restyle-note" class="hint"></p>
@@ -130,19 +155,30 @@
           <textarea id="prompt" rows="4" maxlength="2000" aria-describedby="char-count" required placeholder="Describe the subject, setting, lighting and style you want…"></textarea>
           <small id="char-count">0 / 2,000</small>
         </div>
+        <p id="scene-notice" role="status" aria-atomic="true" hidden>
+          <strong id="scene-label"></strong>
+          <span>Java uses presets only. Choose Local AI for custom subjects.</span>
+        </p>
       </div>
       <fieldset id="canvas-size">
         <legend class="sr-only">Aspect ratio</legend>
         <div class="row">
-          <span class="field-title">Aspect ratio</span>
+          <span class="ratio-heading"><span class="field-title">Aspect ratio</span>
+            <button type="button" class="small-action" id="swap-size" aria-label="Swap width and height" title="Swap width and height" disabled>Swap</button>
+          </span>
           <button type="button" id="edit-size" class="small-action" title="Edit output size"><span id="size">512 × 512 px</span><svg class="icon"><use href="#move-icon"/></svg></button>
         </div>
+        <p id="size-notice" class="hint" role="status" hidden></p>
         <div class="ratios">
           <button type="button" data-ratio="1:1"><span></span>1:1</button>
           <button type="button" data-ratio="3:2"><span></span>3:2</button>
           <button type="button" data-ratio="2:3"><span></span>2:3</button>
           <button type="button" data-ratio="16:9"><span></span>16:9</button>
           <button type="button" data-ratio="9:16"><span></span>9:16</button>
+        </div>
+        <div id="framing" hidden>
+          <small id="framing-note" role="status"></small>
+          <button id="match-framing" type="button" class="secondary" aria-describedby="framing-note">Match framing</button>
         </div>
       </fieldset>
       <fieldset id="movie" hidden>
@@ -165,10 +201,11 @@
           </label>
           <label class="check"><input type="checkbox" id="stabilize" checked>Reduce flicker</label>
         </div>
-        <label id="audio-block" hidden>Audio file
+        <div id="audio-block" hidden>
+          <div class="row"><label for="audio">Audio file</label><button type="button" id="remove-audio" class="small-action" hidden>Remove song</button></div>
           <input id="audio" type="file" accept="audio/mpeg,audio/mp4,audio/wav,audio/x-wav,.mp3,.m4a,.wav">
           <small>MP3, M4A or WAV · Up to 128 MiB</small>
-        </label>
+        </div>
         <p id="duration" class="hint"></p>
         <p id="audio-help" class="hint"></p>
       </fieldset>
@@ -248,22 +285,34 @@
             <button type="button" class="square" id="previous" aria-label="Previous result"><svg class="icon"><use href="#arrow"/></svg></button>
             <small id="page"></small>
             <button type="button" class="square" id="next" aria-label="Next result"><svg class="icon"><use href="#arrow"/></svg></button>
-            <button id="compare" type="button" class="secondary" aria-label="Compare with previous image" title="Compare with previous image" aria-controls="comparison" aria-pressed="false" hidden><svg class="icon" aria-hidden="true"><use href="#split-icon"/></svg><span>Compare</span></button>
+            <button id="actual-size" type="button" class="secondary" aria-label="View at 100% actual size" aria-controls="output" aria-keyshortcuts="Alt+0" title="View actual size (Alt+0)" hidden>100%</button>
+            <button id="compare" type="button" class="secondary" aria-label="Compare with another image" title="Compare with another image (Alt+C)" aria-controls="comparison compare-tools" aria-keyshortcuts="Alt+C" aria-pressed="false" hidden><svg class="icon" aria-hidden="true"><use href="#split-icon"/></svg><span>Compare</span></button>
             <a id="save-project" class="secondary" title="Save a Mnemosyne project (.mnem)" download hidden>Save project</a>
             <a id="save" class="secondary" download><svg class="icon"><use href="#download"/></svg>Save</a>
           </div>
           <button id="expand" type="button" class="square" title="Expand preview" aria-label="Expand preview" aria-pressed="false"><svg class="icon"><use href="#expand-icon"/></svg></button>
+        </div>
+        <div id="compare-tools" hidden>
+          <label for="compare-source">Left image</label>
+          <select id="compare-source" aria-controls="comparison"></select>
+          <select id="pair-zoom" aria-label="Comparison view" aria-controls="comparison" aria-keyshortcuts="Alt+0" title="Inspect both images side by side at full size or higher (Alt+0)">
+            <option value="0">Split view</option>
+            <option value="1">Pair · 100%</option>
+            <option value="2">Pair · 200%</option>
+            <option value="4">Pair · 400%</option>
+          </select>
         </div>
         <div id="stage">
           <canvas aria-hidden="true" id="fall"></canvas>
           <div id="prism" aria-hidden="true"></div>
           <div id="output"></div>
           <div id="comparison" hidden>
-            <img id="before" alt="Picture before this refinement">
+            <div id="before-frame"><img id="before" alt="Picture before this refinement"></div>
             <span id="split" aria-hidden="true"></span>
             <span id="before-label">Before</span>
             <span id="after-label">After</span>
-            <input id="compare-position" aria-label="Amount of previous image visible" type="range" min="0" max="100" step="1" value="50">
+            <input id="compare-position" aria-label="Amount of left image visible" type="range" min="0" max="100" step="1" value="50">
+            <div id="pair-pan" tabindex="0" role="region" aria-label="Linked image details. Drag or use arrows to pan both images. Plus and minus zoom, Home centers, Escape returns to split view." title="Drag to move both images · Double-click to center" hidden></div>
           </div>
           <div id="feature">
             <div>
@@ -280,18 +329,23 @@
             <div id="job-clock" hidden></div>
             <button type="button" id="cancel" class="secondary" hidden>Cancel job</button>
             <button type="button" id="edit-failed" class="secondary" hidden>Reopen prompt</button>
+            <button type="button" id="return-source" class="secondary" hidden>Return to original</button>
           </div>
         </div>
         <div class="result-caption" hidden>
           <div class="result-info">
             <button type="button" id="result-description" title="Reopen this prompt"></button>
-            <div><small id="result-meta"></small><button class="small-action" type="button" id="reuse-seed" title="Use this seed in a new job"></button></div>
+            <div><small id="result-meta"></small><button class="small-action" type="button" id="reuse-seed" title="Use this seed in a new job"></button>
+              <button class="small-action" type="button" id="reuse-draft" title="Use this prompt and seed in the current workflow">Prompt + seed</button>
+              <button class="small-action" type="button" id="recipe-open" aria-haspopup="dialog" aria-controls="recipe-review" title="Review the model and settings used for this result"><svg class="icon" aria-hidden="true"><use href="#adjust"/></svg>Settings</button>
+            </div>
           </div>
           <div id="image-actions" hidden>
             <button type="button" class="secondary" id="edit-image" title="Use as the source for Image to image"><svg class="icon"><use href="#adjust"/></svg>Edit</button>
             <button type="button" class="secondary" id="animate-image" title="Use as the source for Image to video"><svg class="icon"><use href="#animate"/></svg>Animate</button>
             <button type="button" class="secondary" id="refine-image"><svg class="icon"><use href="#wand"/></svg>Refine image</button>
           </div>
+          <button type="button" class="secondary" id="edit-video" hidden><svg class="icon" aria-hidden="true"><use href="#film"/></svg>Edit video</button>
         </div>
         <p id="preview-error" role="alert" hidden></p>
         <p id="status-live" class="sr-only" role="status"></p>
@@ -299,7 +353,11 @@
       <section id="recent" aria-labelledby="recent-label">
         <div class="row rail-head">
           <h2 id="recent-label">Prompt ideas</h2>
-          <small id="count">Choose one to fill your prompt</small>
+            <div id="history-search" hidden>
+              <input id="history-filter" type="search" maxlength="128" placeholder="Find jobs" autocomplete="off" spellcheck="false" aria-label="Find jobs by prompt, seed, status, workflow, renderer, model, training or size" aria-keyshortcuts="Alt+j" aria-controls="jobs" title="Filter this session by prompt, seed, status, workflow, renderer, model, training or size. Alt + J to focus. Esc to clear.">
+              <button id="history-clear" class="small-action" type="button" aria-label="Clear job filter" title="Clear filter" hidden><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
+            </div>
+            <small id="count" role="status">Choose one to fill your prompt</small>
           <div id="history-nav" hidden>
             <button type="button" class="square" id="older" aria-label="Scroll to newer jobs"><svg class="icon"><use href="#arrow"/></svg></button>
             <button type="button" class="square" id="newer" aria-label="Scroll to older jobs"><svg class="icon"><use href="#arrow"/></svg></button>
@@ -361,6 +419,7 @@
           </button>
         </div>
         <p id="empty" role="status" hidden></p>
+        <p id="history-none" class="hint" hidden>No matching jobs. Clear the filter or try fewer words.</p>
         <div id="jobs" tabindex="-1" hidden></div>
       </section>
     </div>
@@ -373,27 +432,265 @@
       <dt>Generate or review</dt><dd><kbd>Ctrl</kbd> + <kbd>Enter</kbd></dd>
       <dt>Focus prompt</dt><dd><kbd>Alt</kbd> + <kbd>P</kbd></dd>
       <dt>Expand preview</dt><dd><kbd>Alt</kbd> + <kbd>Enter</kbd></dd>
+      <dt>Actual size, paired details or fit</dt><dd><kbd>Alt</kbd> + <kbd>0</kbd></dd>
+      <dt>Inspect a detail</dt><dd>Double-click it</dd>
+      <dt>Compare finished images</dt><dd><kbd>Alt</kbd> + <kbd>C</kbd></dd>
+      <dt>Zoom paired details</dt><dd><kbd>+</kbd> <kbd>−</kbd></dd>
+      <dt>Center paired details</dt><dd><kbd>Home</kbd></dd>
+      <dt>Pan at actual size</dt><dd><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd></dd>
       <dt>Browse recent jobs</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd>
-      <dt>Close a dialog or expanded preview</dt><dd><kbd>Esc</kbd></dd>
+      <dt>Find a recent job</dt><dd><kbd>Alt</kbd> + <kbd>J</kbd></dd>
+      <dt>First or last recent job</dt><dd><kbd>Home</kbd> <kbd>End</kbd></dd>
+      <dt>Find a saved profile</dt><dd><kbd>Ctrl</kbd> + <kbd>F</kbd></dd>
+      <dt>Move from filter to profiles</dt><dd><kbd>↓</kbd> or <kbd>Enter</kbd></dd>
+      <dt>Move selected profile to top</dt><dd><kbd>Alt</kbd> + <kbd>↑</kbd></dd>
+      <dt>Rename selected profile</dt><dd><kbd>F2</kbd></dd>
+      <dt>Choose a model in Refine</dt><dd><kbd>Alt</kbd> + <kbd>M</kbd></dd>
+      <dt>Close dialog, comparison or preview</dt><dd><kbd>Esc</kbd></dd>
     </dl>
-    <small>Use the arrow keys with a recent job selected. Press ? to show these shortcuts. On a Mac, use Command in place of Ctrl.</small>
+    <small>Focus a recent job to browse the list. Profile shortcuts work inside Profiles, where Esc clears a typed filter first. Press ? in Studio for help. On a Mac, use Command in place of Ctrl.</small>
+  </dialog>
+  <dialog id="colors-dialog" aria-labelledby="colors-title" aria-describedby="colors-info">
+    <h2 id="colors-title">Preview learned colors</h2>
+    <strong id="colors-name"></strong>
+    <p id="colors-info" class="hint">Compare the same test image on this PC. No personal images or prompts are used.</p>
+    <div id="colors-pair" aria-busy="false">
+      <figure>
+        <figcaption>Before</figcaption>
+        <div class="color-sample"><img id="colors-before" alt="Original color sample" hidden></div>
+      </figure>
+      <figure>
+        <figcaption>After <span id="colors-applied"></span></figcaption>
+        <div class="color-sample"><img id="colors-after" alt="Color sample with learned tones" hidden></div>
+      </figure>
+    </div>
+    <div class="row"><label for="colors-level">Color mix</label><output for="colors-level" id="colors-value"></output></div>
+    <input id="colors-level" type="range" min="0" max="100" step="1" aria-describedby="colors-state" autofocus>
+    <small id="colors-state" role="status"></small>
+    <div class="row" id="colors-actions">
+      <button class="secondary" type="button" id="colors-close">Cancel</button>
+      <button class="secondary" type="button" id="colors-retry" hidden>Retry</button>
+      <button class="secondary" type="button" id="colors-use" disabled>Use this mix</button>
+    </div>
+  </dialog>
+  <dialog id="guide-dialog" aria-labelledby="guide-title" aria-describedby="guide-explanation">
+    <div class="row">
+      <h2 id="guide-title">Subject preview</h2>
+      <button class="secondary" type="button" id="guide-close" autofocus>Close</button>
+    </div>
+    <strong id="guide-name"></strong>
+    <div id="guide-stage" aria-busy="false">
+      <img id="guide-image" hidden alt="A preview of the composition learned from your examples">
+      <span id="guide-wait">Preparing your guide…</span>
+    </div>
+    <p id="guide-status" role="status"></p>
+    <p id="guide-explanation"></p>
+    <small>This preview stays on this computer. No file or job is created.</small>
+    <button id="guide-use" type="button" class="secondary" disabled>Use this seed</button>
+  </dialog>
+  <dialog id="profiles" aria-labelledby="profiles-title">
+    <div class="row">
+      <h2 id="profiles-title">Model profiles</h2>
+      <button class="secondary" id="profiles-close" type="button">Close</button>
+    </div>
+    <div id="profile-intro">
+      <p class="hint">Reuse a model and its settings. Your prompts and source files stay separate.</p>
+      <button id="training-open" class="small-action" type="button" aria-controls="training-help" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#layers-icon"/></svg>Training guide</button>
+    </div>
+    <div id="profile-panels">
+      <section aria-labelledby="profile-saved">
+        <div class="row"><label id="profile-saved" for="profile-list">Saved profiles</label><small id="profile-total" role="status"></small><button type="button" id="profile-refresh" class="small-action">Refresh</button></div>
+        <input id="profile-filter" type="search" autocomplete="off" maxlength="128" spellcheck="false" placeholder="Find by name, model or size" aria-label="Find profiles by name, renderer, training, model or size. Words can be in any order. Accents are optional." aria-controls="profile-list" aria-keyshortcuts="Control+f Meta+f" title="Combine words in any order, such as 512x512 local color. Accents are optional. Escape clears the filter.">
+        <select size="5" id="profile-list"></select>
+        <p class="hint" id="profile-detail"></p>
+        <div class="row" id="profile-actions">
+          <button id="profile-first" class="secondary" type="button" aria-keyshortcuts="Alt+ArrowUp" title="Move the selected profile to the top of all saved profiles (Alt + ↑)" disabled>Move to top</button>
+          <button id="profile-rename" class="secondary" type="button" aria-haspopup="dialog" aria-controls="rename-dialog" aria-keyshortcuts="F2" title="Rename selected profile (F2)">Rename</button>
+          <button id="profile-delete" class="secondary" type="button">Delete</button>
+          <button id="profile-use" class="secondary" type="button">Use profile</button>
+        </div>
+      </section>
+      <section aria-labelledby="profile-create">
+        <strong id="profile-create">Save current settings</strong>
+        <p class="hint" id="profile-summary"></p>
+        <div id="profile-update-box" hidden>
+          <button type="button" class="secondary" id="profile-update" aria-haspopup="dialog" aria-controls="settings-review" aria-describedby="update-help">Update saved settings</button>
+          <small id="update-help"></small>
+        </div>
+        <label for="profile-name">Profile name</label>
+        <input id="profile-name" type="text" maxlength="64" autocomplete="off" placeholder="Evening light">
+        <div id="variant-box" hidden>
+          <button id="profile-variant" class="secondary" type="button" aria-describedby="variant-help" aria-haspopup="dialog" aria-controls="variant-review">Save trained variation</button>
+          <small id="variant-help"></small>
+        </div>
+        <div id="profile-training">
+          <div id="profile-subject-option">
+            <label for="train-subject"><input type="checkbox" id="train-subject" aria-describedby="subject-training-help"> Learn a subject guide</label>
+            <small id="subject-training-help"></small>
+          </div>
+          <label id="profile-examples-label" for="profile-examples">Train colors (optional)</label>
+          <small id="profile-training-method"></small>
+          <small id="profile-training-limit">Mix files and recent stills, up to 12 in total. PNG or JPEG files can be up to 25 MP and 32 MiB each.</small>
+          <input type="file" id="profile-examples" accept="image/png,image/jpeg" multiple aria-describedby="profile-training-method profile-training-limit example-count">
+          <details id="recent-examples">
+            <summary>Add from Recent jobs <span id="recent-total"></span><svg class="icon chevron" aria-hidden="true"><use href="#arrow"/></svg></summary>
+            <small>Choose stills from this session. Select again to remove. Training stays on this PC and starts only after you confirm.</small>
+            <div id="recent-grid" role="group" aria-label="Recent stills for training"></div>
+          </details>
+          <div class="row">
+            <strong id="example-count" role="status"></strong>
+            <button type="button" id="profile-clear" class="small-action" hidden>Clear images</button>
+          </div>
+          <small id="example-notice" role="status" hidden></small>
+          <small id="example-missing" role="alert" hidden></small>
+          <ol id="example-list" aria-label="Training images in order" hidden></ol>
+        </div>
+        <small id="profile-inheritance" hidden>Copies the model selection only. Add new examples to learn a new look.</small>
+        <button id="profile-save" class="secondary" type="button">Save profile</button>
+      </section>
+    </div>
+    <p id="profile-status" role="status" aria-live="polite"></p>
+  </dialog>
+  <dialog id="training-help" aria-labelledby="training-title">
+    <div class="row">
+      <h2 id="training-title">Training guide</h2>
+      <button class="secondary" type="button" id="training-back" autofocus>Back to profiles</button>
+    </div>
+    <div id="training-content" tabindex="0" role="region" aria-label="Choosing and using a profile">
+      <p>Choose the model and size in Studio, then open <strong>Profiles</strong> and name your setup. What do you want to keep?</p>
+      <div id="training-options">
+        <section>
+          <h3>Settings only</h3><small>No images</small>
+          <p>Leave the examples empty and subject learning off. Save to reuse the model and settings with a different prompt or file.</p>
+        </section>
+        <section>
+          <h3>Colors and tone</h3><small>1–12 examples</small>
+          <p>For still images, add pictures with the look you want, such as warm sunsets. Leave subject learning off. Trinity learns the palette and contrast.</p>
+        </section>
+        <section>
+          <h3>Subject guide</h3><small>2–12 examples</small>
+          <p>In <strong>Text to image</strong>, turn on <strong>Learn a subject guide</strong>. Choose similar views. Use <strong>Make first</strong> to set the framing.</p>
+        </section>
+      </div>
+      <p>Add files or stills from <strong>Recent jobs</strong>. Use images you have permission to use. Check the order before confirming training.</p>
+      <h3>How a subject guide works</h3>
+      <p>A guide learns a layout and can repeat details from your examples. The underlying image model stays unchanged.</p>
+      <p><strong>Java</strong> creates the variation directly. Only size and seed matter. <strong>Local AI</strong> redraws it with your prompt. Set Computers to <strong>Local only</strong>. Lower redraw keeps more of the original layout.</p>
+      <h3>Try it before generating</h3>
+      <p>Select a saved profile and choose <strong>Use profile</strong>. Try <strong>Preview colors</strong> on a sample, or <strong>Preview guide</strong> to see the layout before redraw. Keep a composition with <strong>Use this seed</strong>. If a crop warning appears, <strong>Match framing</strong> changes only the draft size.</p>
+      <aside>
+        <strong>Private to this computer</strong>
+        <p>Training stays on the PC running Trinity. Profiles do not sync to other computers. Subject guides run locally with helpers and web search off.</p>
+        <p>To keep a second version, use the trained profile, change the settings in Studio, then return here. Enter a new name without adding images and choose <strong>Save trained variation</strong>. Each copy keeps its own training until you delete it.</p>
+      </aside>
+    </div>
+  </dialog>
+  <dialog id="variant-review" aria-labelledby="variant-title" aria-describedby="variant-warning">
+    <h2 id="variant-title">Save trained variation</h2>
+    <strong id="variant-name"></strong>
+    <p class="hint" id="variant-source"></p>
+    <p id="variant-summary"></p>
+    <p id="variant-warning">The new profile keeps its own private copy of the training on this computer, even if you delete the original. Delete each copy separately to remove it.</p>
+    <label for="variant-consent"><input type="checkbox" id="variant-consent" autocomplete="off" autofocus> Keep an independent copy of the training</label>
+    <div class="row">
+      <button type="button" class="secondary" id="variant-cancel">Cancel</button>
+      <button type="button" class="secondary" id="variant-confirm" disabled>Save variation</button>
+    </div>
+  </dialog>
+  <dialog id="recipe-review" aria-labelledby="recipe-title" aria-describedby="recipe-note">
+    <div class="row">
+      <h2 id="recipe-title">Render settings</h2>
+      <button type="button" class="secondary" id="recipe-close" autofocus>Close</button>
+    </div>
+    <div id="recipe-identity">
+      <strong id="recipe-mode"></strong>
+      <p id="recipe-engine"></p>
+      <small id="recipe-model" hidden></small>
+      <small id="recipe-training" hidden></small>
+    </div>
+    <dl id="recipe-fields"></dl>
+    <small id="recipe-private" hidden>Private result · Original media stays on this computer.</small>
+    <p id="recipe-note" class="hint"></p>
+    <p id="recipe-status" role="status" hidden></p>
+    <button type="button" class="secondary" id="recipe-load" hidden>Load settings in Studio</button>
+  </dialog>
+  <dialog id="settings-review" aria-labelledby="update-title" aria-describedby="update-model update-note">
+    <h2 id="update-title">Update saved settings</h2>
+    <strong id="update-name"></strong>
+    <small id="update-model"></small>
+    <table aria-label="Changes to the active profile">
+      <thead><tr><th scope="col">Setting</th><th scope="col">Saved</th><th scope="col">New</th></tr></thead>
+      <tbody id="update-changes"></tbody>
+    </table>
+    <p id="update-note">The model, training and profile name stay the same. This saves only the changes above. Your prompt and files stay separate.</p>
+    <div class="row">
+      <button type="button" class="secondary" id="update-cancel" autofocus>Cancel</button>
+      <button type="button" class="secondary" id="update-confirm">Save changes</button>
+    </div>
+  </dialog>
+  <dialog id="rename-dialog" aria-labelledby="rename-title" aria-describedby="rename-original">
+    <h2 id="rename-title">Rename profile</h2>
+    <p id="rename-original" class="hint"></p>
+    <form id="rename-form" autocomplete="off">
+      <label for="rename-name">New name</label>
+      <input id="rename-name" type="text" maxlength="64" required autofocus aria-describedby="rename-note">
+      <small id="rename-note" role="status">Only the name changes. Your settings and examples stay the same.</small>
+      <div class="row">
+        <button id="rename-cancel" type="button" class="secondary">Cancel</button>
+        <button id="rename-refresh" type="button" class="secondary" hidden>Refresh</button>
+        <button id="rename-submit" class="secondary" type="submit">Rename</button>
+      </div>
+    </form>
   </dialog>
   <dialog id="refinement" aria-labelledby="refine-title">
     <h2 id="refine-title">Refine image</h2>
     <p class="hint">Keep the original and render a new version without web search.</p>
     <form id="refine-form" autocomplete="off">
       <div id="refine-fields">
-        <div id="refine-original">
-          <img id="refine-preview" alt="Original picture">
-          <small id="refine-size"></small>
+        <div id="refine-reference">
+          <div id="refine-original">
+            <img id="refine-preview" alt="Original picture">
+            <small id="refine-size"></small>
+          </div>
+          <div id="subject-guide">
+            <label for="refine-guided"><input type="checkbox" id="refine-guided" aria-controls="subject-options" aria-describedby="subject-help">Add a missing subject</label>
+            <small id="subject-help">Try a 65% redraw and put the subject first. The layout may change.</small>
+            <div id="subject-options" hidden>
+              <label for="refine-subject">Main subject <small>(optional)</small></label>
+              <textarea id="refine-subject" rows="2" maxlength="2000" placeholder="A blue whale in the foreground" aria-describedby="subject-help subject-warning" disabled></textarea>
+              <div class="row"><strong id="subject-label">Full prompt</strong><small id="subject-count"></small></div>
+              <div id="subject-preview" role="region" tabindex="0" aria-labelledby="subject-label"></div>
+              <small id="subject-warning" role="status" hidden></small>
+            </div>
+          </div>
+          <div id="refine-strength">
+            <div class="row"><label for="refine-level">Refinement level</label><output id="refine-value" for="refine-level">25%</output></div>
+            <input id="refine-level" type="range" min="1" max="85" step="1" value="25" aria-describedby="refine-hint">
+            <div class="row"><small>1% · Preserve</small><small>Redraw · 85%</small></div>
+            <p id="refine-hint" class="hint"></p>
+            <div id="subject-strength" hidden>
+              <button id="subject-prior" class="secondary" type="button" aria-controls="refine-level">Use prior level</button>
+              <button id="subject-redraw" class="secondary" type="button" aria-controls="refine-level">Set to 65%</button>
+            </div>
+          </div>
         </div>
         <div id="refine-options">
+          <small id="private-refine" hidden>Private result · Local AI only. Set Computers to Local only to refine on this PC.</small>
           <label>Renderer
             <select id="refine-renderer">
               <option value="local">Local AI · SD 1.5</option>
               <option value="comfy">ComfyUI</option>
             </select>
           </label>
+          <div id="refine-profile-block" hidden>
+            <div class="row">
+              <label for="refine-profile">Model from profile <kbd>Alt M</kbd></label>
+              <button type="button" id="refine-check-model" class="small-action" hidden>Recheck</button>
+            </div>
+            <select id="refine-profile" aria-keyshortcuts="Alt+m" aria-describedby="refine-profile-note refine-model-detail"></select>
+            <small id="refine-model-detail" role="status" hidden></small>
+            <small id="refine-profile-note">Uses only the model. Training and saved settings stay off.</small>
+          </div>
           <label id="refine-checkpoint-block" hidden>Checkpoint
             <select id="refine-checkpoint"></select>
           </label>
@@ -404,6 +701,13 @@
             <label>Output size<select id="refine-dimensions" required></select></label>
             <label>Seed<input id="refine-seed" type="number" min="0" max="2147483647" step="1" placeholder="Random"></label>
           </div>
+          <div class="grid">
+            <label>Guidance<input id="refine-cfg" type="number" min="0" max="30" step="any" value="7" required></label>
+            <button id="refine-use-seed" class="secondary" type="button" aria-controls="refine-seed">Use original seed</button>
+          </div>
+          <label>Negative prompt (optional)
+            <textarea id="refine-negative" rows="1" maxlength="2000" placeholder="Details to avoid"></textarea>
+          </label>
           <div class="refine-steps">
             <label class="row">Steps<input id="refine-steps" type="number" min="1" max="80" step="1" value="20" placeholder="Default"></label>
             <div class="step-options" id="refine-presets" role="group" aria-label="Refinement step presets" data-step-target="refine-steps">
@@ -411,12 +715,6 @@
               <button type="button" data-steps="20" aria-controls="refine-steps">Balanced <b>20</b></button>
               <button type="button" data-steps="32" aria-controls="refine-steps">Detail <b>32</b></button>
             </div>
-          </div>
-          <div>
-            <div class="row"><label for="refine-level">Refinement level</label><output id="refine-value" for="refine-level">25%</output></div>
-            <input id="refine-level" type="range" min="1" max="85" step="1" value="25" aria-describedby="refine-hint">
-            <div class="row"><small>1% · Preserve</small><small>Redraw · 85%</small></div>
-            <p id="refine-hint" class="hint"></p>
           </div>
         </div>
       </div>

@@ -42,11 +42,11 @@ class StudioArtScene {
         g = frame.createGraphics();
         quality(g);
         g.scale(a.width / w, scale);
-        whale = a.has("whale", "whales", "humpback", "cetacean", "leviathan");
-        space = a.has("cosmos","cosmic","space","galaxy","galaxies","nebula","planet","planets","saturn","orbit","interstellar","astronaut","universe","celestial","deep space","solar system");
-        city = a.has("city","cityscape","skyline","downtown","urban","metropolis","skyscrapers","buildings","tokyo","cyberpunk");
-        ocean = whale || a.has("sea","ocean","beach","coast","coastal","waves","wave","marine","lighthouse","sailboat","cliffs","shore","island","seascape");
-        forest = a.has("forest","woods","woodland","woodlands","jungle","grove","pine trees");
+        whale = a.has(ScenePreset.WHALE);
+        space = a.has(ScenePreset.SPACE);
+        city = a.has(ScenePreset.CITY);
+        ocean = whale || a.has(ScenePreset.OCEAN);
+        forest = a.has(ScenePreset.FOREST);
         daylight = a.has("day","daytime","sunny","morning","spring","daylight","afternoon","noon","summer");
         aurora = a.has("aurora","northern lights","borealis","southern lights");
         dusk = a.has("sunrise","sunset","dusk","golden","sun","dawn","twilight","evening");

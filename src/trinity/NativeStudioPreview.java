@@ -22,15 +22,35 @@ final class NativeStudioPreview extends JPanel {
     private final NativeRain rain=new NativeRain();
     int phase;
     boolean actual,busy;
+    int magnification=1;
     private int offsetX,offsetY,fromX,fromY;
     private Runnable zoomAction;
+    java.util.function.DoubleConsumer seekAction;
+    private boolean scrubbing;
+    private void scrub(int x){
+        if(position>=0 && seekAction!=null && getWidth()>50)
+            seekAction.accept(Math.max(0,Math.min(1,(x-18.0)/(getWidth()-36))));
+    }
     private JButton action;
     void actions(JButton button,Runnable zoom){
         action=button;zoomAction=zoom;setLayout(null);add(button);
     }
     void actual(boolean enabled){
-        actual=enabled;offsetX=offsetY=0;
+        actual=enabled;magnification=1;offsetX=offsetY=0;
         setCursor(Cursor.getPredefinedCursor(enabled?Cursor.MOVE_CURSOR:Cursor.DEFAULT_CURSOR));repaint();
+    }
+    void panBy(int x,int y){
+        if(!actual || picture==null)return;
+        offsetX=bound(offsetX+x,picture.getWidth()*magnification-getWidth());
+        offsetY=bound(offsetY+y,picture.getHeight()*magnification-getHeight());
+        repaint();
+    }
+    void magnify(boolean more){
+        if(!actual || picture==null)return;
+        int next=more?Math.min(4,magnification*2):Math.max(1,magnification/2);
+        offsetX=offsetX*next/magnification;offsetY=offsetY*next/magnification;
+        magnification=next;
+        panBy(0,0);
     }
     @Override public void doLayout(){
         if(action!=null){
@@ -40,22 +60,46 @@ final class NativeStudioPreview extends JPanel {
         }
     }
     private static int titleY(int height){return Math.min((int)(height*.724),height-112);}
-    private static int bound(int v,int extent){int m=Math.max(0,extent/2);return Math.max(-m,Math.min(v,m));}
+    private static int bound(int v,int extent){
+        // Integer centering rounds toward zero. Keep the far edge reachable for odd sizes.
+        if(extent<=0)return 0;
+        return Math.max(-(extent+1)/2,Math.min(v,extent/2));
+    }
+    private void inspectAt(Point point){
+        if(picture==null || zoomAction==null || position>=0)return;
+        if(actual){zoomAction.run();return;}
+        int w=getWidth(),h=getHeight();
+        if(w<1 || h<1)return;
+        double scale=Math.min((double)w/picture.getWidth(),(double)h/picture.getHeight());
+        int a=Math.max(1,(int)Math.round(picture.getWidth()*scale));
+        int b=Math.max(1,(int)Math.round(picture.getHeight()*scale));
+        Rectangle image=new Rectangle((w-a)/2,(h-b)/2,a,b);
+        if(!image.contains(point))return;
+        int dx=(int)Math.round((image.getCenterX()-point.x)*picture.getWidth()/a);
+        int dy=(int)Math.round((image.getCenterY()-point.y)*picture.getHeight()/b);
+        zoomAction.run();
+        panBy(dx,dy);
+    }
     void rain(){phase=(phase+1)%1000000;if(picture==null)repaint();}
     NativeStudioPreview(){
         setOpaque(false);
         getAccessibleContext().setAccessibleName("Studio preview");
         MouseAdapter pan=new MouseAdapter(){
             @Override public void mousePressed(MouseEvent e){
+                requestFocusInWindow();
+                scrubbing=position>=0 && picture!=null && SwingUtilities.isLeftMouseButton(e)
+                    && getWidth()>50 && getHeight()>40 && e.getY()>=getHeight()-32;
+                if(scrubbing){scrub(e.getX());return;}
                 fromX=e.getX()-offsetX;fromY=e.getY()-offsetY;
             }
+            @Override public void mouseReleased(MouseEvent e){scrubbing=false;}
             @Override public void mouseDragged(MouseEvent e){
+                if(scrubbing){scrub(e.getX());return;}
                 if(!actual || picture==null)return;
-                offsetX=bound(e.getX()-fromX,picture.getWidth()-getWidth());
-                offsetY=bound(e.getY()-fromY,picture.getHeight()-getHeight());repaint();
+                panBy(e.getX()-fromX-offsetX,e.getY()-fromY-offsetY);
             }
             @Override public void mouseClicked(MouseEvent e){
-                if(e.getClickCount()==2 && SwingUtilities.isLeftMouseButton(e) && zoomAction!=null)zoomAction.run();
+                if(e.getClickCount()==2 && SwingUtilities.isLeftMouseButton(e))inspectAt(e.getPoint());
             }
         };
         addMouseListener(pan);addMouseMotionListener(pan);
@@ -97,21 +141,30 @@ final class NativeStudioPreview extends JPanel {
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         if(picture!=null){
             g.setColor(BG);g.fillRect(0,0,w,h);
-            double scale=actual?1:Math.min((double)w/picture.getWidth(),(double)h/picture.getHeight());
+            double scale=actual?magnification:Math.min((double)w/picture.getWidth(),(double)h/picture.getHeight());
             int a=Math.max(1,(int)Math.round(picture.getWidth()*scale)),b=Math.max(1,(int)Math.round(picture.getHeight()*scale));
             int x=(w-a)/2+bound(offsetX,a-w),y=(h-b)/2+bound(offsetY,b-h);
             if(picture.getColorModel().hasAlpha()){
                 g.setColor(PANEL);
-                for(int j=0;j<b;j+=14)for(int i=(j/14%2)*14;i<a;i+=28)
-                    g.fillRect(x+i,y+j,Math.min(14,a-i),Math.min(14,b-j));
+                // Bound checkerboard work by the visible region, even on large zoomed images.
+                for(int j=Math.max(0,-y/14*14);j<Math.min(b,h-y);j+=14)
+                    for(int i=Math.max(0,(-x-14)/28*28)+(j/14%2)*14;i<Math.min(a,w-x);i+=28)
+                        g.fillRect(x+i,y+j,Math.min(14,a-i),Math.min(14,b-j));
             }
+            if(actual && magnification>1)
+                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
             g.drawImage(picture,x,y,a,b,null);
+            if(actual && w>145 && h>90){
+                g.setColor(new Color(4,11,22,215));g.fillRoundRect(12,12,112,30,14,14);
+                g.setColor(FG);g.setFont(font(13,true));g.drawString((magnification*100)+"%    − / +",24,32);
+            }
             if(position>=0 && w>50 && h>40){
                 int length=w-36;
                 g.setColor(new Color(4,11,22,205));g.fillRoundRect(10,h-25,w-20,16,16,16);
                 g.setColor(EDGE);g.fillRoundRect(18,h-19,length,4,4,4);
                 int current=(int)Math.round(length*position);
                 g.setColor(MINT);g.fillRoundRect(18,h-19,current,4,4,4);g.fillOval(14+current,h-21,8,8);
+                if(hasFocus()){g.setColor(FG);g.drawRoundRect(10,h-25,w-21,16,16,16);}
             }
         }else{
             int a=Math.min(w,1900),b=Math.max(1,(int)((double)h*a/w));

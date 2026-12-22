@@ -1,6 +1,20 @@
-# Trinity v2.15.0 local API
+# Trinity v2.80.0 local API
 
-Start **Trinity** and use [http://127.0.0.1:8791](http://127.0.0.1:8791). The desktop and browser use the same local jobs and files. To launch without opening a window, run `& '.\Start Trinity v2.15.0.cmd' --no-browser` in PowerShell from this folder. Use `--browser` to open the browser interface instead of the desktop. Only one instance may use the same data folder. The optional `--port` and `--comfy-port` flags change the local ports, which default to 8791 and 8188 respectively.
+Start **Trinity** and use [http://127.0.0.1:8791](http://127.0.0.1:8791). The desktop and browser use the same local jobs and files. To launch without opening a window, run `& '.\Start Trinity v2.80.0.cmd' --no-browser` in PowerShell from this folder. Use `--browser` to open the browser interface instead of the desktop. Only one instance may use the same data folder. The optional `--port` and `--comfy-port` flags change the local ports, which default to 8791 and 8188 respectively.
+
+## Saving a model setup
+
+Completed jobs expose a session-only `recipe` of model, routing policy and the render controls applied to that job. `training` identifies the learned treatment. No input IDs, file paths, peer identities, media or learned coefficients belong to the recipe. The recorded route is the sharing policy, not the address of the rendering computer. A full profile can be reselected by matching `profile_id`, workflow, model, renderer, training type and route against current summaries.
+
+For an image-to-image refinement you can send `model_profile_id` alone instead of `profile_id`. Use a still profile with the same Local AI or ComfyUI renderer. This pins the model and sharing route. The source, prompt, guidance, seed, dimensions, steps and strength come from the refinement request. No trained color or subject model is applied. Conflicting profile fields or changed routes fail before rendering. Subject-derived source restrictions still apply.
+
+Profile summaries distinguish `training` values `none`, `color` and `subject`. For subject training explicitly set top-level `training` to `subject` and supply 2–12 images. This supports `text-to-image` at up to 1536 pixels per side on Java or Local AI with local-only routing. Check `engine.route` in `GET /api/local`. Subject profiles cannot use references, external helpers or color mixing. Java generates directly from the subject, dimensions and seed. Omit the prompt for this case. Local AI needs a prompt and accepts integer `subject_redraw` from 10 through 85 (default 40). Trinity derives a private image guide for the local model, then discards the guide. Never include the stored profile file in logs or bug reports.
+
+For a local-only image or video source, send `X-Trinity-Local-Only: 1` with the upload. Check for `private_source` set to `true` in the response before rendering. Private files can use Java, local grading or Local AI on this computer. This header cannot be combined with a training upload.
+
+Submit a profile with `revision`, `name`, `settings` and an optional `examples` array of PNG/JPEG upload IDs. Use fresh training uploads or stage copies of completed session pictures using the job's `/example` action. Send `X-Trinity-Example: 1` with each PNG or JPEG upload to isolate it from rendering and protect current source selections. Trinity consumes the staged examples during training and rejects byte-identical pictures within a batch, including copies from different sources. If a batch is interrupted, post the collected IDs to `/api/profiles/discard`. Unclaimed training uploads expire after ten minutes, with cleanup running once per minute. To save the present local model, set `renderer` to `local` and include the workflow `mode`, size, step count and guidance. To reuse a previous profile's model with different settings, put its ID in `settings.source_profile`. Color training requires its own examples. Training stores learned color coefficients locally. The API returns summaries only. A subject profile includes `guide_width` and `guide_height`, the shape of the learned grid with a longer side of 120 cells. These read-only fields indicate likely cropping when the output shape differs. Do not send them as job or profile settings.
+
+To render, load the profile settings into the ordinary job form and send its ID as `profile_id` along with the usual job fields. Exclude the profile's internal `model` and `route` keys. Values in the job form control that render. A color-trained still profile also accepts an integer `color_mix` from 0 to 100, default 100. The queue takes a snapshot of the learned look. Subject jobs and in-session derivatives carry `private_source: true`. Use the job's `/source` action to preserve local-only processing across edits, refinements and animations. Only Java, local-only Local AI and the built-in video grade can process these sources. Downloaded files imported separately have no provenance metadata. Removal after submission does not affect work already queued. A stale list revision returns 409. Refresh before retrying.
 
 ## Moving from v0.2.0
 
@@ -12,13 +26,24 @@ Start **Trinity** and use [http://127.0.0.1:8791](http://127.0.0.1:8791). The de
 
 | Request | Response |
 | --- | --- |
-| `GET /api/java` | Built-in Java renderer and workflow defaults |
+| `GET /api/java` | Built-in Java renderer and workflow defaults, including `engine.scene_terms` for offline keyword matching before submitting an illustration. |
 | `GET /api/local` | Selected model and engine availability, or helper readiness in **Helpers only** mode. Rendering may still fail for memory or driver reasons. |
 | `GET /api/health` or `GET /api/comfy` | ComfyUI availability, installed checkpoints and workflows |
 | `POST /api/uploads` | 201 with an upload `id` and `kind` |
 | `POST /api/jobs` | 202 with a queued job |
+| `GET /api/profiles` | Current revision and profile summaries with saved settings |
+| `POST /api/profiles` | Save a named setup, optionally learning colors from 1–12 stills or a subject from 2–12 |
+| `POST /api/profiles/{id}/variant` | Create an independent private variation of an existing trained profile. Supply a unique `name`, the current `revision` and `settings` as for an update below. Retains the same model, route, learned data and example count. No images are uploaded or read. Returns the updated summary. Each saved variation retains its own training until individually deleted. |
+| `POST /api/profiles/{id}/first` | Send only `revision` to move this profile to the front. Other profiles retain their relative order. Returns the updated catalog without activating any profile. A stale revision or an already-first selection returns 409. |
+| `POST /api/profiles/{id}/settings` | Supply `revision` and replacement `settings` with the existing workflow and renderer. Omit `checkpoint`, `source_profile`, `model` and `route`. Model identity and training stay fixed. Optional integer `color_mix` (0–100) or Local AI `subject_redraw` (10–85) belongs only to its matching training type. Job values take precedence. |
+| `POST /api/profiles/{id}/rename` | Supply `revision` and a unique `name`. The profile ID, model, settings and training stay intact. |
+| `POST /api/profiles/{id}/delete` | Delete with the current revision, returning an updated list |
+| `POST /api/profiles/discard` | Release up to 12 unclaimed private example IDs in `examples` after a failed upload. Does not affect ordinary media or saved profiles. |
+| `POST /api/profiles/{id}/preview` | Preview a learned subject locally with `width`, `height` and optional `seed`. Returns requested dimensions, chosen seed and a Base64 PNG in `png` at up to 480 pixels on the long side. For a color profile, send only an integer `color_mix` from 0 to 100. Returns `color_mix`, `width`, `height` and two 384 × 240 Base64 PNGs. `before_png` is a fixed calibration scene and `png` shows the same scene with the learned palette at the selected strength. Keep this response private. No job or file is created. |
+| `GET /api/profiles/{id}/health` | Check the Local AI model and sharing mode associated with this profile |
 | `GET /api/jobs` | Session history in `jobs`, newest first |
 | `GET /api/jobs/{id}` | One job with its latest `status` and `detail` |
+| `POST /api/jobs/{id}/example` | Send `{}` to stage a completed session picture for local training. Returns a temporary `id` for `examples`. This copy cannot be used as a render input. Videos, unfinished jobs and missing files are rejected. Same 32 MiB and 25 megapixel training limits as file examples. |
 | `POST /api/jobs/{id}/source` | Send `{}` to copy a result into a new validated source. |
 | `POST /api/jobs/{id}/cancel` | Send `{}` to request cancellation. Poll for the final status. |
 | `GET` or `HEAD /api/results/{id}/0` | PNG or MP4. Supports a single byte range. |

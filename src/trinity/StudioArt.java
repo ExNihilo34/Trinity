@@ -36,10 +36,11 @@ final class StudioArt {
         return frame;
     }
 
-    private static String normalize(String text) {
+    static String normalize(String text) {
         return " " + text.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim() + " ";
     }
-    boolean has(String... choices) {
+    boolean has(String... choices) {return matches(words,exclude,choices);}
+    static boolean matches(String words,String exclude,String... choices) {
         for (String choice : choices) {
             String needle = " " + choice + " ";
             if (words.contains(needle) && !exclude.contains(needle)

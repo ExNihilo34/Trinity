@@ -80,7 +80,7 @@ final class ComfyWorkflow {
         catch (Problem missing) { return Collections.emptyList(); }
     }
 
-    private static String choose(List<String> candidates, String requested, String folder) {
+    static String choose(List<String> candidates, String requested, String folder) {
         if (requested.isEmpty()) {
             for (String preferred : SD) if (candidates.contains(preferred)) return preferred;
             throw new Problem(409, "Choose an installed SD 1.5 or SDXL .safetensors file from ComfyUI models/checkpoints.");

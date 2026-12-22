@@ -24,7 +24,7 @@ final class Diffusion {
     // SHA-256 over the sorted release DLLs + sd-cli.exe, each prefixed by its name and a zero byte.
     private static final String ENGINE_SHA="27979fa2b5e849fe2175eff638bb904fb0f9f4482c0b1106b01efe0e48b003eb";
     private static final Pattern STEP=Pattern.compile("\\|\\s*(\\d{1,2})/(\\d{1,2})\\s+-");
-    private static final String INSTALL="Run Install Local AI v2.15.0.cmd in the Trinity folder to install or verify SD 1.5.";
+    private static final String INSTALL="Run Install Local AI v2.80.0.cmd in the Trinity folder to install or verify SD 1.5.";
     private static final String[] HELP={
         "Describe the subject, setting and lighting. Start with a 512 × 512 image.",
         "Keep strength low to preserve the original. Increase it to redraw more of the image.",
@@ -71,8 +71,11 @@ final class Diffusion {
         if(movie || mode.equals("image-to-image"))spec.addProperty("strength",movie?.35:.5);
         return spec;
     }
-    static JsonObject health() {
-        Path base=home(),model=selected(base);
+    static JsonObject health() { return health(null); }
+    static JsonObject health(String pinned) {
+        if(pinned!=null && (!pinned.matches("(?i)[a-z0-9][a-z0-9._ -]{0,140}\\.safetensors") || pinned.contains("..")))
+            throw new Problem(400,"Invalid profile model.");
+        Path base=home(),model=pinned==null?selected(base):base.resolve("models").resolve(pinned);
         boolean ready=installed(base,model);
         JsonArray workflows=new JsonArray();
         for(int i=0;i<StudioSpec.MODES.size();i++){

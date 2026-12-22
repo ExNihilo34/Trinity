@@ -71,6 +71,7 @@ public final class StudioTest {
         check(id.matches("[0-9a-f]{32}"),"Job accepted");
         JsonObject finished=waitFor(id,"completed");
         String source="jobs/"+id+"/source";
+        if(video)json("jobs/"+id+"/example",obj(),415);
         json(source,null,405);
         json(source,obj("path","forbidden"),400);
         JsonObject reused=json(source,obj(),201);

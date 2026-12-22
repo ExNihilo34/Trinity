@@ -138,6 +138,14 @@ final class Comfy {
             if ((Files.getFileStore(parent).getUsableSpace() >> 20) < (video ? 1024 : 512))
                 throw new Problem(507,"Free some disk space on the media drive before rendering.");
             JsonObject graph = ComfyWorkflow.build(spec, upload, http.api("/object_info", null, 12));
+            // Read the resolved checkpoint from our validated graph, including automatic selection.
+            if(!video)for(JsonElement value:graph.asMap().values()){
+                JsonObject node=value.getAsJsonObject();
+                if("CheckpointLoaderSimple".equals(str(node,"class_type",""))){
+                    spec.addProperty("resolvedCheckpoint",str(node.getAsJsonObject("inputs"),"ckpt_name",""));
+                    break;
+                }
+            }
             if (input != null) {
                 progress.accept("Sending the source to local ComfyUI.");
                 http.upload(input, upload, mime);

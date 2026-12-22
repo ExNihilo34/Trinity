@@ -143,33 +143,76 @@ final class VideoEffects {
     private static final double[] ANGLE=new double[100];
     static { for(int i=0;i<ANGLE.length;i++) ANGLE[i]=2*PI*440*pow(2,(i-69)/12.0); }
 
-    /** Absolute sample time, overlapping three-second chords, detuned pads and struck notes. */
+    private static final int RATE=48000, BAR=3*RATE, TAIL=RATE*4/5, BLOCK=2048;
+
+    // These two shapes repeat for every chord. Initialize them only if a score is requested.
+    private static final class Envelope {
+        static final double[] pad=new double[BAR+TAIL+1], bell=new double[BAR+TAIL+1];
+        static {
+            for(int i=0;i<pad.length;i++){
+                double t=i/(double)RATE;
+                double swell=sin(.5*PI*min(1,min(t,3.8-t)/.8));
+                pad[i]=swell*swell;
+                bell[i]=(1-exp(-t*80))*exp(-t*3.5);
+            }
+        }
+    }
+
+    // sin(x + d) = 2 cos(d) sin(x) - sin(x - d). Anchor each block to the
+    // absolute sample time to keep the phase continuous without accumulating drift.
+    private static void addVoice(double[] mix,int start,int count,double angle,double volume,
+                                 double[] shape,int age) {
+        int i=max(0,-age);
+        if(i>=count)return;
+        double step=angle/RATE, phase=angle*((start+i)/(double)RATE);
+        double coefficient=2*cos(step), previous=sin(phase-step), current=sin(phase);
+        for(;i<count;i++){
+            mix[i]+=volume*current*shape[age+i];
+            double next=coefficient*current-previous;
+            previous=current;
+            current=next;
+        }
+    }
+
+    /** Overlapping three-second chords, detuned stereo pads and struck notes. */
     static void score(Path output,double duration,AtomicBoolean cancelled) throws IOException {
-        int length=(int)round(duration*48000);
+        check(cancelled);
+        int length=(int)round(duration*RATE);
+        byte[] stereo=new byte[BLOCK*4];
+        double[] left=new double[BLOCK],right=new double[BLOCK],center=new double[BLOCK];
         try (OutputStream out=new BufferedOutputStream(Files.newOutputStream(output,StandardOpenOption.CREATE_NEW),65536)) {
-            for(int i=0;i<length;i++) {
-                if ((i&2047)==0) check(cancelled);
-                double t=i/48000.0,l=0,r=0;
-                int bar=i/144000;
+            for(int start=0;start<length;) {
+                check(cancelled);
+                int bar=start/BAR;
+                int count=min(BLOCK,min(length-start,(bar+1)*BAR-start));
+                Arrays.fill(left,0,count,0);
+                Arrays.fill(right,0,count,0);
+                Arrays.fill(center,0,count,0);
                 for(int j=bar-1;j<=bar;j++) {
-                    double age=t-3*j;
-                    if (age>=3.8) continue;
+                    int age=start-j*BAR;
+                    int active=min(count,BAR+TAIL-age);
+                    // At the exact release sample, match the old score's floating-point
+                    // age < 3.8 comparison. Long clips can otherwise lose a bell sample.
+                    if(active>=0 && active<count && (start+active)/(double)RATE-3*j<3.8)active++;
+                    if(active<=0)continue;
                     int[] chord=CHORDS[j&3];
-                    double env=sin(.5*PI*min(1,min(age,3.8-age)/.8));
-                    env*=env;
-                    double common=.10*sin(ANGLE[chord[0]]*t)*env;
+                    addVoice(center,start,active,ANGLE[chord[0]],.10,Envelope.pad,age);
                     for(int n=0;n<4;n++) {
-                        double phase=ANGLE[chord[n+1]]*t;
-                        l+=.032*sin(phase*.999)*env;
-                        r+=.032*sin(phase*1.001)*env;
-                        double bell=age-.75*n;
-                        if (bell>0) common+=.064*sin(ANGLE[chord[VOICES[n]]+12]*t)*(1-exp(-bell*80))*exp(-bell*3.5);
+                        addVoice(left,start,active,ANGLE[chord[n+1]]*.999,.032,Envelope.pad,age);
+                        addVoice(right,start,active,ANGLE[chord[n+1]]*1.001,.032,Envelope.pad,age);
+                        addVoice(center,start,active,ANGLE[chord[VOICES[n]]+12],.064,Envelope.bell,age-n*(BAR/4));
                     }
-                    l+=common; r+=common;
                 }
-                double gain=32767*min(1,min(t/.12,(duration-t)/.22));
-                int left=(int)round(l*gain),right=(int)round(r*gain);
-                out.write(left);out.write(left>>8);out.write(right);out.write(right>>8);
+                for(int i=0;i<count;i++) {
+                    double t=(start+i)/(double)RATE;
+                    double gain=32767*min(1,min(t/.12,(duration-t)/.22));
+                    int l=(int)round((left[i]+center[i])*gain);
+                    int r=(int)round((right[i]+center[i])*gain);
+                    stereo[4*i]=(byte)l; stereo[4*i+1]=(byte)(l>>8);
+                    stereo[4*i+2]=(byte)r; stereo[4*i+3]=(byte)(r>>8);
+                }
+                out.write(stereo,0,count*4);
+                start+=count;
             }
         }
     }

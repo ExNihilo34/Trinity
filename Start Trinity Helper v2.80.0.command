@@ -2,7 +2,7 @@
 # Standalone Mac worker. Only use an installed Java runtime. Nothing is installed or copied.
 set -u
 cd -P "$(/usr/bin/dirname "$0")" || exit 1
-jar=Trinity-v2.15.0.jar
+jar=Trinity-v2.80.0.jar
 classpath="$jar:lib/*"
 if [ ! -f "$jar" ] || [ ! -f "lib/gson-2.11.0.jar" ]; then
     echo "Keep $jar and its lib folder next to the launcher." >&2

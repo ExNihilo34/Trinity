@@ -14,7 +14,7 @@ import javax.swing.JOptionPane;
 
 /** Standalone Trinity window and its local media API. No agent services or chat database. */
 public final class Trinity implements AutoCloseable {
-    static final String VERSION="2.15.0";
+    static final String VERSION="2.80.0";
     final Path data;
     private final FileChannel lockFile;
     private final FileLock lock;
@@ -122,6 +122,8 @@ public final class Trinity implements AutoCloseable {
                 if(!StudioDoctor.check(folder,System.out))System.exit(2);
                 return;
             }
+            if(System.getProperty("trinity.data")==null && System.getProperty("trinity.profiles")==null)
+                System.setProperty("trinity.profiles",Paths.get(System.getProperty("user.home"),".trinity","profiles").toString());
             Trinity app=new Trinity(folder,port);
             Runtime.getRuntime().addShutdownHook(new Thread(app::close,"Trinity shutdown"));
             app.start();

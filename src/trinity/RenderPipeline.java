@@ -71,13 +71,22 @@ final class RenderPipeline {
         List<Path> clips=new ArrayList<>();
         Path source=original;
         boolean direct=!ai && count==1 && track==null && "silent".equals(str(spec,"sound","auto")) && !bool(spec,"stabilize",true);
-        for(int i=0;i<count;i++){
-            final String prefix=count>1?"Segment "+(i+1)+" of "+count+"  ·  ":"";
+        // Java draws every frame from the same still and absolute camera timeline.
+        // Share one decode and encoder across whole adjacent segments, retaining
+        // the existing 81-frame limit per worker. ComfyUI needs a fresh anchor
+        // and seed for every segment, so its requests stay independent.
+        int perWorker=ai || frames<2 ? 1 : Math.max(1,80/(frames-1));
+        for(int i=0;i<count;i+=perWorker){
+            int group=Math.min(perWorker,count-i);
+            final String prefix=count==1?"":(group==1?"Segment "+(i+1):
+                    "Segments "+(i+1)+"–"+(i+group))+" of "+count+"  ·  ";
             Consumer<String> status=s -> progress.accept(prefix+s);
             JsonObject segment=spec.deepCopy();
             if(ai)segment.addProperty("seed",(seed+i)&Integer.MAX_VALUE);
             else{
-                // Use a single camera path for the entire animation, including overlapping boundary frames.
+                // The shared frame is emitted only once inside a group. Video.finish
+                // drops the first frame of each subsequent group as before.
+                segment.addProperty("frames",1+group*(frames-1));
                 segment.addProperty("startFrame",i*(frames-1));
                 segment.addProperty("totalFrames",1+count*(frames-1));
             }

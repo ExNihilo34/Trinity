@@ -1,6 +1,6 @@
 Manifest-Version: 1.0
 Main-Class: trinity.Trinity
 Implementation-Title: Trinity
-Implementation-Version: 2.15.0
+Implementation-Version: 2.80.0
 Class-Path: lib/gson-2.11.0.jar lib/jcodec-0.2.5.jar 
  lib/jcodec-javase-0.2.5.jar

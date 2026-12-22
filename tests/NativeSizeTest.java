@@ -5,7 +5,9 @@ import java.awt.image.BufferedImage;
 import java.nio.file.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.imageio.ImageIO;
-import javax.swing.SwingUtilities;
+import java.awt.Component;
+import java.awt.Container;
+import javax.swing.*;
 import static trinity.Util.*;
 
 /** Offline checks. --render exercises the isolated workers at full resolution without GPU inference. */
@@ -32,7 +34,57 @@ public final class NativeSizeTest {
         check(frame.getRGB(3400,3300)!=frame.getRGB(1000,600),"Distinct output pixels");
         frame.flush();
     }
+    private static Component control(Container parent,String name){
+        for(Component c:parent.getComponents()){
+            if((c instanceof JComboBox || c instanceof JButton) &&
+                    name.equals(c.getAccessibleContext().getAccessibleName()))return c;
+            if(c instanceof Container){
+                Component found=control((Container)c,name);
+                if(found!=null)return found;
+            }
+        }
+        return null;
+    }
+    @SuppressWarnings("unchecked")
+    private static void drafts(){
+        NativeClient client=new NativeClient("http://127.0.0.1:12345/");
+        client.close(); // Renderer switches must not start a network request during this test.
+        NativeStudio studio=new NativeStudio(client);
+        JPanel root=studio.root;
+        JComboBox<String> size=(JComboBox<String>)control(root,"Dimensions");
+        JComboBox<?> renderer=(JComboBox<?>)control(root,"Renderer");
+        JComboBox<?> frames=(JComboBox<?>)control(root,"Frames");
+        JButton swap=(JButton)control(root,"Swap width and height");
+        check(!swap.isEnabled() && size.getSelectedItem().equals("512 × 512"),"Square defaults");
+        size.insertItemAt("536 × 808",size.getItemCount()-1);
+        size.setSelectedItem("536 × 808");swap.doClick(0);
+        check(size.getSelectedItem().equals("808 × 536"),"Swapping custom dimensions");
+        ((JButton)control(root,"Image to image")).doClick(0);
+        size.setSelectedItem("512 × 768");
+        ((JButton)control(root,"Text to image")).doClick(0);
+        check(size.getSelectedItem().equals("808 × 536"),"Text draft restored");
+        renderer.setSelectedIndex(0);size.setSelectedItem("3840 × 2160");swap.doClick(0);
+        check(size.getSelectedItem().equals("2160 × 3840"),"Java portrait size");
+        renderer.setSelectedIndex(2);
+        check(size.getSelectedItem().equals("808 × 536"),"Java size leaked into local AI");
+        ((JButton)control(root,"Image to image")).doClick(0);
+        check(size.getSelectedItem().equals("512 × 768"),"Edit draft restored");
+        ((JButton)control(root,"Image to video")).doClick(0);
+        size.setSelectedItem("1920 × 1080");
+        renderer.setSelectedIndex(1);
+        check(size.getSelectedItem().equals("512 × 320"),"Wan default");
+        size.setSelectedItem("1024 × 640");frames.setSelectedItem(81);
+        check(size.getSelectedItem().equals("512 × 320"),"Wan fallback");
+        frames.setSelectedItem(33);
+        check(size.getSelectedItem().equals("1024 × 640"),"Temporary limit lost preferred size");
+        frames.setSelectedItem(81);size.setSelectedItem("768 × 512");frames.setSelectedItem(33);
+        check(size.getSelectedItem().equals("768 × 512"),"Explicit size ignored");
+        renderer.setSelectedIndex(2);
+        check(size.getSelectedItem().equals("1920 × 1080"),"Local animation draft lost");
+        studio.close();
+    }
     private static void controls(){
+        drafts();
         check(NativeStudio.sizeFits(4096,4096,false,false,false,33),"Java square preset");
         check(!NativeStudio.sizeFits(4096,4096,false,false,true,33),"Local still guard");
         check(!NativeStudio.sizeFits(4096,4096,false,true,false,33),"Comfy still guard");

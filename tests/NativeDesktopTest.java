@@ -110,7 +110,14 @@ public final class NativeDesktopTest {
         SwingUtilities.invokeAndWait(()->{
             check(!HighResolution.showActiveExport());
             JPanel guide=NativeStudio.shortcutGuide();
-            check(guide.getComponentCount()==22 && guide.getPreferredSize().height<500);
+            check(guide.getComponentCount()%2==0 && guide.getPreferredSize().height<500);
+            java.util.Set<String> keys=new java.util.HashSet<>();
+            for(int i=0;i<guide.getComponentCount();i+=2){
+                check(keys.add(((JLabel)guide.getComponent(i)).getText()));
+                check(!((JLabel)guide.getComponent(i+1)).getText().trim().isEmpty());
+            }
+            for(String key:new String[]{"Ctrl + H","Ctrl + Shift + P","Ctrl + Shift + I","Alt + M","F1"})
+                check(keys.contains(key));
         });
         audio();EventQueue.invokeAndWait(NativeDesktopTest::controls);
         System.out.println("Trinity desktop tests passed");

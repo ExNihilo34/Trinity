@@ -2,6 +2,7 @@ package trinity;
 
 import com.sun.net.httpserver.HttpServer;
 import java.awt.Color;
+import java.awt.event.MouseEvent;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -70,6 +71,27 @@ public final class NativeClipTest {
             clip.play(2000000000L);clip.advance(2600000000L);
             check(!clip.playing() && clip.ended() && clip.frame().getRGB(12,12)!=first);
             clip.play(3000000000L);check(clip.playing() && clip.progress()==0);
+            clip.seek(.5);check(!clip.playing() && clip.index()==6);
+            clip.seek(Double.NaN);check(clip.index()==6);
+            clip.seek(-1);check(clip.progress()==0);
+            for(int i=1;i<12;i++){clip.step(1);check(clip.index()==i);}
+            clip.seek(4);check(clip.ended() && clip.index()==11);
+            for(int i=10;i>=0;i--){clip.step(-1);check(clip.index()==i);}
+            clip.step(-1);check(clip.index()==0);
+            javax.swing.SwingUtilities.invokeAndWait(()->{
+                NativeStudioPreview pane=new NativeStudioPreview();
+                pane.setSize(436,224);pane.picture=new BufferedImage(12,12,BufferedImage.TYPE_INT_RGB);
+                final double[] sought={-1};
+                pane.seekAction=position->sought[0]=position;
+                pane.position=0;
+                pane.dispatchEvent(new MouseEvent(pane,MouseEvent.MOUSE_PRESSED,0,0,218,207,1,false,1));
+                check(sought[0]==.5);
+                pane.dispatchEvent(new MouseEvent(pane,MouseEvent.MOUSE_DRAGGED,0,0,435,207,0,false,0));
+                check(sought[0]==1);
+                pane.dispatchEvent(new MouseEvent(pane,MouseEvent.MOUSE_RELEASED,0,0,435,207,1,false,1));
+                pane.dispatchEvent(new MouseEvent(pane,MouseEvent.MOUSE_DRAGGED,0,0,218,207,0,false,0));
+                check(sought[0]==1);
+            });
             clip.release();
             movie(path,81,96);
             clip=NativeClip.load(client,"java",ID,new AtomicBoolean());

@@ -1,8 +1,8 @@
-# Trinity v2.15.0 · Local models
+# Trinity v2.80.0 · Local models
 
 Use **Models** in Trinity to choose how the **Local AI · Selected model** renderer draws an image. The library shows free space and installed models. Opening it works offline.
 
-1. If this is your first setup, run **Install Local AI v2.15.0.cmd** in the Trinity folder to install the rendering engine and the standard model.
+1. If this is your first setup, run **Install Local AI v2.80.0.cmd** in the Trinity folder to install the rendering engine and the standard model.
 2. Open **Models**. Select **Source** or the terms button to review a model in your browser. Check that its terms suit your intended use.
 3. Select **Download** and confirm the size. Keep Trinity open until the verification finishes. **Pause** keeps the partial download. See [Pause, resume and verify](MODEL-CHANGES.md).
 4. Select **Use**. Trinity checks the file and remembers your choice for future local renders. The **In use** label shows your selection. Jobs already submitted keep their original model.

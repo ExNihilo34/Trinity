@@ -1,4 +1,4 @@
-# Trinity v2.15.0 · High-resolution export
+# Trinity v2.80.0 · High-resolution export
 
 Select a finished picture or video in the desktop app. Choose **High-res export…**, then a size for the longer side. Keep **Light sharpening** off for a soft image, or try it for a little more edge contrast. Select **Export…** and choose a new file name. Trinity keeps your original.
 

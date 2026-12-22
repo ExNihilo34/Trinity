@@ -1,4 +1,4 @@
-# Trinity Helper v2.15.0 for Mac
+# Trinity Helper v2.80.0 for Mac
 
 Use the Mac as an optional rendering helper for Trinity on Windows. **Sharing starts off.** The Mac handles one still or source frame at a time using its own ComfyUI and SDXL. The Windows computer assembles the video and handles sound. Each computer uses its own memory.
 
@@ -12,7 +12,7 @@ The helper does not install software, move models, launch ComfyUI or start the W
 
 ## Connect the computers
 
-1. On the Mac, keep **Start Trinity Helper v2.15.0.command**, **Trinity-v2.15.0.jar** and the **lib** folder together. Open the command file. If it lost its executable permission during extraction, open Terminal in that folder and run `/bin/sh "./Start Trinity Helper v2.15.0.command"`.
+1. On the Mac, keep **Start Trinity Helper v2.80.0.command**, **Trinity-v2.80.0.jar** and the **lib** folder together. Open the command file. If it lost its executable permission during extraction, open Terminal in that folder and run `/bin/sh "./Start Trinity Helper v2.80.0.command"`.
 2. Look for **ComfyUI and SDXL detected**. If needed, start your existing ComfyUI and select **Check again**.
 3. Open **Computers** and select **Start sharing**. Sharing lasts one hour. Use the Tailscale IPv4 address shown on the Mac.
 4. On Windows, open Trinity’s **Computers**, enter the Mac’s address and select **Request**. On the Mac, compare the sender’s address with the Windows computer’s own Tailscale address. Select **Approve** only for a computer you recognize.
@@ -29,12 +29,12 @@ Closing **Computers** leaves sharing active. Use **Revoke** to remove one sender
 In Terminal, from the helper folder, use either command below. Neither starts a helper server or submits a render.
 
 ~~~sh
-/bin/sh "./Start Trinity Helper v2.15.0.command" --check-runtime
-/bin/sh "./Start Trinity Helper v2.15.0.command" --check-comfy
+/bin/sh "./Start Trinity Helper v2.80.0.command" --check-runtime
+/bin/sh "./Start Trinity Helper v2.80.0.command" --check-comfy
 ~~~
 
 To choose an existing Java installation for one launch, set `TRINITY_JAVA_HOME` to its home directory. For example, if Java 21 is already installed, use the following command.
 
 ~~~sh
-TRINITY_JAVA_HOME="$(/usr/libexec/java_home -F -v 21)" /bin/sh "./Start Trinity Helper v2.15.0.command"
+TRINITY_JAVA_HOME="$(/usr/libexec/java_home -F -v 21)" /bin/sh "./Start Trinity Helper v2.80.0.command"
 ~~~

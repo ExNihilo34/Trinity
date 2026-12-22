@@ -1,4 +1,4 @@
-# Trinity v2.15.0 · Refine an image
+# Trinity v2.80.0 · Refine an image
 
 **Refine image** uses a finished picture and an editable prompt to make another version. It works in both the desktop app and the optional browser view. Each pass creates a new image. Trinity keeps the original in its output folder and in Recent jobs for this session.
 
@@ -21,9 +21,15 @@ The first size follows the source picture up to 1,536 pixels on the long edge. O
 
 ## Compare or repeat
 
+If a desktop redraw fails or you cancel it, Trinity returns to the source preview. You can adjust the settings and try again. A connection interruption is different. Open **Recent jobs** to check whether your render finished before retrying.
+
+In the browser, choose **Return to original** after a cancelled or failed refinement while the source is still in Recent jobs. The unsuccessful job stays available for troubleshooting.
+
+**Use original seed** copies the source picture’s seed. Clear the field for a new variation. Recent AI stills retain their negative prompt and guidance in the same desktop session (up to 50 requests) or browser tab. You can edit both before refining. Guidance controls prompt influence. Refinement controls how much of the source is redrawn. Change one at a time to compare the effect.
+
 After a desktop refinement, click [**Compare**](examples/compare.png) or press **Ctrl+B**. Drag the line to reveal either result. The arrow keys move it in small steps. **Home** shows the new result, **End** shows the earlier picture, and **Center** restores the split. Choose **View earlier image** to branch from the previous result. Both files stay in your Library. The direct link between them lasts while both are in this session’s Recent jobs.
 
-[Compare real passes side by side](examples/Compare-refinement-v2.15.0.html) in your browser. The examples show the [original](examples/sd-landscape.png), [25%](examples/sd-pass-25.png), [65%](examples/sd-pass-65.png) and [25% followed by 35%](examples/sd-pass-25-then-35.png). The comparison opens offline and uses the original files from this folder.
+[Compare real passes side by side](examples/Compare-refinement-v2.80.0.html) in your browser. The examples show the [original](examples/sd-landscape.png), [25%](examples/sd-pass-25.png), [65%](examples/sd-pass-65.png) and [25% followed by 35%](examples/sd-pass-25-then-35.png). The comparison opens offline and uses the original files from this folder.
 
 Choose the original in Recent jobs to try another variation from the same starting point. Choose the new version to refine it again. Refining an image can change details even at low settings. Save any version you want to keep handy before closing Trinity.
 

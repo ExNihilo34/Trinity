@@ -142,11 +142,22 @@ final class NativeClient implements AutoCloseable {
         throw new Problem(400,"Choose an MP3, WAV or M4A file.");
     }
     String upload(Path file,boolean video) throws IOException {
-        return upload(file,fileType(file,video));
+        return upload(file,video,false);
+    }
+    String upload(Path file,boolean video,boolean restricted) throws IOException {
+        return upload(file,fileType(file,video),false,restricted);
     }
     String uploadAudio(Path file)throws IOException {return upload(file,audioType(file));}
-    private String upload(Path file,String type) throws IOException {
+    String uploadExample(Path file)throws IOException{return upload(file,fileType(file,false),true);}
+    private String upload(Path file,String type) throws IOException {return upload(file,type,false);}
+    private String upload(Path file,String type,boolean example) throws IOException {
+        return upload(file,type,example,false);
+    }
+    private String upload(Path file,String type,boolean example,boolean restricted) throws IOException {
         local(file);
+        if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS) || !Files.isReadable(file))
+            throw new Problem(400,type.startsWith("audio/")?"The song is unavailable. Choose the soundtrack again.":
+                    "The source is unavailable. Choose the image or video again.");
         long size=Files.size(file);
         boolean video=type.startsWith("video/");
         if (!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS) || size < 1 || size > ((video?1024L:128L)<<20))
@@ -155,10 +166,15 @@ final class NativeClient implements AutoCloseable {
         try {
             c.setRequestMethod("POST");
             c.setRequestProperty("Content-Type",type);
+            if(example)c.setRequestProperty("X-Trinity-Example","1");
+            if(restricted)c.setRequestProperty("X-Trinity-Local-Only","1");
             c.setFixedLengthStreamingMode(size);
             c.setDoOutput(true);
             try (OutputStream out = c.getOutputStream()) { Files.copy(file, out); }
-            return mediaId(json(c).getAsJsonObject());
+            JsonObject uploaded=json(c).getAsJsonObject();
+            if(restricted && !bool(uploaded,"private_source",false))
+                throw new Problem(409,"Trinity could not confirm private handling. Reopen Studio and try again.");
+            return mediaId(uploaded);
         } finally { c.disconnect(); }
     }
 

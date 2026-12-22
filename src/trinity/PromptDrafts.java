@@ -9,10 +9,9 @@ import static trinity.NativeTheme.key;
 final class PromptDrafts {
     private final JTextArea prompt;
     private final JTextField seed,negative;
-    private final UndoManager edits=new UndoManager();
+    private final UndoManager edits;
     private final Draft[] drafts=new Draft[4];
     private int current=-1;
-    private boolean previousPrivate;
 
     private static class Draft {
         final String text,seed,negative,example;
@@ -23,12 +22,17 @@ final class PromptDrafts {
     }
     PromptDrafts(JTextArea prompt,JTextField seed,JTextField negative) {
         this.prompt=prompt;this.seed=seed;this.negative=negative;
+        edits=installHistory(prompt);
+    }
+    static UndoManager installHistory(JTextArea prompt){
+        UndoManager edits=new UndoManager();
+        boolean[] previousPrivate={prompt.getDocument().getLength()>2000 || NativeClient.confidential(prompt.getText())};
         edits.setLimit(80);
         prompt.getDocument().addUndoableEditListener(e->{
             boolean sensitive=prompt.getDocument().getLength()>2000 || NativeClient.confidential(prompt.getText());
-            if(previousPrivate || sensitive)edits.discardAllEdits();
+            if(previousPrivate[0] || sensitive)edits.discardAllEdits();
             else edits.addEdit(e.getEdit());
-            previousPrivate=sensitive;
+            previousPrivate[0]=sensitive;
         });
         key(prompt,JComponent.WHEN_FOCUSED,KeyStroke.getKeyStroke("control Z"),"Undo prompt",()->{
             if(prompt.isEditable() && edits.canUndo())edits.undo();
@@ -36,6 +40,7 @@ final class PromptDrafts {
         Runnable redo=()->{if(prompt.isEditable() && edits.canRedo())edits.redo();};
         key(prompt,JComponent.WHEN_FOCUSED,KeyStroke.getKeyStroke("control Y"),"Redo prompt",redo);
         key(prompt,JComponent.WHEN_FOCUSED,KeyStroke.getKeyStroke("control shift Z"),"Redo prompt change",redo);
+        return edits;
     }
     private static String safe(String text){
         return text.length()<=2000 && !NativeClient.confidential(text)?text:"";

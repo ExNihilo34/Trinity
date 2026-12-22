@@ -1,4 +1,4 @@
-# Trinity v2.15.0 · Web references
+# Trinity v2.80.0 · Web references
 
 ## Browser workspace
 

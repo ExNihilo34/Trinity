@@ -1,4 +1,4 @@
-# Sharing work in Trinity v2.15.0
+# Sharing work in Trinity v2.80.0
 
 Open **Computers** in Trinity's top bar. The first row chooses where to render your jobs. **Help another computer** controls whether this machine accepts jobs from other people. These settings are independent.
 

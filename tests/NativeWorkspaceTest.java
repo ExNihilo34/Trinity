@@ -67,6 +67,25 @@ public final class NativeWorkspaceTest {
     }
     private static void test(BufferedImage output) throws Exception{
         NativeTheme.dialogs();
+        NativeStudioPreview inspect=new NativeStudioPreview();
+        inspect.actions(new JButton(),()->inspect.actual(!inspect.actual));
+        inspect.picture=new BufferedImage(801,200,BufferedImage.TYPE_INT_RGB);
+        inspect.picture.setRGB(600,100,Color.RED.getRGB());
+        inspect.picture.setRGB(800,100,Color.BLUE.getRGB());
+        inspect.setSize(200,120);
+        for(int y:new int[]{5,60}){
+            inspect.dispatchEvent(new java.awt.event.MouseEvent(inspect,java.awt.event.MouseEvent.MOUSE_CLICKED,
+                    0,0,150,y,2,false,java.awt.event.MouseEvent.BUTTON1));
+            check(inspect.actual==(y==60),"Letterbox click or targeted zoom");
+        }
+        BufferedImage pixels=new BufferedImage(200,120,BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics=pixels.createGraphics();
+        try{
+            inspect.paintComponent(graphics);
+            check(pixels.getRGB(100,60)==Color.RED.getRGB(),"Target off center");
+            inspect.panBy(-1000,0);inspect.paintComponent(graphics);
+            check(pixels.getRGB(199,60)==Color.BLUE.getRGB(),"Last pixel missing");
+        }finally{graphics.dispose();}
         try(NativeDesktop desktop=new NativeDesktop("http://127.0.0.1:12345/",Paths.get("examples"))){
             JPanel root=desktop.root;NativeStudio studio=desktop.studio;
             NativeStudioPreview preview=find(root,NativeStudioPreview.class,null);
@@ -110,7 +129,16 @@ public final class NativeWorkspaceTest {
                 }
             }
             button(root,"100%").doClick(0);check(preview.actual,"1:1 view");
+            for(String stroke:new String[]{"shift EQUALS","ADD","ADD","LEFT","DOWN"}){
+                Object action=preview.getInputMap().get(KeyStroke.getKeyStroke(stroke));
+                check(action!=null,"Missing inspection shortcut "+stroke);
+                preview.getActionMap().get(action).actionPerformed(null);
+            }
+            check(preview.magnification==4 && preview.picture==output,"4x view");
+            paint(root,null,740,530);
+            preview.magnify(false);check(preview.magnification==2,"2x view");
             button(root,"Fit").doClick(0);check(!preview.actual && preview.picture==output,"Fit mutated result");
+            check(preview.magnification==1,"Scale was not reset");
             check(!button(root,"Compare").isVisible(),"Unrelated result offered comparison");
             studio.linkResult(job.get("id").getAsString(),"22222222222222222222222222222222");
             studio.display(job,output);paint(root,null,740,530);

@@ -39,6 +39,17 @@ public class WorkerPoolTest {
             client.mode("remote");try{client.pin(spec());throw new AssertionError();}catch(Problem expected){}
             String request=str(first(server),"id","");
             server.approve(request);client.refresh();check(str(first(client),"state","").equals("ready"));
+            JsonObject locked=spec();client.pin(locked);
+            ProfileRender.bind(locked,obj("settings",obj("mode","text-to-image","renderer","local","model",serverAI.name,"route","remote")));
+            client.prepare(locked);
+            check(str(locked,"poolModel","").equals(serverAI.name));
+            serverAI.name=WorkerPool.SDXL;client.refresh();
+            try{client.prepare(locked);throw new AssertionError("Helper silently changed models");}
+            catch(Problem mismatch){check(mismatch.code==409);}
+            JsonObject state=StudioSpec.health();
+            client.health(state,"example.safetensors");check(!bool(state.getAsJsonObject("engine"),"online",true));
+            client.health(state,WorkerPool.SDXL);check(bool(state.getAsJsonObject("engine"),"online",false));
+            serverAI.name=clientAI.name;client.refresh();
             JsonObject ask=spec();client.pin(ask);client.prepare(ask);
             Path result=work.resolve("remote.png");
             client.render(ask,null,result,stop,s->{});

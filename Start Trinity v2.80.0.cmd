@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-if not exist "%~dp0Trinity-v2.15.0.jar" (
+if not exist "%~dp0Trinity-v2.80.0.jar" (
   echo Source checkout detected. Follow the build steps in README.md first.
   if "%~1"=="" pause
   exit /b 2
@@ -15,10 +15,10 @@ if not exist "%RUNTIME%\bin\java.exe" (
   exit /b 2
 )
 if "%~1"=="" if exist "%RUNTIME%\bin\javaw.exe" (
-  start "" "%RUNTIME%\bin\javaw.exe" -Xmx1024m -Dfile.encoding=UTF-8 -Dswing.aatext=true -Dawt.useSystemAAFontSettings=on -jar "%~dp0Trinity-v2.15.0.jar"
+  start "" "%RUNTIME%\bin\javaw.exe" -Xmx1024m -Dfile.encoding=UTF-8 -Dswing.aatext=true -Dawt.useSystemAAFontSettings=on -jar "%~dp0Trinity-v2.80.0.jar"
   exit /b
 )
-"%RUNTIME%\bin\java.exe" -Xmx1024m -Dfile.encoding=UTF-8 -Dswing.aatext=true -Dawt.useSystemAAFontSettings=on -jar "%~dp0Trinity-v2.15.0.jar" %*
+"%RUNTIME%\bin\java.exe" -Xmx1024m -Dfile.encoding=UTF-8 -Dswing.aatext=true -Dawt.useSystemAAFontSettings=on -jar "%~dp0Trinity-v2.80.0.jar" %*
 if errorlevel 1 (
   echo Check README.md for help starting Trinity.
   if "%~1"=="" pause

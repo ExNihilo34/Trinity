@@ -106,7 +106,9 @@ public final class ComfyTest {
             if (source != null) Files.write(source,movie ? MP4 : PNG);
             Path output = temp.resolve("new" + (video ? ".mp4" : ".png"));
             String prompt = "A hill with \"class_type\":\"LoadVideo\"";
-            Comfy.render(obj("mode",mode,"seed",42,"prompt",prompt),source,output,new AtomicBoolean(),s -> {});
+            JsonObject setup=obj("mode",mode,"seed",42,"prompt",prompt);
+            Comfy.render(setup,source,output,new AtomicBoolean(),s -> {});
+            if(!video)check(SD.equals(str(setup,"resolvedCheckpoint","")));
             check(Arrays.equals(Files.readAllBytes(output),video ? MP4 : PNG));
             Files.delete(output);
             check(str(inputs("CLIPTextEncode"),"text","").equals(prompt));

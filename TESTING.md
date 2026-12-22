@@ -1,18 +1,18 @@
-# Trinity v2.15.0 setup and verification
+# Trinity v2.80.0 setup and verification
 
 [Start here](README.md) · [API reference](API.md) · [Models](MODELS.md) · [Web references](WEB.md) · [Computers](COMPUTERS.md)
 
 ## Restore or move this installation
 
-1. Close any open Trinity window. Extract the entire `Trinity-v2.15.0` folder into a writable folder. Keep the launcher, JAR, `lib` and `bin` together. Keep an existing `output` folder safe when changing versions.
+1. Close any open Trinity window. Extract the entire `Trinity-v2.80.0` folder into a writable folder. Keep the launcher, JAR, `lib` and `bin` together. Keep an existing `output` folder safe when changing versions.
 2. The launcher looks for the 64-bit Java 8 Update 321 runtime in `..\java-tools\jre1.8.0_321`, then `.\jre1.8.0_321`, then `%ProgramFiles%\Java\jre1.8.0_321`. This PC uses the first location. The program backup excludes Java, model weights, ComfyUI, personal output and temporary files.
-3. Double-click **Start Trinity v2.15.0.cmd**. For optional prompt help, start Oracle Java 1.x or 2.x on port 18484 separately.
+3. Double-click **Start Trinity v2.80.0.cmd**. For optional prompt help, start Oracle Java 1.x or 2.x on port 18484 separately.
 
 The Windows application and its built-in rendering options run without Python. Video and audio processing use the supplied Windows FFmpeg tools. Keep the main API on loopback. The separate [Mac helper](MAC-HELPER.md) needs its own local ComfyUI installation and manual pairing. Java 8u321 is an archived release. See [Oracle’s archive notice](https://www.oracle.com/java/technologies/javase/javase8u211-later-archive-downloads.html).
 
 ## Read-only startup check
 
-From PowerShell in the release folder, run `& '.\Start Trinity v2.15.0.cmd' --doctor`. This checks the runtime, packaged web assets, video tool availability and disk space. It reports whether the selected AI files appear present. Model verification still runs when rendering. No media is generated and no sharing port opens.
+From PowerShell in the release folder, run `& '.\Start Trinity v2.80.0.cmd' --doctor`. This checks the runtime, packaged web assets, video tool availability and disk space. It reports whether the selected AI files appear present. Model verification still runs when rendering. No media is generated and no sharing port opens.
 
 ## First checks
 
@@ -29,7 +29,7 @@ Java stills can reach **4096 × 4096**. SD 1.5 and ComfyUI stills can reach **15
 
 ## Local Stable Diffusion
 
-The blue **SD 1.5** option uses a Windows x64 Vulkan renderer. The engine and weights live in `..\java-tools\trinity-ai` outside the release folder. For a clean installation, allow 3 GiB free beyond your rendering workspace and run **Install Local AI v2.15.0.cmd**. It uses Windows curl and checks the downloaded files against pinned SHA-256 values before installing. There is no service or startup task. No installer runs when you generate a picture. If verification fails, close Trinity, move the affected package to a safe place and run the installer again.
+The blue **SD 1.5** option uses a Windows x64 Vulkan renderer. The engine and weights live in `..\java-tools\trinity-ai` outside the release folder. For a clean installation, allow 3 GiB free beyond your rendering workspace and run **Install Local AI v2.80.0.cmd**. It uses Windows curl and checks the downloaded files against pinned SHA-256 values before installing. There is no service or startup task. No installer runs when you generate a picture. If verification fails, close Trinity, move the affected package to a safe place and run the installer again.
 
 | Download | SHA-256 |
 | --- | --- |
@@ -76,11 +76,11 @@ For a first test with the RTX 4060, choose a small image and unload Oracle's mod
 From PowerShell in the release folder, with the app closed, run the following commands.
 
 ~~~powershell
-& '.\Start Trinity v2.15.0.cmd' --check-runtime
+& '.\Start Trinity v2.80.0.cmd' --check-runtime
 .\Build.ps1 -Test
 ~~~
 
-`Build.ps1` replaces `Trinity-v2.15.0.jar`. It needs a JDK 8 compiler or a newer JDK that supports `--release 8`. Use `-Jdk` for the JDK home and `-Runtime` for a different Java 8u321 home, each containing a `bin` folder. The build checks dependency hashes and Java class version 52. With `-Test` it checks the 64-bit Java 8u321 runtime, then runs the `*Test.java` suites without optional flags. These checks use temporary data, bundled media tools, simulated models and local test servers. They do not require a GPU, public web access or a second computer.
+`Build.ps1` replaces `Trinity-v2.80.0.jar`. It needs a JDK 8 compiler or a newer JDK that supports `--release 8`. Use `-Jdk` for the JDK home and `-Runtime` for a different Java 8u321 home, each containing a `bin` folder. The build checks dependency hashes and Java class version 52. With `-Test` it checks the 64-bit Java 8u321 runtime, then runs the `*Test.java` suites without optional flags. These checks use temporary data, bundled media tools, simulated models and local test servers. They do not require a GPU, public web access or a second computer.
 
 | Test group | Checks |
 | --- | --- |
@@ -120,7 +120,7 @@ With Node.js, Playwright and a locally installed Chrome browser, run these optio
 
 ~~~powershell
 node tests/BrowserStudioTest.cjs
-node tests/BrowserLiveCheck.cjs .\Trinity-v2.15.0.jar ..\java-tools\jre1.8.0_321\bin\java.exe
+node tests/BrowserLiveCheck.cjs .\Trinity-v2.80.0.jar ..\java-tools\jre1.8.0_321\bin\java.exe
 ~~~
 
 The first uses synthetic responses to test the UI. The second launches the JAR with a temporary profile and checks all four Java workflows, downloads, project layers, history and recovery. Supply your own runtime path as the second argument. Neither test requires model weights.

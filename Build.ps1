@@ -31,7 +31,7 @@ try {
     if (!(Test-Path -LiteralPath $compiler)) { throw 'Specify a JDK with -Jdk. A runtime alone cannot compile the project.' }
     # Builds are offline. Restoring prerequisites is an explicit, separate step.
     & (Join-Path $PSScriptRoot 'Restore-Dependencies.ps1') -VerifyOnly
-    $jar = 'Trinity-v2.15.0.jar'
+    $jar = 'Trinity-v2.80.0.jar'
     $out = Join-Path ([IO.Path]::GetTempPath()) ('trinity-compile-' + [Guid]::NewGuid().ToString('N'))
     $classes = Join-Path $out 'classes'
     $testClasses = Join-Path $out 'tests'

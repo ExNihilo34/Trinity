@@ -17,6 +17,24 @@ public final class StudioArtTest {
         return Arrays.hashCode(image.getRGB(0,0,image.getWidth(),image.getHeight(),null,0,image.getWidth()));
     }
     public static void main(String[] args) throws Exception {
+        JsonObject terms=StudioSpec.health().getAsJsonObject("engine").getAsJsonObject("scene_terms");
+        verify(terms.size()==6,"Six categories of preset keywords");
+        for(String category:terms.keySet())for(com.google.gson.JsonElement word:terms.getAsJsonArray(category)){
+            String prompt=word.getAsString().toUpperCase(Locale.ROOT)+"!";
+            verify(!ScenePreset.label(prompt,"").isEmpty(),"Listed term not recognized");
+            StudioSpec.validate(obj("mode","text-to-image","renderer","java","prompt",prompt));
+        }
+        verify(ScenePreset.label("a vehicle in a spaceship","").isEmpty(),"Do not match word fragments");
+        verify(ScenePreset.label("Whale in space","whale").equals("Outer space"),"Excluded whale");
+        verify(ScenePreset.label("Space, whale, city","").equals("Whale in space"),"Scene precedence");
+        verify(ScenePreset.label("without city, waves","").equals("Coastal scene"),"Negated city");
+        verify(ScenePreset.label("Tokyo without forest","").equals("City skyline"),"Extended tags");
+        for(String subject:new String[]{"riding a spaceship","no mountains","a car","a boat at a lake"}){
+            try{
+                StudioSpec.validate(obj("mode","text-to-image","renderer","java","prompt",subject,"negative_prompt","lake"));
+                throw new AssertionError("Unrelated preset fallback");
+            }catch(Problem bad){verify(bad.code==400,"Unrecognized scene feedback");}
+        }
         String[] themes = {"Blue whale in space","Galaxy and planet","Moonlit mountain lake with aurora",
                 "Sunset over the mountains","Night forest cabin","Golden coastal lighthouse",
                 "Neon city skyline","Blue whale at sea","Sunrise over the lake","Pine forest and snow"};

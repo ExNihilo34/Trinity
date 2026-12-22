@@ -85,10 +85,18 @@ final class WorkerPool implements AutoCloseable {
     private boolean closed;
     private static int minMemory(String name){return SDXL.equals(name)?6144:3072;}
     private static boolean ready(Peer p){return !p.inbound && p.state.equals("ready") && validModel(p.model) && !p.busy && p.free>=minMemory(p.model);}
-    synchronized void health(JsonObject data){
+    synchronized String profileRoute(){return mode;}
+    synchronized String profileModel(){
+        if(!mode.equals("remote"))return backend.checkpoint();
+        for(Peer peer:peers.values())if(ready(peer))return peer.model;
+        throw new Problem(409,"Connect a ready helper before saving its model.");
+    }
+    synchronized void health(JsonObject data){health(data,null);}
+    synchronized void health(JsonObject data,String required){
+        data.getAsJsonObject("engine").addProperty("route",mode);
         if(!mode.equals("remote"))return;
         String helper="";
-        for(Peer p:peers.values())if(ready(p)){helper=p.model;break;}
+        for(Peer p:peers.values())if(ready(p) && (required==null || p.model.equals(required))){helper=p.model;break;}
         boolean available=!helper.isEmpty();
         JsonObject engine=data.getAsJsonObject("engine");
         engine.addProperty("online",available);engine.addProperty("device","Paired helper");
@@ -246,10 +254,13 @@ final class WorkerPool implements AutoCloseable {
             List<Peer> eligible=new ArrayList<>();
             for(JsonElement id:spec.getAsJsonArray("poolPeers")){
                 Peer p=peers.get(id.getAsString());
-                if(p!=null && ready(p))eligible.add(p);
+                if(p!=null && ready(p) && (!spec.has("requiredModel") ||
+                        p.model.equals(str(spec,"requiredModel",""))))eligible.add(p);
             }
             eligible.sort((a,b)->Integer.compare(b.free,a.free));
-            if(mode.equals("remote")&&eligible.isEmpty())throw new Problem(409,"No helper is ready. Check available memory in Computers.");
+            if(mode.equals("remote")&&eligible.isEmpty())throw new Problem(409,
+                    spec.has("requiredModel")?"No ready helper has the model saved in this profile.":
+                    "No helper is ready. Check available memory in Computers.");
             String model=mode.equals("remote")?eligible.get(0).model:str(spec,"poolModel","");
             JsonArray approved=new JsonArray();
             for(Peer p:eligible)if(p.model.equals(model))approved.add(p.id);

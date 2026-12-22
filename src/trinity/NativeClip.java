@@ -108,6 +108,18 @@ final class NativeClip {
     double progress(){return elapsed/(double)duration;}
     double seconds(){return duration/1e9;}
     int count(){return frames.length;}
-    BufferedImage frame(){return frames[(int)Math.min(count()-1,elapsed*count()/duration)];}
+    int index(){return (int)Math.min(count()-1,elapsed*count()/duration);}
+    BufferedImage frame(){return frames[index()];}
+    void seek(double fraction){
+        if(!Double.isFinite(fraction))return;
+        playing=false;
+        elapsed=Math.round(Math.max(0,Math.min(1,fraction))*duration);
+    }
+    void step(int delta){
+        int next=(int)Math.max(0,Math.min(count()-1,(long)index()+delta));
+        playing=false;
+        // Round up to the first whole nanosecond actually inside the requested frame.
+        elapsed=(next*duration+count()-1)/count();
+    }
     void release(){playing=false;for(BufferedImage image:frames)image.flush();}
 }

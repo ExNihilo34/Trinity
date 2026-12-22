@@ -31,6 +31,14 @@ final class NativeStudio {
     private final JButton[] workflows=new JButton[4];
     private final JComboBox<String> renderer=choice("Renderer",new String[]{"Java  ·  Scenes and effects","ComfyUI  ·  Local models","Local AI  ·  Selected model"});
     private final JComboBox<String> size=choice("Dimensions",new String[]{"512 × 512"});
+    private final JButton swap=button("Swap",false,this::swapSize);
+    final JButton matchFraming=button("Match framing",false,this::matchGuide);
+    final JLabel framingNotice=note("");
+    final JPanel framingBar=line(framingNotice,matchFraming,6);
+    // Separate draft dimensions for each workflow and renderer. A temporary Wan limit
+    // must not overwrite the user's preferred dimensions when the frame count changes.
+    private final String[][] preferredSizes=new String[3][3];
+    private boolean changingSizes;
     private String lastSize="512 × 512";
     private final JComboBox<String> checkpoint=choice("Checkpoint",new String[]{"Default checkpoint"});
     private final JComboBox<String> ideas=choice("Example prompts",new String[]{"Try an example…"});
@@ -48,9 +56,13 @@ final class NativeStudio {
         }
     };
     private final JButton attach=button("Browse",false,this::choose);
+    private final JButton detach=button("",false,this::removeSource);
     private final JCheckBox webSearch=new JCheckBox("Search web before generating");
     private final JTextArea publicQuery=text("Public reference search",2);
     private final JPanel searchBox=column(4,webSearch,publicQuery);
+    private final JLabel sceneTitle=label("",13,MINT,true);
+    private final JLabel sceneHelp=note("Presets only. Use Local AI for custom subjects.");
+    private final JPanel sceneNotice=column(2,sceneTitle,sceneHelp);
     private String searched="";
     private final JButton references=button("Web references",false,this::references);
     private final JButton refine=button("Refine with Oracle",false,this::refine);
@@ -58,6 +70,18 @@ final class NativeStudio {
     private long promptRevision;
     private final JLabel count=note("0 / 2,000");
     private final JButton rainControl=button("Pause rain",false,this::toggleRain);
+    private final JButton profiles=button("Profiles",false,this::profiles);
+    private final JButton detachProfileButton=button("Detach",false,()->{detachProfile();health();});
+    private final JLabel profileLabel=note("");
+    private final JPanel profileBar=line(profileLabel,detachProfileButton,8);
+    private JsonObject activeProfile;
+    final JButton previewSubject=button("Preview subject",false,this::showSubjectGuide);
+    private NativeSubjectPreview subjectGuide;
+    final JButton previewColor=button("Preview colors",false,this::showColorPreview);
+    private NativeColorPreview colorPreview;
+    final JSlider colorMix=new JSlider(0,100,100);
+    private final JLabel colorLabel=note("Trained color  100%");
+    private final JPanel colorBar=line(colorMix,colorLabel,9);
     private final JButton advanced=button("Advanced settings",false,this::toggleAdvanced);
     private final JPanel dimensions=panel(new BorderLayout()),description=panel(new BorderLayout());
     private final JPanel engine=panel(new BorderLayout());
@@ -75,11 +99,18 @@ final class NativeStudio {
     private NativeAdjustments.Settings adjustments=new NativeAdjustments.Settings();
     private final JLabel filename=label("",14,FG,true),sourceInfo=note(""),thumbnail=note(""),connection=note(""),kind=label("Preview",17,FG,true);
     private final JPanel attachment=surface(new BorderLayout(10,0),SIDE,11);
+    final JTextArea privateNotice=text("Private source guidance",3);
     private final JPanel motion=panel(new GridLayout(1,3,8,0));
     private final JButton edit=button("Edit",false,() -> reuse(1)),animate=button("Animate",false,() -> reuse(2));
     private final JButton refineImage=button("Refine image",true,this::refineImage);
     private final JButton compare=button("Compare",false,this::compare);
     private final java.util.LinkedHashMap<String,String> parents=new java.util.LinkedHashMap<>();
+    private final java.util.LinkedHashMap<String,NativeRefine.Tuning> tuning=new java.util.LinkedHashMap<>();
+    private int resultSeed=-1;
+    private boolean privateResult;
+    private JsonObject lastStill,returnStill;
+    private java.awt.image.BufferedImage returnPicture;
+    private String returnJob="";
     private final NativeWorkspace.Results outputs;
     private final JButton zoom=button("100%",false,this::zoom);
     private final JButton clear=button("",false,this::clearPreview);
@@ -95,12 +126,23 @@ final class NativeStudio {
         Window w=SwingUtilities.getWindowAncestor(root);
         if(root.isShowing() && (!(w instanceof Frame) || (((Frame)w).getExtendedState()&Frame.ICONIFIED)==0))preview.rain();
     });
-    private Path source;
-    private String id="",lastExample="",sourceId="",resultPrompt="",resultRenderer="";
+    /** One in-memory reference per workflow. Keep only a small thumbnail, never a full preview. */
+    private static final class SourceDraft {
+        final Path file;
+        final String result;
+        final boolean privateSource;
+        Icon icon;
+        SourceDraft(Path file,String result,Icon icon,boolean privateSource){
+            this.file=file;this.result=result;this.icon=icon;this.privateSource=privateSource;
+        }
+    }
+    private final SourceDraft[] sources=new SourceDraft[MODES.length];
+    private String id="",lastExample="",resultPrompt="",resultRenderer="";
     private boolean active,submitting,polling,video,ready,checking,available;
     private int probe,epoch;
     private int lostUpdates;
     private final PromptDrafts drafts=new PromptDrafts(prompt,seed,options.negative);
+    private final TuningDrafts tuningDrafts=new TuningDrafts();
     private long started;
 
     NativeStudio(NativeClient client) { this(client,null); }
@@ -111,12 +153,13 @@ final class NativeStudio {
             if(busy()){info("Finish or cancel the current render before opening the library.");return;}
             pause();
             try {
-                NativeLibrary.open(root,client,data,(file,target)->{
+                NativeLibrary.open(root,client,data,(file,target,localOnly)->{
                     if(busy())return;
                     clearPreview();
                     mode.setSelectedIndex(target);
-                    if(choose(file)){
-                        info("Source selected from your library. Review the prompt and settings.");
+                    if(choose(file,localOnly)){
+                        info(localOnly?"Library source stays on this computer. Review the settings.":
+                                "Sharing allowed for this file. Check the renderer and Computers before generating.");
                         prompt.requestFocusInWindow();
                     }
                 });
@@ -176,9 +219,15 @@ final class NativeStudio {
             b.setHorizontalAlignment(SwingConstants.LEFT);b.setBorder(inset(10,9));workflows[i]=b;grid.add(b);
         }
         attach.setBorder(inset(7,10));attach.setFont(font(13,true));attach.setIcon(glyph("plus",14,MINT));
+        detach.setBorder(inset(7,7));detach.setIcon(glyph("close",15,MINT));
+        detach.setToolTipText("Remove the source from this workflow and keep the file.");
+        detach.getAccessibleContext().setAccessibleName("Remove source");
         attachment.add(thumbnail,BorderLayout.WEST);
         attachment.add(column(2,filename,sourceInfo),BorderLayout.CENTER);
-        attachment.add(attach,BorderLayout.EAST);
+        attachment.add(row(3,attach,detach),BorderLayout.EAST);
+        privateNotice.setEditable(false);privateNotice.setFocusable(false);
+        privateNotice.setBackground(SIDE);privateNotice.setFont(font(13,false));privateNotice.setBorder(null);
+        privateNotice.setVisible(false);
         attachment.setTransferHandler(new TransferHandler(){
             @Override public boolean canImport(TransferSupport support){
                 return mode.getSelectedIndex()!=0 && !busy() && support.isDrop() && support.isDataFlavorSupported(DataFlavor.javaFileListFlavor);
@@ -206,26 +255,38 @@ final class NativeStudio {
         };
         promptTools.setOpaque(false);promptTools.add(references);promptTools.add(refine);
         description.add(column(8,line(section("Prompt"),count,6),input,ideas,promptTools));
-        prompt.getDocument().addDocumentListener(new javax.swing.event.DocumentListener(){
-            private void changed(){
-                promptRevision++;
-                int length=prompt.getDocument().getLength();count.setText(length+" / 2,000");
-                count.setForeground(length>2000?WARN:SOFT);
-                updateQuery();updateDraft();
+        javax.swing.event.DocumentListener words=new javax.swing.event.DocumentListener(){
+            private void changed(javax.swing.event.DocumentEvent e){
+                if(e.getDocument()==prompt.getDocument()){
+                    promptRevision++;
+                    int length=prompt.getDocument().getLength();count.setText(length+" / 2,000");
+                    count.setForeground(length>2000?WARN:SOFT);
+                    updateQuery();updateDraft();
+                }
+                updateSceneNotice();
             }
-            public void insertUpdate(javax.swing.event.DocumentEvent e){changed();}
-            public void removeUpdate(javax.swing.event.DocumentEvent e){changed();}
-            public void changedUpdate(javax.swing.event.DocumentEvent e){changed();}
-        });
+            public void insertUpdate(javax.swing.event.DocumentEvent e){changed(e);}
+            public void removeUpdate(javax.swing.event.DocumentEvent e){changed(e);}
+            public void changedUpdate(javax.swing.event.DocumentEvent e){changed(e);}
+        };
+        prompt.getDocument().addDocumentListener(words);
+        options.negative.getDocument().addDocumentListener(words);
         engine.add(column(6,line(section("Renderer"),retry,8),renderer,connection,checkpoint));
-        dimensions.add(pair(field("Size in pixels",size),field("Seed (optional)",seedField)));
+        swap.setFont(font(13,true));swap.setForeground(MINT);swap.setBorder(inset(1,9));
+        swap.setToolTipText("Swap width and height to switch between landscape and portrait.");
+        swap.getAccessibleContext().setAccessibleName("Swap width and height");
+        JLabel sizeTitle=section("Pixels");sizeTitle.setLabelFor(size);
+        dimensions.add(pair(column(6,line(sizeTitle,swap,4),size),field("Seed (optional)",seedField)));
+        framingBar.setVisible(false);
+        matchFraming.setFont(font(13,true));matchFraming.setBorder(inset(6,9));
+        key(root,JComponent.WHEN_IN_FOCUSED_WINDOW,KeyStroke.getKeyStroke("alt M"),"Match framing",this::matchGuide);
         motion.add(field("Frames",frames));motion.add(field("FPS",fps));motion.add(field("Segments",options.segments));
         for(JComboBox<Integer> c:java.util.Arrays.asList(frames,fps,options.segments))
             c.addActionListener(e -> updateDuration());
         frames.addActionListener(e -> {
             if(mode.getSelectedIndex()==2 && comfy()){
                 String previous=lastSize;
-                sizeChoices(false);
+                sizeChoices();
                 if(!lastSize.equals(previous))info("Wan’s frame limit changed the size to "+lastSize+".");
             }
         });
@@ -233,9 +294,32 @@ final class NativeStudio {
         advanced.setIcon(glyph("sliders",16,MINT));advanced.setHorizontalAlignment(SwingConstants.LEFT);
         advanced.setBorder(inset(7,8));advanced.putClientProperty("quiet",true);
         extra.add(column(10,options.presets,options.tuning,options.exclude));extra.setVisible(false);
-        JPanel form=column(14,field("Workflow",grid),options.videoMethod,attachment,options.grades,
-                description,NativeWorkspace.separator(),engine,dimensions,motion,options.duration,options.effect,options.movie,
-                advanced,extra,adjust);
+        profiles.setToolTipText("Save a model or learn colors and subjects from your pictures (Ctrl+Shift+P)");
+        profiles.setFont(font(13,true));profiles.setBorder(inset(7,9));
+        detachProfileButton.setFont(font(13,true));detachProfileButton.setBorder(inset(6,8));
+        detachProfileButton.setToolTipText("Stop applying this profile. Keep the values in the form.");
+        profileBar.setVisible(false);
+        previewSubject.setIcon(glyph("photo",16,MINT));
+        previewSubject.setFont(font(13,true));
+        previewSubject.setToolTipText("Inspect the learned guide privately without saving a picture  ·  Ctrl + Shift + I");
+        previewSubject.getAccessibleContext().setAccessibleDescription("Preview this subject on this computer. Ctrl Shift I.");
+        previewColor.setIcon(glyph("photo",16,MINT));
+        previewColor.setFont(font(13,true));
+        previewColor.setToolTipText("Compare this profile’s colors on a built-in sample  ·  Ctrl + Shift + I");
+        previewColor.getAccessibleContext().setAccessibleDescription("Preview the color mix on this computer. Ctrl Shift I.");
+        key(root,JComponent.WHEN_IN_FOCUSED_WINDOW,KeyStroke.getKeyStroke("control shift I"),"Preview training",()->{
+            if(previewSubject.isVisible() && previewSubject.isEnabled())previewSubject.doClick(0);
+            else if(previewColor.isVisible() && previewColor.isEnabled())previewColor.doClick(0);
+        });
+        colorMix.setOpaque(false);colorMix.setForeground(MINT);
+        colorMix.getAccessibleContext().setAccessibleName("Trained color mix");
+        colorMix.setToolTipText("0% keeps the generated colors. 100% applies the complete trained look.");
+        colorMix.addChangeListener(e->updateMixLabel());
+        colorBar.setVisible(false);
+        key(root,JComponent.WHEN_IN_FOCUSED_WINDOW,KeyStroke.getKeyStroke("control shift P"),"Model profiles",this::profiles);
+        JPanel form=column(14,field("Workflow",grid),options.videoMethod,attachment,privateNotice,options.grades,
+                description,NativeWorkspace.separator(),engine,dimensions,framingBar,motion,options.duration,options.effect,options.movie,
+                line(advanced,profiles,5),profileBar,colorBar,previewSubject,previewColor,extra,adjust);
         settings=scroll(form,SIDE);
         settings.setBackground(SIDE);settings.setBorder(null);
         settings.getVerticalScrollBar().setBackground(SIDE);
@@ -262,7 +346,10 @@ final class NativeStudio {
             if(preference!=null)try{Util.save(preference,obj("enabled",webSearch.isSelected()));}
             catch(IOException ex){error("The web preference applies only in this window. Check it again next time.");}
         });
-        tools.add(column(10,NativeWorkspace.separator(),searchBox,line(create,cancel,8)),BorderLayout.SOUTH);
+        // Keep the selected preset visible even when the prompt or advanced options scroll away.
+        sceneNotice.getAccessibleContext().setAccessibleName("Java scene preview");
+        sceneTitle.setIcon(glyph("photo",15,MINT));sceneTitle.setIconTextGap(7);
+        tools.add(column(10,NativeWorkspace.separator(),searchBox,sceneNotice,line(create,cancel,8)),BorderLayout.SOUTH);
         JPanel output=surface(new BorderLayout(0,13),SIDE,15);
         JButton history=button("Recent jobs",false,this::recent);
         history.setIcon(glyph("history",15,MINT));
@@ -274,14 +361,30 @@ final class NativeStudio {
             b.setBorder(inset(7,6));b.setFont(font(13,true));b.putClientProperty("quiet",true);
         }
         rainControl.setToolTipText("Pause or resume the decorative rain in the empty preview.");
-        history.setToolTipText("Open an earlier result from this session.");
+        history.setToolTipText("View a job, inspect settings or reuse its prompt and seed  ·  Ctrl + H");
+        key(root,JComponent.WHEN_IN_FOCUSED_WINDOW,KeyStroke.getKeyStroke("control H"),"Recent jobs",this::recent);
         JPanel actions=panel(new FlowLayout(FlowLayout.RIGHT,4,0));
         actions.add(rainControl);actions.add(zoom);actions.add(history);actions.add(clear);
         output.add(NativeWorkspace.previewHeader(kind,actions,history),BorderLayout.NORTH);
         preview.actions(suggestion,this::zoom);
         preview.setTransferHandler(attachment.getTransferHandler());
         preview.setFocusable(true);
-        key(preview,JComponent.WHEN_FOCUSED,KeyStroke.getKeyStroke("SPACE"),"Zoom",this::zoom);
+        key(preview,JComponent.WHEN_FOCUSED,KeyStroke.getKeyStroke("SPACE"),"Zoom or play",()->{
+            if(clip==null)zoom();else togglePlayback();
+        });
+        preview.seekAction=this::seekClip;
+        key(preview,JComponent.WHEN_FOCUSED,KeyStroke.getKeyStroke("LEFT"),"Previous frame",()->stepClip(-1));
+        key(preview,JComponent.WHEN_FOCUSED,KeyStroke.getKeyStroke("RIGHT"),"Next frame",()->stepClip(1));
+        key(preview,JComponent.WHEN_FOCUSED,KeyStroke.getKeyStroke("HOME"),"Start or center",()->{
+            if(clip!=null)seekClip(0);else if(preview.actual){preview.actual(true);controls();}
+        });
+        key(preview,JComponent.WHEN_FOCUSED,KeyStroke.getKeyStroke("UP"),"Pan up",()->preview.panBy(0,48));
+        key(preview,JComponent.WHEN_FOCUSED,KeyStroke.getKeyStroke("DOWN"),"Pan down",()->preview.panBy(0,-48));
+        for(String stroke:new String[]{"EQUALS","shift EQUALS","ADD","MINUS","SUBTRACT"}){
+            boolean more=!stroke.equals("MINUS") && !stroke.equals("SUBTRACT");
+            key(preview,JComponent.WHEN_FOCUSED,KeyStroke.getKeyStroke(stroke),"Inspect "+stroke,()->magnify(more));
+        }
+        key(preview,JComponent.WHEN_FOCUSED,KeyStroke.getKeyStroke("END"),"Video end",()->seekClip(1));
         status.setBorder(null);
         statusIcon.setVerticalAlignment(SwingConstants.TOP);
         statusIcon.setBorder(BorderFactory.createEmptyBorder(2,0,0,0));
@@ -309,18 +412,19 @@ final class NativeStudio {
         output.add(column(11,progress,feedback,playbackActions,outputs),BorderLayout.SOUTH);
         root.add(NativeWorkspace.columns(tools,output),BorderLayout.CENTER);
         renderer.setSelectedIndex(2);
-        mode.addActionListener(e -> setup());
+        mode.addActionListener(e -> {detachProfile();setup();});
         renderer.addActionListener(e -> {
             if(configuring)return;
+            detachProfile();tuningDrafts.save(options);
             promptRevision++;
-            if(mode.getSelectedIndex()<3)sizeChoices(mode.getSelectedIndex()<2 && (local() || comfy()));
-            if(mode.getSelectedIndex()==2)options.strength.setSelectedItem("35%");
-            options.steps.setSelectedItem(local()?(mode.getSelectedIndex()==2?12:16):20);
+            if(mode.getSelectedIndex()<3)sizeChoices();
+            loadTuning();
             configure();health();
         });
         options.treatment.addActionListener(e -> {
             if(configuring || mode.getSelectedIndex()!=3)return;
-            options.strength.setSelectedItem(options.local()?"35%":options.ai()?"40%":"80%");
+            detachProfile();
+            tuningDrafts.save(options);loadTuning();
             configure();health();
         });
         ideas.addActionListener(e -> {
@@ -352,7 +456,10 @@ final class NativeStudio {
             {"F5","Check the renderer"},{"Space","Zoom a focused preview"},
             {"Ctrl + B","Compare a refinement"},{"Ctrl + S","Save a copy"},
             {"Ctrl + G","Browse the library"},{"Ctrl + Shift + O","Open the output folder"},
-            {"F1","Show this guide"}
+            {"Ctrl + H","Review jobs, prompts and settings"},
+            {"Ctrl + Shift + P","Open model profiles"},
+            {"Ctrl + Shift + I","Preview learned colors or subject"},
+            {"Alt + M","Match subject framing"},{"F1","Show this guide"}
         };
         for(String[] entry:entries){
             list.add(label(entry[0],14,MINT,true));
@@ -409,48 +516,120 @@ final class NativeStudio {
         return w>=64 && h>=64 && w<=edge && h<=edge && w%step==0 && h%step==0
                 && (!video || StudioSpec.motionFits(comfy,w,h,count));
     }
-    private void sizeChoices(boolean reset){
+    private void sizeChoices(){
         boolean video=mode.getSelectedIndex()==2;
         int count=(Integer)frames.getSelectedItem();
         DefaultComboBoxModel<String> choices=new DefaultComboBoxModel<>();
-        for(int[] p:PRESETS)if(sizeFits(p[0],p[1],video,comfy(),local(),count))
+        for(int[] p:PRESETS)if(sizeFits(p[0],p[1],video,comfy(),local() || subject(),count))
             choices.addElement(p[0]+" × "+p[1]);
-        String[] previous=lastSize.split(" × ");
-        if(reset || !sizeFits(Integer.parseInt(previous[0]),Integer.parseInt(previous[1]),video,comfy(),local(),count))
-            lastSize=video?"512 × 320":comfy()?"1024 × 1024":"512 × 512";
+        String saved=preferredSizes[mode.getSelectedIndex()][renderer.getSelectedIndex()];
+        lastSize=video?"512 × 320":comfy()?"1024 × 1024":"512 × 512";
+        if(saved!=null){
+            String[] dimensions=saved.split(" × ");
+            if(sizeFits(Integer.parseInt(dimensions[0]),Integer.parseInt(dimensions[1]),video,comfy(),local() || subject(),count))
+                lastSize=saved;
+        }
         if(choices.getIndexOf(lastSize)<0)choices.addElement(lastSize);
         choices.addElement("Custom size…");
         choices.setSelectedItem(lastSize);
-        size.setModel(choices);
+        changingSizes=true;
+        try{size.setModel(choices);}finally{changingSizes=false;}
+        updateSwap();
         size.setToolTipText(video?StudioSpec.motionLimit(comfy()):
-                "Maximum "+StudioSpec.maxEdge(false,comfy(),local())+" pixels on each side.");
+                "Maximum "+StudioSpec.maxEdge(false,comfy(),local() || subject())+" pixels on each side.");
+    }
+    private void updateSwap(){
+        String[] sides=lastSize.split(" × ");
+        swap.setEnabled(!sides[0].equals(sides[1]));
+        updateFraming();
+    }
+    /** A center crop retains the smaller of the two aspect-ratio quotients. */
+    static final class Framing {
+        final int crop;
+        final String size;
+        Framing(int guideW,int guideH,int width,int height){
+            double guide=guideW/(double)guideH,output=width/(double)height;
+            crop=(int)Math.round(100*(1-Math.min(guide/output,output/guide)));
+            int edge=Math.max(width,height);
+            int shorter=Math.max(64,8*(int)Math.round(edge*Math.min(guideW,guideH)/(8.0*Math.max(guideW,guideH))));
+            size=guideW>=guideH?edge+" × "+shorter:shorter+" × "+edge;
+        }
+    }
+    private Framing framing(){
+        if(!subject() || mode.getSelectedIndex()!=0 || comfy() || !bool(activeProfile,"trained",false))return null;
+        int guideW=num(activeProfile,"guide_width",0),guideH=num(activeProfile,"guide_height",0);
+        if(Math.min(guideW,guideH)<30 || Math.max(guideW,guideH)!=120)return null;
+        String[] sides=lastSize.split(" × ");
+        int width=Integer.parseInt(sides[0]),height=Integer.parseInt(sides[1]);
+        if(!sizeFits(width,height,false,false,true,1))return null;
+        return new Framing(guideW,guideH,width,height);
+    }
+    private void updateFraming(){
+        Framing fit=framing();
+        boolean visible=fit!=null;
+        if(framingBar.isVisible()!=visible){
+            framingBar.setVisible(visible);
+            root.revalidate();
+        }
+        if(!visible){matchFraming.setEnabled(false);return;}
+        boolean differs=!lastSize.equals(fit.size);
+        boolean warn=fit.crop>=5;
+        String summary=warn?"≈ "+fit.crop+"% cropped":differs?"Close to guide":"Framing matched";
+        String tip="Estimated crop of the learned guide at "+lastSize+" px is "+fit.crop+"%. "+
+                (differs?"Change the draft to "+fit.size+" px and keep its long side. Alt + M.":
+                warn?"Choose a larger size for a closer match. Each side must be at least 64 px.":
+                "This is the closest framing at this size.");
+        framingNotice.setText(summary);framingNotice.setForeground(warn?WARN:MINT);
+        framingNotice.setToolTipText(tip);
+        matchFraming.setToolTipText(tip);
+        matchFraming.getAccessibleContext().setAccessibleDescription(tip);
+        matchFraming.setEnabled(differs && !busy() && !refining);
+    }
+    private void matchGuide(){
+        if(!matchFraming.isEnabled() || busy() || refining || changingSizes)return;
+        Framing fit=framing();
+        if(fit==null || fit.size.equals(lastSize))return;
+        preferredSizes[0][renderer.getSelectedIndex()]=fit.size;
+        sizeChoices();
+        size.requestFocusInWindow();
+        info("Draft dimensions set to "+lastSize+" px. The saved profile is unchanged.");
+    }
+    private void swapSize(){
+        if(mode.getSelectedIndex()>=3 || !swap.isEnabled())return;
+        String[] sides=lastSize.split(" × ");
+        preferredSizes[mode.getSelectedIndex()][renderer.getSelectedIndex()]=sides[1]+" × "+sides[0];
+        sizeChoices();
     }
     private void selectSize(){
+        if(changingSizes || mode.getSelectedIndex()>=3)return;
         String pick=(String)size.getSelectedItem();
         if(pick==null)return;
-        if(!"Custom size…".equals(pick)){lastSize=pick;return;}
+        if(!"Custom size…".equals(pick)){
+            lastSize=pick;
+            preferredSizes[mode.getSelectedIndex()][renderer.getSelectedIndex()]=pick;
+            updateSwap();
+            return;
+        }
         boolean video=mode.getSelectedIndex()==2;
         int step=comfy() && video?32:8;
         String[] existing=lastSize.split(" × ");
         JTextField w=NativeOptions.entry("Width",existing[0]),h=NativeOptions.entry("Height",existing[1]);
         JPanel fields=pair(field("Width",NativeOptions.box(w)),field("Height",NativeOptions.box(h)));
         fields.setPreferredSize(new Dimension(320,60));
-        JLabel notice=note("Use 64–"+StudioSpec.maxEdge(video,comfy(),local())+" pixels in multiples of "+step+".");
+        JLabel notice=note("Use 64–"+StudioSpec.maxEdge(video,comfy(),local() || subject())+" pixels in multiples of "+step+".");
         JLabel detail=note(video?StudioSpec.motionLimit(comfy()):"");
         JPanel dialog=video?stack(12,fields,notice,detail):stack(12,fields,notice);
         while(JOptionPane.showConfirmDialog(root,dialog,"Custom size",JOptionPane.OK_CANCEL_OPTION)==JOptionPane.OK_OPTION){
             try{
                 int width=Integer.parseInt(w.getText().trim()),height=Integer.parseInt(h.getText().trim());
-                if(sizeFits(width,height,video,comfy(),local(),(Integer)frames.getSelectedItem())){
-                    String dimensions=width+" × "+height;
-                    if(((DefaultComboBoxModel<String>)size.getModel()).getIndexOf(dimensions)<0)
-                        size.insertItemAt(dimensions,size.getItemCount()-1);
-                    lastSize=dimensions;break;
+                if(sizeFits(width,height,video,comfy(),local() || subject(),(Integer)frames.getSelectedItem())){
+                    preferredSizes[mode.getSelectedIndex()][renderer.getSelectedIndex()]=width+" × "+height;
+                    break;
                 }
             }catch(NumberFormatException ignored){}
             notice.setForeground(WARN);detail.setForeground(WARN);
         }
-        size.setSelectedItem(lastSize);
+        sizeChoices();
     }
     private void toggleRain(){
         if(rain.isRunning())rain.stop();else rain.start();
@@ -468,34 +647,53 @@ final class NativeStudio {
     private void updateDuration(){
         options.duration((Integer)frames.getSelectedItem(),(Integer)fps.getSelectedItem());
     }
+    private void updateSceneNotice(){
+        boolean show=mode.getSelectedIndex()==0 && renderer.getSelectedIndex()==0 && !subject();
+        sceneNotice.setVisible(show);
+        if(!show){
+            prompt.getAccessibleContext().setAccessibleDescription(null);
+            return;
+        }
+        String words=prompt.getText().trim(),negative=options.negative.getText().trim();
+        boolean tooLong=words.length()>2000 || negative.length()>2000;
+        String preset=tooLong || words.isEmpty()?"":ScenePreset.label(words,negative);
+        String title=tooLong?"Shorten each prompt to 2,000 characters":
+                words.isEmpty()?"Java presets  ·  Try an example":
+                preset.isEmpty()?"No Java preset matches this prompt":"Java will draw  ·  "+preset;
+        sceneTitle.setText(title);
+        boolean caution=tooLong || (!words.isEmpty() && preset.isEmpty());
+        sceneTitle.setForeground(caution?WARN:MINT);
+        String explanation=title+". "+sceneHelp.getText();
+        sceneNotice.getAccessibleContext().setAccessibleDescription(explanation);
+        prompt.getAccessibleContext().setAccessibleDescription(explanation);
+    }
     private void configure(){
         promptRevision++;
         int n=mode.getSelectedIndex();
         options.change(comfy() || local());
         options.effect.setVisible(n==1 || n==3 || n==2 && local());
-        description.setVisible(!options.grading());engine.setVisible(n<3);
-        refine.setVisible(!options.grading());
-        references.setVisible(n<=1);
-        searchBox.setVisible(n==0 && (local() || comfy()));updateQuery();
+        description.setVisible(!options.grading() && !sampleOnly());engine.setVisible(n<3);
+        refine.setVisible(!options.grading() && !subject());
+        references.setVisible(n<=1 && !subject());
+        searchBox.setVisible(n==0 && (local() || comfy()) && !subject());updateQuery();
+        updateSceneNotice();
         dimensions.setVisible(n<3);motion.setVisible(n==2);
-        advanced.setVisible(n<3);extra.setVisible(n<3 && advanced.isSelected());
-        create.setText(n<2?"Generate image":options.grading()?"Grade full video":options.ai()?"Restyle shot":"Generate video");
+        advanced.setVisible(n<3 && !sampleOnly());extra.setVisible(n<3 && !sampleOnly() && advanced.isSelected());
+        create.setText(sampleOnly()?"Sample subject":n<2?"Generate image":options.grading()?"Grade full video":options.ai()?"Restyle shot":"Generate video");
         controls();
     }
+    private void loadTuning(){
+        int n=mode.getSelectedIndex();
+        tuningDrafts.load(options,n,n==3?options.treatment.getSelectedIndex():renderer.getSelectedIndex());
+    }
     private void setup() {
+        tuningDrafts.save(options);
         int n=mode.getSelectedIndex();
         for(int i=0;i<4;i++)workflows[i].setSelected(n==i);
-        source=null;sourceId="";
-        filename.setToolTipText(null);
-        filename.setText(n==3?"Drop a video":"Drop an image");
-        sourceInfo.setText(n==3?"MP4 or WebM":"PNG, JPEG or WebP");
-        thumbnail.setIcon(glyph(n==3?"film":"photo",30,MINT));
+        showSource();
         attachment.setVisible(n>0);configuring=true;options.mode(n);configuring=false;
-        if(n<3)sizeChoices(true);
-        if(local() && n<3){
-            options.steps.setSelectedItem(n==2?12:16);
-            if(n==2)options.strength.setSelectedItem("35%");
-        }
+        if(n<3)sizeChoices();
+        loadTuning();
         ideas.removeAllItems();ideas.addItem("Try an example…");
         for(String idea:IDEAS[n]) ideas.addItem(idea);
         settings.getViewport().setViewPosition(new Point());
@@ -518,8 +716,9 @@ final class NativeStudio {
     }
     private void clearPreview(){
         if(busy())return;
+        forgetReturn();lastStill=null;
         ++epoch;stopClip();
-        id="";available=false;video=false;draft=true;
+        id="";available=false;video=false;privateResult=false;draft=true;
         kind.setText("Preview");kind.setForeground(FG);
         preview.picture=null;preview.actual(false);controls();
         info("Your saved work is available in Recent jobs.");
@@ -528,7 +727,14 @@ final class NativeStudio {
     private void zoom(){
         if(!available || video || preview.picture==null || busy())return;
         preview.actual(!preview.actual);
+        preview.requestFocusInWindow();
         controls();
+    }
+    private void magnify(boolean more){
+        if(!available || video || preview.picture==null || busy())return;
+        if(!preview.actual){if(more)zoom();return;}
+        if(!more && preview.magnification==1){zoom();return;}
+        preview.magnify(more);controls();
     }
     private void suggest(){
         if(busy())return;
@@ -541,13 +747,13 @@ final class NativeStudio {
     }
     private void updateDraft(){
         int n=mode.getSelectedIndex();
-        boolean empty=prompt.getText().trim().isEmpty(),attached=source!=null || !sourceId.isEmpty();
+        boolean empty=prompt.getText().trim().isEmpty(),attached=sources[n]!=null;
         boolean idle=draft && !busy() && id.isEmpty();
-        suggestion.setVisible(idle && (n==0?empty:!attached));
+        suggestion.setVisible(idle && !sampleOnly() && (n==0?empty:!attached));
         if(idle){
             if(n==0){
-                preview.caption=empty?"Start with a prompt":"Your preview";
-                preview.hint=empty?"Describe a scene or try an example.":"Press Ctrl + Enter to generate.";
+                preview.caption=sampleOnly()?"Trained subject":empty?"Start with a prompt":"Your preview";
+                preview.hint=sampleOnly()?"Sample from your examples. Change the seed for variations.":empty?"Describe a scene or try an example.":"Press Ctrl + Enter to generate.";
                 suggestion.setText("Load an example");
                 suggestion.setIcon(glyph("spark",16,MINT));
             }else{
@@ -557,16 +763,50 @@ final class NativeStudio {
                 suggestion.setIcon(glyph("folder",16,MINT));
             }
         }
-        preview.getAccessibleContext().setAccessibleDescription(available && preview.picture!=null?
-                kind.getText()+(video?" video":" image") : preview.caption+". "+preview.hint);
+        if(clip==null)preview.getAccessibleContext().setAccessibleDescription(available && preview.picture!=null?
+                kind.getText()+(video?" video":preview.actual?" image at "+(preview.magnification*100)+" percent. Arrows pan. Plus and minus zoom.":" image") : preview.caption+". "+preview.hint);
         preview.revalidate();preview.repaint();
     }
     void show() { prompt.requestFocusInWindow();health();tick();rain.start(); }
-    void close(){rain.stop();stopClip();drafts.clear();}
+    void close(){
+        if(subjectGuide!=null)subjectGuide.dismiss();
+        if(colorPreview!=null)colorPreview.dismiss();
+        rain.stop();stopClip();drafts.clear();tuning.clear();parents.clear();resultSeed=-1;
+        forgetReturn();lastStill=null;
+        java.util.Arrays.fill(sources,null);showSource();options.clearTracks();
+    }
     boolean busy() { return active||submitting; }
+    boolean privateSource(){
+        SourceDraft input=sources[mode.getSelectedIndex()];
+        return input!=null && input.privateSource;
+    }
+    String privateGuard(){
+        if(!privateSource() || options.grading())return "";
+        if(comfy())return mode.getSelectedIndex()==3?
+                "Private video. Choose full-length grading or Local AI. For Local AI, set Computers to Local only.":
+                "Private source. ComfyUI is unavailable. Choose Java or set Computers to Local only and select Local AI.";
+        if(local()){
+            if(activeProfile!=null && !"local".equals(str(activeProfile.getAsJsonObject("settings"),"route","")))
+                return "Private source. Detach the shared profile and set Computers to Local only.";
+            if(!"local".equals(WorkerPool.instance().profileRoute()))return NativeRefine.PRIVATE_HINT;
+        }
+        return "";
+    }
     private void controls() {
         renderProgress();
-        create.setEnabled(!busy() && !refining && !checking && ready);
+        String guard=privateGuard();
+        privateNotice.setVisible(privateSource());
+        if(privateSource()){
+            privateNotice.setForeground(guard.isEmpty()?MINT:WARN);
+            privateNotice.setText(!guard.isEmpty()?guard:options.grading()?
+                    "Private video. Full-length grading runs on this computer.":
+                    "Private source. Java runs here. For Local AI, keep Computers set to Local only.");
+        }
+        previewSubject.setVisible(subject());
+        previewSubject.setEnabled(subject() && !busy() && !refining);
+        updateFraming();
+        updateColorPreview();
+        create.setEnabled(!busy() && !refining && !checking && ready && guard.isEmpty());
         refine.setEnabled(!busy() && !refining);
         references.setEnabled(!busy() && !refining);
         refine.setText(refining?"Refining…":"Refine with Oracle");
@@ -578,7 +818,7 @@ final class NativeStudio {
         zoom.setVisible(available && !video && preview.picture!=null);
         zoom.setText(preview.actual?"Fit":"100%");
         zoom.setIcon(glyph(preview.actual?"fit":"zoom",16,MINT));
-        zoom.setToolTipText(preview.actual?"Fit to the preview  ·  Double-click the picture":"View actual size and drag to pan  ·  Double-click the picture");
+        zoom.setToolTipText(preview.actual?"Fit to preview. Use + and − to zoom, arrows to pan.":"View actual size, then use + and − to zoom and arrows to pan.");
         rainControl.setVisible(draft && !busy() && id.isEmpty());
         playbackActions.setVisible(available && video);
         toggle.setVisible(clip!=null && video);
@@ -586,7 +826,7 @@ final class NativeStudio {
         edit.setEnabled(!busy());animate.setEnabled(!busy());
         refineImage.setEnabled(available && !video && preview.picture!=null && !busy() && !refining);
         compare.setVisible(refineImage.isEnabled() && parents.containsKey(id));
-        adjust.setVisible(!comfy() && !local() && mode.getSelectedIndex()<3);
+        adjust.setVisible(!sampleOnly() && !comfy() && !local() && mode.getSelectedIndex()<3);
         root.revalidate();root.repaint();
     }
     private void renderProgress(){
@@ -606,11 +846,186 @@ final class NativeStudio {
     }
     private void info(String msg) { statusIcon.setIcon(glyph("info",16,MINT));status.setForeground(SOFT);status.setText(msg);status.setCaretPosition(0); }
     private void error(String msg) { info(msg);statusIcon.setIcon(glyph("info",16,WARN));status.setForeground(WARN); }
+    private void profiles(){
+        if(busy()){info("Wait for this render to finish before changing profiles.");return;}
+        JsonObject draft=null;
+        try{draft=profileSettings();}catch(Problem bad){error(bad.getMessage());}
+        NativeProfiles editor=new NativeProfiles(client,draft,this::applyProfile);
+        connectProfiles(editor);
+        editor.show(root);
+    }
+    void connectProfiles(NativeProfiles editor){
+        editor.renamed=this::profileRenamed;
+        editor.deleted=id->{
+            if(activeProfile==null || !profileId().equals(id))return;
+            detachProfile();
+            if(root.isShowing())health();
+            info("Deleted profile detached. Your Studio values are unchanged.");
+        };
+        editor.editActive(activeProfile,colorMix.getValue(),saved->{
+            if(activeProfile==null || !profileId().equals(str(saved,"id","")))return;
+            // Advance the saved snapshot without reapplying it over live drafts.
+            activeProfile=saved.deepCopy();
+            profileRenamed(saved);
+            updateFraming();
+        });
+    }
+    void profileRenamed(JsonObject profile){
+        if(activeProfile==null || !profileId().equals(str(profile,"id","")))return;
+        String name=str(profile,"name","");
+        activeProfile.addProperty("name",name);
+        profileLabel.setText("Profile  ·  "+name);
+    }
+    JsonObject profileSettings(){
+        int n=mode.getSelectedIndex();
+        JsonObject data=job(n,comfy(),"",(String)size.getSelectedItem(),seed.getText(),
+                (Integer)frames.getSelectedItem(),(Integer)fps.getSelectedItem(),options.amount(),
+                checkpoint.getSelectedIndex()>0?(String)checkpoint.getSelectedItem():"");
+        data.remove("prompt");
+        if(activeProfile!=null)data.addProperty("source_profile",profileId());
+        if(local())data.addProperty("renderer","local");
+        if(n==2 && local())data.addProperty("strength",options.amount()/100.0);
+        if(n==2)data.addProperty("segments",(Integer)options.segments.getSelectedItem());
+        if(n>=2)data.addProperty("stabilize",options.stable.isSelected());
+        if(n==3 && options.ai())data.addProperty("ai_restyle",true);
+        if(n<3 && (local() || comfy())){
+            data.addProperty("steps",(Integer)options.steps.getSelectedItem());
+            data.addProperty("cfg",NativeOptions.guidance(options.cfg.getText()));
+        }
+        return data;
+    }
+    void detachProfile(){
+        if(subjectGuide!=null)subjectGuide.dismiss();
+        if(colorPreview!=null)colorPreview.dismiss();
+        boolean wasSubject=subject();
+        activeProfile=null;profileBar.setVisible(false);colorBar.setVisible(false);checkpoint.setEnabled(true);
+        updateColorPreview();
+        if(wasSubject){searched="";if(mode.getSelectedIndex()==0)sizeChoices();configure();}
+        root.revalidate();
+    }
+    void applyProfile(JsonObject profile){
+        applyProfile(profile,profile.getAsJsonObject("settings"));
+    }
+    // Keep the saved snapshot for future edits, even when displaying an earlier job's values.
+    private void applyProfile(JsonObject profile,JsonObject s){
+        int n=java.util.Arrays.asList(MODES).indexOf(str(s,"mode",""));
+        if(busy() || n<0)return;
+        detachProfile();
+        String engine=str(s,"renderer","");
+        int choice="java".equals(engine)?0:"comfy".equals(engine)?1:2;
+        if(n!=mode.getSelectedIndex())mode.setSelectedIndex(n);
+        if(n==3)options.treatment.setSelectedIndex(choice);
+        else if(choice!=renderer.getSelectedIndex())renderer.setSelectedIndex(choice);
+        if(n==2){
+            int count=num(s,"frames",33);
+            if(((DefaultComboBoxModel<Integer>)frames.getModel()).getIndexOf(count)<0)frames.addItem(count);
+            frames.setSelectedItem(count);fps.setSelectedItem(num(s,"fps",12));
+            options.segments.setSelectedItem(num(s,"segments",1));
+        }
+        if(n<3){
+            preferredSizes[n][choice]=num(s,"width",512)+" × "+num(s,"height",512);
+            sizeChoices();
+            seed.setText(s.has("seed")?s.get("seed").getAsString():"");
+            options.cfg.setText(s.get("cfg").getAsString());
+            options.steps.setSelectedItem(num(s,"steps",20));
+        }
+        if(s.has("strength")){
+            String value=Math.round(s.get("strength").getAsDouble()*100)+"%";
+            if(((DefaultComboBoxModel<String>)options.strength.getModel()).getIndexOf(value)<0)options.strength.addItem(value);
+            options.strength.setSelectedItem(value);
+        }
+        if(n>=2 && options.stable.isSelected()!=bool(s,"stabilize",true))options.stable.doClick(0);
+        activeProfile=profile.deepCopy();
+        String name=str(profile,"name","");
+        profileLabel.putClientProperty("html.disable",Boolean.TRUE);
+        profileLabel.setText("Profile  ·  "+name);
+        profileLabel.setToolTipText("Model  ·  "+str(s,"model","")+"  ·  "+str(s,"route","")+
+                (subject()?"  ·  Trained subject":bool(profile,"trained",false)?"  ·  Trained colors":""));
+        profileBar.setVisible(true);
+        colorMix.setMinimum(subject()?10:0);colorMix.setMaximum(subject()?85:100);
+        colorMix.setValue(subject()?num(s,"subject_redraw",40):num(s,"color_mix",100));
+        colorMix.getAccessibleContext().setAccessibleName(subject()?"Subject redraw":"Trained color mix");
+        colorMix.setToolTipText(subject()?"Lower values preserve your examples. Higher values follow the prompt more freely.":
+                "0% keeps the generated colors. 100% applies the complete trained look.");
+        updateMixLabel();
+        colorBar.setVisible(bool(profile,"trained",false) && !sampleOnly());
+        updateColorPreview();
+        if(subject()){searched="";sizeChoices();configure();}
+        checkpoint.setEnabled(false);
+        root.revalidate();info(subject()?subjectHint():"Profile selected. Review your prompt before generating.");
+        if(root.isShowing())health();
+    }
+    boolean subject(){return activeProfile!=null && "subject".equals(str(activeProfile,"training",""));}
+    private boolean colors(){
+        return activeProfile!=null && bool(activeProfile,"trained",false) &&
+                "color".equals(str(activeProfile,"training","")) && mode.getSelectedIndex()<2;
+    }
+    private void updateColorPreview(){
+        previewColor.setVisible(colors());
+        previewColor.setEnabled(colors() && !busy() && !refining);
+    }
+    private void showColorPreview(){
+        if(colorPreview!=null || !colors() || busy() || refining)return;
+        try{
+            colorPreview=prepareColorPreview();
+            pause();colorPreview.show(root);
+        }catch(Problem failure){error(failure.getMessage());}
+        finally{colorPreview=null;}
+    }
+    NativeColorPreview prepareColorPreview(){
+        if(!colors() || busy() || refining)throw new Problem(400,"Choose a trained color profile first.");
+        final JsonObject selected=activeProfile;
+        final int original=colorMix.getValue(),version=epoch;
+        return new NativeColorPreview(client,selected,original,
+                ()->activeProfile==selected && colors() && version==epoch && !busy() && !refining && colorMix.getValue()==original,
+                chosen->{
+                    colorMix.setValue(chosen);colorMix.requestFocusInWindow();
+                    info("Color mix set to "+chosen+"% in Studio. The saved profile is unchanged.");
+                });
+    }
+    boolean sampleOnly(){return subject() && !local();}
+    private void showSubjectGuide(){
+        if(subjectGuide!=null || !subject() || busy() || refining)return;
+        try{
+            subjectGuide=prepareSubjectGuide();
+            pause();
+            subjectGuide.show(root);
+        }catch(Problem failure){error(failure.getMessage());}
+        finally{subjectGuide=null;}
+    }
+    NativeSubjectPreview prepareSubjectGuide(){
+        if(!subject() || busy() || refining || mode.getSelectedIndex()!=0 || comfy())
+            throw new Problem(400,"Select a trained subject in Text to image first.");
+        final JsonObject selected=activeProfile;
+        final String dimensions=(String)size.getSelectedItem(),original=seed.getText();
+        final int version=epoch;
+        return new NativeSubjectPreview(client,selected,dimensions,original,local(),
+                ()->selected==activeProfile && version==epoch && !busy() && !refining &&
+                        dimensions.equals(size.getSelectedItem()) && original.equals(seed.getText()),
+                chosen->{
+                    seed.setText(Integer.toString(chosen));
+                    info("Seed "+chosen+" applied. Keep the same dimensions to reuse this composition.");
+                    seed.requestFocusInWindow();
+                });
+    }
+    private void updateMixLabel(){colorLabel.setText((subject()?"AI redraw  ":"Trained color  ")+colorMix.getValue()+"%");}
+    private String subjectHint(){return sampleOnly()?"Java samples the learned guide using only size and seed. Your prompt is preserved.":
+            "Local only. Lower redraw keeps the guide closer. Higher redraw gives your prompt more influence.";}
+    String profileId(){return activeProfile==null?"":str(activeProfile,"id","");}
+    void bindProfile(JsonObject body){
+        if(activeProfile==null)return;
+        body.addProperty("profile_id",profileId());
+        if(subject()){
+            if(local())body.addProperty("subject_redraw",colorMix.getValue());
+            else body.remove("prompt");
+        }else if(bool(activeProfile,"trained",false))body.addProperty("color_mix",colorMix.getValue());
+    }
     private void health() {
         final int stamp=++probe,n=mode.getSelectedIndex();
         boolean ai=comfy(),sd=local();
         checking=true;connection.setToolTipText(null);connection.setForeground(SOFT);connection.setIcon(null);connection.setText("Checking renderer…");checkpoint.setVisible(ai && n<2);controls();
-        client.async(() -> client.get(sd?"api/local":ai?"api/health":"api/java").getAsJsonObject(),state -> {
+        String path=sd?(activeProfile==null?"api/local":"api/profiles/"+profileId()+"/health"):ai?"api/health":"api/java";
+        client.async(() -> client.get(path).getAsJsonObject(),state -> {
             if(probe!=stamp)return;
             rendererState(state);
         },err -> { if(stamp==probe){checking=false;ready=false;connection.setText("Check failed");error(err);controls();} });
@@ -618,7 +1033,8 @@ final class NativeStudio {
     void rendererState(JsonObject state){
         int n=mode.getSelectedIndex();
         boolean ai=comfy(),sd=local(),grade=options.grading();
-        String existing=(String)checkpoint.getSelectedItem();
+        String existing=activeProfile!=null && ai && n<2?str(activeProfile.getAsJsonObject("settings"),"model",""):
+                (String)checkpoint.getSelectedItem();
         JsonObject engine=state.getAsJsonObject("engine");
         checkpoint.removeAllItems();checkpoint.addItem("Default checkpoint");
         if(engine!=null && engine.has("checkpoints") && engine.get("checkpoints").isJsonArray())
@@ -640,6 +1056,10 @@ final class NativeStudio {
         if(options.ai() && !ready && !sd)detail="AI restyle needs ComfyUI and the Wan model on this computer. Full-length color grading is available without them.";
         String rendererName=ai?"Local ComfyUI online":"Java ready  ·  On this computer";
         if(sd)rendererName="Paired helper".equals(str(engine,"device",""))?"Paired helper ready":NativeWorkspace.modelName(engineDetail);
+        if(activeProfile!=null && ai && n<2 && checkpoint.getSelectedIndex()<=0){
+            ready=false;detail="The saved checkpoint is unavailable. Check ComfyUI or detach the profile.";
+        }
+        if(subject() && ready)detail=subjectHint();
         connection.setText(ready?rendererName:"Renderer unavailable");
         connection.setToolTipText(engineDetail.isEmpty()?null:"Renderer · "+engineDetail);
         connection.setIcon(ready?glyph("check",14,MINT):null);
@@ -654,8 +1074,8 @@ final class NativeStudio {
         adjust.setSelected(adjustments.enabled());
         adjust.setText(adjustments.summary());
     }
-    private String query(){
-        if(!webSearch.isSelected() || mode.getSelectedIndex()!=0 || (!local() && !comfy()))return "";
+    String query(){
+        if(subject() || !webSearch.isSelected() || mode.getSelectedIndex()!=0 || (!local() && !comfy()))return "";
         String text=prompt.getText().trim();
         return text.isEmpty() || text.length()>2000 || confidential(text)?"":WebReferences.query(text);
     }
@@ -678,6 +1098,7 @@ final class NativeStudio {
         searchBox.revalidate();searchBox.repaint();
     }
     private void references(){
+        if(subject())return;
         WebReferences.open(root,file -> {
             if(file==null || busy())return;
             if(mode.getSelectedIndex()!=1)mode.setSelectedIndex(1);
@@ -690,17 +1111,50 @@ final class NativeStudio {
         if(dialog.getFile()==null) return;
         choose(Paths.get(dialog.getDirectory(),dialog.getFile()));
     }
-    private boolean choose(Path file){
-        boolean clip=mode.getSelectedIndex()==3;
+    private void showSource(){
+        int index=mode.getSelectedIndex();
+        boolean clip=index==3;
+        SourceDraft item=sources[index];
+        detach.setVisible(item!=null);
+        thumbnail.setIcon(item!=null && item.icon!=null?item.icon:glyph(clip?"film":"photo",30,MINT));
+        if(item==null){
+            filename.setText(clip?"Drop a video":"Drop an image");
+            sourceInfo.setText(clip?"MP4 or WebM":"PNG, JPEG or WebP");
+            filename.setToolTipText(null);
+        }else if(item.file!=null){
+            filename.setText(item.file.getFileName().toString());
+            sourceInfo.setText(clip?"Video source":"Image source");
+            filename.setToolTipText("Source · "+filename.getText());
+        }else{
+            filename.setText((item.privateSource?"Private ":"Studio ")+(clip?"video":"image"));
+            sourceInfo.setText("Trinity-"+item.result.substring(0,10)+(clip?".mp4":".png"));
+            filename.setToolTipText("Source · "+sourceInfo.getText());
+        }
+        attachment.revalidate();attachment.repaint();
+    }
+    private void removeSource(){
+        sources[mode.getSelectedIndex()]=null;
+        showSource();controls();
+        if(!busy())info("Source removed from this workflow. Your file is unchanged.");
+        attach.requestFocusInWindow();
+    }
+    boolean choose(Path file){return choose(file,false);}
+    boolean choose(Path file,boolean restricted){
+        final int index=mode.getSelectedIndex();
+        if(index==0)return false;
+        boolean clip=index==3;
         try { fileType(file,clip); }
         catch(Problem p){error(p.getMessage());return false;}
-        source=file;sourceId="";filename.setText(file.getFileName().toString());filename.setToolTipText("Source · "+filename.getText());
-        sourceInfo.setText(clip?"Video source":"Image source");
-        thumbnail.setIcon(glyph(clip?"film":"photo",30,MINT));
+        SourceDraft chosen=new SourceDraft(file,"",null,restricted);
+        sources[index]=chosen;showSource();
         if(!clip)client.async(() -> NativeStudioPreview.thumbnail(file),icon -> {
-            if(file.equals(source) && icon!=null)thumbnail.setIcon(icon);
+            if(sources[index]==chosen && icon!=null){
+                chosen.icon=icon;
+                if(mode.getSelectedIndex()==index)thumbnail.setIcon(icon);
+            }
         },ignored -> {});
-        if(!busy() && id.isEmpty()){draft=true;controls();}
+        if(!busy() && id.isEmpty())draft=true;
+        controls();
         return true;
     }
     void linkResult(String child,String parent){
@@ -726,21 +1180,37 @@ final class NativeStudio {
     }
     private void refineImage(){
         if(!refineImage.isEnabled())return;
+        if(privateResult && !"local".equals(WorkerPool.instance().profileRoute())){
+            error(NativeRefine.PRIVATE_HINT);return;
+        }
         String original=id;
-        NativeRefine pass=new NativeRefine(preview.picture,resultPrompt,"comfy".equals(resultRenderer));
+        NativeRefine pass=new NativeRefine(preview.picture,resultPrompt,"comfy".equals(resultRenderer),tuning.get(id),resultSeed,privateResult);
+        pass.loadProfiles(client);
         JsonObject request=pass.show(root);
         if(request==null || busy() || !original.equals(id))return;
         // Reuse the finished PNG directly. The main prompt draft and reference-search state stay untouched.
         start(request,1,null,original,null);
     }
     private void reuse(int target){
+        reuse(target,()->JOptionPane.showConfirmDialog(root,
+            "Replace the source in "+workflows[target].getText()+"? Your original file and prompt stay unchanged.",
+            "Use this result",JOptionPane.YES_NO_OPTION)==JOptionPane.YES_OPTION);
+    }
+    void reuse(int target,java.util.function.BooleanSupplier confirm){
         if(busy() || !available || video!=(target==3))return;
+        SourceDraft prior=sources[target];
+        String selected=id;
+        if(prior!=null && !id.equals(prior.result) && !confirm.getAsBoolean())return;
+        if(busy() || !available || !selected.equals(id) || prior!=sources[target])return;
         pause();
         mode.setSelectedIndex(target);
-        source=null;sourceId=id;
-        filename.setText(video?"Studio video":"Studio image");sourceInfo.setText("Trinity-"+id.substring(0,10)+(video?".mp4":".png"));
-        thumbnail.setIcon(preview.picture==null?glyph("photo",30,MINT):NativeStudioPreview.thumbnail(preview.picture));
+        sources[target]=new SourceDraft(null,id,preview.picture==null?null:NativeStudioPreview.thumbnail(preview.picture),privateResult);
+        showSource();controls();
         prompt.requestFocusInWindow();prompt.selectAll();
+        if(privateSource()){
+            if(privateGuard().isEmpty())info(privateNotice.getText());else error(privateGuard());
+            return;
+        }
         info(video?"Video selected. Choose a grade or switch to AI restyle.":target==1?"Image selected. Describe your edit and press Ctrl + Enter.":"Image selected. Describe the motion and press Ctrl + Enter.");
     }
     /** Reused media follows the regular upload checks. Never trust paths in a result. */
@@ -760,7 +1230,7 @@ final class NativeStudio {
         return s;
     }
     private void refine(){
-        if(refining || busy() || options.grading())return;
+        if(subject() || refining || busy() || options.grading())return;
         String original=description();
         if(original==null)return;
         long revision=promptRevision;
@@ -821,10 +1291,15 @@ final class NativeStudio {
         return o;
     }
     private void submit(){
+        String guard=privateGuard();
+        if(!guard.isEmpty()){controls();error(guard);return;}
         if(!create.isEnabled())return;
-        String text=options.grading()?(String)options.grade.getSelectedItem():description();if(text==null) return;
-        int n=mode.getSelectedIndex();Path file=source;String previous=sourceId;
-        if(n>0 && file==null && previous.isEmpty()){error("Choose a source file first.");attach.requestFocusInWindow();return;}
+        String text=sampleOnly()?"":options.grading()?(String)options.grade.getSelectedItem():description();if(text==null) return;
+        int n=mode.getSelectedIndex();
+        SourceDraft selected=sources[n];
+        if(n>0 && selected==null){error("Choose a source file first.");attach.requestFocusInWindow();return;}
+        Path file=selected==null?null:selected.file;
+        String previous=selected==null?"":selected.result;
         JsonObject body;
         try {
             body=job(n,comfy(),text,(String)size.getSelectedItem(),seed.getText(),
@@ -834,10 +1309,11 @@ final class NativeStudio {
                 body.addProperty("renderer","local");
                 if(n==2)body.addProperty("strength",options.amount()/100.0);
             }
-            options.apply(body,comfy() || local());
+            if(!sampleOnly())options.apply(body,comfy() || local());
+            bindProfile(body);
         } catch(Problem p){error(p.getMessage());return;}
         Path audio=options.custom()?options.track:null;
-        if(n<3 && !comfy() && !local())adjustments.addTo(body);
+        if(!sampleOnly() && n<3 && !comfy() && !local())adjustments.addTo(body);
         String q=query();
         if(!q.isEmpty() && !q.equals(searched)){
             WebReferences.search(root,q,reference -> {
@@ -855,7 +1331,32 @@ final class NativeStudio {
         }
         start(body,n,file,previous,audio);
     }
+    // A failed redraw should leave the original available to try again. Keep
+    // at most one small preview, reloading larger images only on recovery.
+    void rememberSource(String previous){
+        forgetReturn();
+        if(lastStill==null || !available || video || previous.isEmpty() || !previous.equals(id)
+                || !id.equals(value(lastStill,"id")))return;
+        returnStill=lastStill;
+        if(preview.picture!=null && (long)preview.picture.getWidth()*preview.picture.getHeight()<=4096L*1024)
+            returnPicture=preview.picture;
+    }
+    private void forgetReturn(){returnStill=null;returnPicture=null;returnJob="";}
+    boolean recoverSource(String reason,boolean failed){
+        if(returnStill==null)return false;
+        JsonObject row=returnStill;
+        java.awt.image.BufferedImage picture=returnPicture;
+        forgetReturn();
+        ++epoch;
+        display(row,picture);
+        String note="Original image restored. "+reason;
+        if(failed)error(note);else info(note);
+        return true;
+    }
     private void start(JsonObject body,int n,Path file,String previous,Path audio){
+        final boolean restricted=n>0 && file!=null && sources[n]!=null &&
+                sources[n].privateSource && file.equals(sources[n].file);
+        rememberSource(n==1?previous:"");
         stopClip();
         lostUpdates=0;
         started=System.nanoTime();draft=false;preview.actual(false);epoch++;submitting=true;id="";preview.picture=null;video=false;available=false;
@@ -863,13 +1364,22 @@ final class NativeStudio {
         preview.caption="Preparing your render";preview.hint="Preparing the settings and files.";
         info(n>0?"Preparing the source file…":"Sending your prompt…");controls();
         client.async(() -> {
-            if(n>0)body.addProperty("input_id",previous.isEmpty()?client.upload(file,n==3):uploadResult(previous,n==3));
+            if(n>0)body.addProperty("input_id",previous.isEmpty()?client.upload(file,n==3,restricted):uploadResult(previous,n==3));
             if(audio!=null)body.addProperty("audio_id",client.uploadAudio(audio));
             return client.post("api/jobs",body);
         },job->{
+            String key=value(job,"id");
+            if(n<=1 && key.matches("[a-f0-9]{32}") && !"java".equals(value(body,"renderer"))){
+                tuning.put(key,new NativeRefine.Tuning(body));
+                if(tuning.size()>50)tuning.remove(tuning.keySet().iterator().next());
+            }
             if(n==1 && !previous.isEmpty())linkResult(value(job,"id"),previous);
             display(job);
-        },err -> {submitting=false;kind.setText("Preview");preview.caption="Could not start";preview.hint="Review the message below";controls();error(err);});
+        },err -> {
+            submitting=false;
+            if(recoverSource(err,true))return;
+            kind.setText("Preview");preview.caption="Could not start";preview.hint="Review the message below";controls();error(err);
+        });
     }
     private void display(JsonObject job){display(job,null);}
     static String elapsed(long milliseconds){
@@ -880,7 +1390,7 @@ final class NativeStudio {
         return String.format(Locale.ROOT,"%d h %02d min",seconds/3600,(seconds/60)%60);
     }
     private static String summary(JsonObject job){
-        String line="Saved to output";
+        String line=bool(job,"private_source",false)?"Private source  ·  Saved to output":"Saved to output";
         if(job.has("seed") && !job.get("seed").isJsonNull())line+="   ·   Seed "+job.get("seed").getAsString();
         int time=num(job,"render_ms",-1);
         return time>=0?line+"   ·   "+elapsed(time):line;
@@ -890,19 +1400,34 @@ final class NativeStudio {
         lostUpdates=0;
         submitting=false;
         String next=value(job,"id");
-        if(!next.matches("[a-f0-9]{32}")){active=false;controls();error("Invalid job response.");return;}
+        if(!next.matches("[a-f0-9]{32}")){
+            active=false;if(recoverSource("Invalid job response.",true))return;
+            controls();error("Invalid job response.");return;
+        }
         draft=false;preview.actual(false);id=next;String state=value(job,"status");
         active=state.matches("queued|checking|running");
+        if(returnStill!=null){
+            if(returnJob.isEmpty())returnJob=next;
+            if(!returnJob.equals(next))forgetReturn();
+            else if(state.equals("failed")||state.equals("cancelled")){
+                recoverSource(state.equals("failed")?value(job,"detail"):"Redraw cancelled.",state.equals("failed"));
+                return;
+            }else if(!active)forgetReturn();
+        }
+        lastStill=null;
         kind.setText(state.equals("completed")?"Result":state.isEmpty()?"Preview":Character.toUpperCase(state.charAt(0))+state.substring(1));
         kind.setForeground(state.equals("failed")?WARN:FG);
-        preview.picture=null;video=false;available=false;
+        preview.picture=null;video=false;available=false;privateResult=false;
         String detail=value(job,"detail");
         if(active && detail.trim().isEmpty())detail="Waiting for the next update…";
         if(state.equals("failed"))error(detail);else info(detail);
         if(state.equals("completed") && job.getAsJsonArray("results").size()>0){
             video="video".equals(value(job.getAsJsonArray("results").get(0).getAsJsonObject(),"kind"));
             available=true;resultPrompt=value(job,"prompt");resultRenderer=value(job,"renderer");
-            info(summary(job)+"\n"+compact(resultPrompt,100));
+            privateResult=bool(job,"private_source",false);
+            if(!video)lastStill=job.deepCopy();
+            resultSeed=num(job,"seed",-1);
+            info(summary(job)+"\n"+compact(displayPrompt(job),100));
             statusIcon.setIcon(glyph("check",16,MINT));
             if(!video && still!=null){
                 preview.picture=still;kind.setText(still.getWidth()+" × "+still.getHeight());
@@ -928,6 +1453,7 @@ final class NativeStudio {
         client.async(() -> NativeClip.load(client,renderer,jobId,stop),loaded -> {
             if(stop.get() || !jobId.equals(id) || stop!=cancelled){loaded.release();return;}
             clip=loaded;
+            preview.setToolTipText("Drag the timeline to seek. Space plays or pauses. Left and Right step through frames.");
             kind.setText(String.format(Locale.ROOT,"MP4  ·  %.1f s",clip.seconds()));
             updatePlayback();controls();
         },error -> {
@@ -942,6 +1468,16 @@ final class NativeStudio {
         cancelled=null;
         if(clip!=null){preview.picture=null;clip.release();clip=null;}
         preview.position=-1;
+        preview.setToolTipText(null);
+        preview.getAccessibleContext().setAccessibleDescription(null);
+    }
+    private void seekClip(double fraction){
+        if(clip==null)return;
+        playback.stop();clip.seek(fraction);updatePlayback();
+    }
+    private void stepClip(int frames){
+        if(clip==null){preview.panBy(-frames*48,0);return;}
+        playback.stop();clip.step(frames);updatePlayback();
     }
     private void togglePlayback(){
         if(clip==null)return;
@@ -964,6 +1500,9 @@ final class NativeStudio {
     }
     private void updatePlayback(){
         preview.picture=clip.frame();preview.position=clip.progress();preview.repaint();
+        String description=clip.playing()?"Playing silent preview":"Frame "+(clip.index()+1)+" of "+clip.count();
+        preview.getAccessibleContext().setAccessibleDescription(description+". Space plays or pauses. Left and Right step through frames.");
+        kind.setText(clip.playing()?String.format(Locale.ROOT,"MP4  ·  %.1f s",clip.seconds()):description);
         toggle.setText(clip.playing()?"Pause":clip.ended()?"Replay":clip.progress()>0?"Resume":"Play here");
         toggle.setIcon(clip.playing()?null:glyph("play",15,MINT));
     }
@@ -979,7 +1518,7 @@ final class NativeStudio {
                 info("Reconnecting to the studio…  Attempt "+lostUpdates+" of 2.");
                 return;
             }
-            active=false;kind.setText("Status unavailable");preview.caption="Lost contact";
+            active=false;forgetReturn();kind.setText("Status unavailable");preview.caption="Lost contact";
             preview.hint="Check Recent jobs before trying again";controls();error(err+" Check Recent jobs.");
         }});
     }
@@ -990,19 +1529,66 @@ final class NativeStudio {
             cancel.setEnabled(true);if(stamp==epoch) display(result);
         },err -> {cancel.setEnabled(true);if(stamp==epoch)error(err);});
     }
+    static String displayPrompt(JsonObject job){
+        String title=value(job,"prompt");
+        return title.isEmpty() && job.has("profile_id") && "java".equals(value(job,"renderer"))?"Subject variation":title;
+    }
+    static boolean reusable(JsonObject job){
+        String text=value(job,"prompt");
+        return !text.trim().isEmpty() && text.length()<=2000 && !confidential(text)
+                && !"grade".equals(value(job,"renderer")) && num(job,"seed",-1)>=0;
+    }
+    boolean reuseDraft(JsonObject job){
+        if(busy() || refining || mode.getSelectedIndex()==3 || !reusable(job))return false;
+        String text=value(job,"prompt"),number=String.valueOf(num(job,"seed",-1));
+        boolean changed=!prompt.getText().isEmpty() && !prompt.getText().equals(lastExample) && !prompt.getText().equals(text);
+        if((changed || !seed.getText().isEmpty() && !seed.getText().equals(number))
+                && JOptionPane.showConfirmDialog(root,"Replace the current prompt and seed? Your source and other settings stay the same.",
+                "Reuse draft",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return false;
+        if(!prompt.getText().equals(text))prompt.setText(text);
+        prompt.setCaretPosition(0);seed.setText(number);prompt.requestFocusInWindow();
+        info("Prompt and seed "+number+" loaded. Review your source and settings before generating.");
+        return true;
+    }
+    String recipeGuard(JsonObject job){
+        if(busy() || refining)return "Finish the current task before loading settings.";
+        JsonObject values=job.getAsJsonObject("recipe");
+        int n=StudioSpec.MODES.indexOf(str(values,"mode",""));
+        if(n<0)return "This workflow is unavailable.";
+        String engine=str(values,"renderer",""),route=str(values,"route","");
+        if((bool(job,"private_source",false) || sources[n]!=null && sources[n].privateSource)
+                && ("comfy".equals(engine) || "local".equals(engine) && !"local".equals(route)))
+            return "Private sources need Java or Local AI on this computer. Choose a local profile.";
+        if("local".equals(engine) && !WorkerPool.instance().profileRoute().equals(route)){
+            String required="remote".equals(route)?"Helpers only":"auto".equals(route)?"Balanced":"Local only";
+            return "This profile needs "+required+". Review the sharing mode in Computers before loading.";
+        }
+        return "";
+    }
+    boolean loadRecipe(JsonObject job,JsonObject profile){
+        if(!NativeJobSettings.matches(job,profile) || !recipeGuard(job).isEmpty())return false;
+        JsonObject settings=job.getAsJsonObject("recipe");
+        applyProfile(profile,settings);
+        info(mode.getSelectedIndex()==0?"Job settings loaded. Review the draft before generating.":
+                "Job settings loaded. Review your draft and choose or confirm a source before generating.");
+        return true;
+    }
     private void recent(){
         if(busy()){info("Wait for the current task to finish before opening an earlier job.");return;}
         client.async(() -> client.get("api/jobs").getAsJsonObject().getAsJsonArray("jobs"),jobs -> {
             if(busy())return;
             if(jobs.size()==0){info("No jobs yet in this session.");return;}
-            String[] names=new String[jobs.size()];
-            for(int i=0;i<names.length;i++){
-                JsonObject j=jobs.get(i).getAsJsonObject();
-                names[i]=(i+1)+"   "+value(j,"status")+"  ·  "+compact(value(j,"prompt"),45);
-            }
-            JComboBox<String> box=choice("Recent jobs",names);
-            if(JOptionPane.showConfirmDialog(root,box,"Recent jobs  ·  newest first",JOptionPane.OK_CANCEL_OPTION)==JOptionPane.OK_OPTION){
-                epoch++;started=0;display(jobs.get(box.getSelectedIndex()).getAsJsonObject());
+            pause();
+            NativeRecentJobs review=new NativeRecentJobs(jobs,mode.getSelectedIndex()!=3);
+            NativeRecentJobs.Action action=review.show(root);
+            JsonObject selected=review.selected();
+            if(action==null || selected==null || busy())return;
+            if(action==NativeRecentJobs.Action.OPEN){epoch++;started=0;display(selected);}
+            else if(action==NativeRecentJobs.Action.REUSE)reuseDraft(selected);
+            else if(action==NativeRecentJobs.Action.SETTINGS){
+                new NativeJobSettings(client,selected,()->recipeGuard(selected),profile->{
+                    if(!loadRecipe(selected,profile))error("Settings unavailable. Review the job again.");
+                }).show(root);
             }
         },this::error);
     }

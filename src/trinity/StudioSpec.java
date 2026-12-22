@@ -53,7 +53,7 @@ final class StudioSpec {
         if(os instanceof com.sun.management.OperatingSystemMXBean)
             ram=((com.sun.management.OperatingSystemMXBean)os).getFreePhysicalMemorySize()>>20;
         return obj("engine",obj("online",true,"detail","Java illustrations and photo effects. Choose SD 1.5 or ComfyUI for diffusion.",
-                "device","Java 8 · CPU","checkpoints",new JsonArray(),"ram_free_mb",ram,"vram_free_mb",null),
+                "device","Java 8 · CPU","scene_terms",ScenePreset.terms(),"checkpoints",new JsonArray(),"ram_free_mb",ram,"vram_free_mb",null),
                 "workflows",workflows);
     }
 
@@ -76,7 +76,9 @@ final class StudioSpec {
         return text;
     }
 
-    static JsonObject validate(JsonObject in) {
+    static JsonObject validate(JsonObject in) {return validate(in,false);}
+    // Only the server can select the trained Java sampler. It never consumes the draft prompt.
+    static JsonObject validate(JsonObject in,boolean sample) {
         String mode=str(in,"mode",""), renderer=str(in,"renderer","comfy");
         boolean comfy="comfy".equals(renderer),local="local".equals(renderer);
         if (!MODES.contains(mode) || (!comfy && !local && !"java".equals(renderer)))
@@ -126,11 +128,11 @@ final class StudioSpec {
             if(o.has("curve") && !str(o,"curve","").matches("linear|contrast|fade|lift|darken"))
                 throw new Problem(400,"Choose a tone curve from the list.");
         }
-        o.addProperty("prompt",prompt(in,"prompt"));
-        if("java".equals(renderer)&&"text-to-image".equals(mode) &&
-                !str(o,"prompt","").matches("(?isu).*\\b(?:mountains?|alpine|landscape|lakes?|forest|pine|coast|coastal|ocean|sea|beach|city|skyline|cityscape|galaxy|galaxies|cosmos|cosmic|space|planet|nebula|whales?|humpback|saturn|aurora)\\b.*"))
-            throw new Problem(400,"This illustration tool only draws preset scenes. Choose Local AI for your own subject, or try a scene from the examples.");
+        o.addProperty("prompt",sample?"":prompt(in,"prompt"));
         o.addProperty("negative_prompt",prompt(in,"negative_prompt"));
+        if(!sample && "java".equals(renderer) && "text-to-image".equals(mode) &&
+                ScenePreset.label(str(o,"prompt",""),str(o,"negative_prompt","")).isEmpty())
+            throw new Problem(400,"This illustration tool only draws preset scenes. Choose Local AI for your own subject, or try a scene from the examples.");
         boolean needsFile=!mode.equals("text-to-image");
         if(needsFile!=in.has("input_id") || needsFile && !str(o,"input_id","").matches("[a-f0-9]{32}"))
             throw new Problem(400,"Use the source file required for the chosen mode.");

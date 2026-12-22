@@ -32,6 +32,9 @@
 Thumbs.db
 /web-search.json
 /library-stars.json
+/profiles/
+profiles-v*.json
+profiles-v*.lock
 /jre1.8.0_321/
 /tests/.browser-shots/
 /node_modules/

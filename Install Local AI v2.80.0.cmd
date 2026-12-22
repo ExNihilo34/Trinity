@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-echo Trinity v2.15.0   -   Optional local Stable Diffusion 1.5
+echo Trinity v2.80.0   -   Optional local Stable Diffusion 1.5
 echo This downloads missing files from GitHub and Hugging Face, about 2.2 GB.
 echo No administrator access, Python or account required. See TESTING.md for licenses.
 choice /M "Install or verify the local renderer"

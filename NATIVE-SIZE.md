@@ -1,4 +1,4 @@
-# Trinity v2.15.0 · Render sizes
+# Trinity v2.80.0 · Render sizes
 
 The render size sets the pixel dimensions of the original result. A later export can resize a finished file separately.
 
