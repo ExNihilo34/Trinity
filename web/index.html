@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#02070e">
+  <title>Trinity v2.15.0 · Media Studio</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%235edfff' d='M16 0l16 29H0zM16 9L8 24h16z' fill-rule='evenodd'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#prompt">Skip to prompt</a>
+  <a class="skip" href="#preview">Skip to preview</a>
+  <canvas aria-hidden="true" id="matrix"></canvas>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.2"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="m7 4 12 8-12 8z"/></symbol>
+    <symbol id="music" viewBox="0 0 24 24"><path d="M8 16V6l12-3v10M8 10l12-3"/><ellipse cx="5" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="text" viewBox="0 0 24 24"><path d="M4 8V5h16v3M12 5v14m-4 0h8"/></symbol>
+    <symbol id="photo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 4-4 3 3 5-6 6 6"/></symbol>
+    <symbol id="animate" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 8 6 4-6 4z"/></symbol>
+    <symbol id="film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
+    <symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 15V2m-5 8 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="wand" viewBox="0 0 24 24"><path d="m3 18 12-12 3 3L6 21zM12 9l3 3M6 3v4M4 5h4M19 14v6m-3-3h6M20 2v3m-1.5-1.5h3"/></symbol>
+    <symbol id="adjust" viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></symbol>
+    <symbol id="spark" viewBox="0 0 24 24"><path d="M10 4c.8 6.5 2.4 8.2 8 9-5.6.8-7.2 2.5-8 9-.8-6.5-2.4-8.2-8-9 5.6-.8 7.2-2.5 8-9ZM19 2v6m-3-3h6"/></symbol>
+    <symbol id="history" viewBox="0 0 24 24"><path d="M3 4v5h5M3 9a9 9 0 1 1 .3 7M12 7v5l3 2"/></symbol>
+    <symbol id="refresh-icon" viewBox="0 0 24 24"><path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 16.5 1M20 15A8.5 8.5 0 0 1 3.5 14"/></symbol>
+    <symbol id="expand-icon" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/></symbol>
+    <symbol id="shrink-icon" viewBox="0 0 24 24"><path d="M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5"/></symbol>
+    <symbol id="keyboard-icon" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1m4 0h.1m3.6 0h.1m4 0h.1M6 12h.1m4 0h.1m3.6 0h.1m4 0h.1M8 15h8"/></symbol>
+    <symbol id="globe-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4.4" ry="9"/><path d="M3 12h18"/></symbol>
+    <symbol id="chip-icon" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3m6 0V2m0 20v-3m-6 0v3M2 9h3m0 6H2m20 0h-3m0-6h3"/></symbol>
+    <symbol id="move-icon" viewBox="0 0 24 24"><path d="M6 18 18 6m0 11V6H7"/></symbol>
+    <symbol id="layers-icon" viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
+    <symbol id="screen-icon" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="14" rx="3"/><path d="M8 21h8m-4-3v3"/></symbol>
+    <symbol id="warning-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3v.1"/></symbol>
+    <symbol id="eraser-icon" viewBox="0 0 24 24"><path d="m3 14 10-11 8 8-9 10H9l-6-6zm5-5 8 8m-5 4h10"/></symbol>
+    <symbol id="enter-icon" viewBox="0 0 24 24"><path d="M20 5v10H4m5-5-5 5 5 5"/></symbol>
+    <symbol id="split-icon" viewBox="0 0 24 24"><path d="M12 2v20M8 5H3v14h5m8-14h5v14h-5M7 9l-2 3 2 3m10-6 2 3-2 3"/></symbol>
+  </svg>
+  <header>
+    <div class="topline">
+      <div class="brand">
+        <svg viewBox="-9 -9.5 18 15.6" aria-hidden="true">
+          <path id="facet" d="M-1-8.66H1L8 3.46H-4L-3 1.73H5Z"/>
+          <use href="#facet" transform="rotate(120)" class="facet-2"/>
+          <use href="#facet" transform="rotate(240)" class="facet-3"/>
+        </svg>
+        <h1>Trinity</h1><span class="edition">v2.15.0</span>
+      </div>
+      <fieldset class="modes" id="workflows">
+        <legend class="sr-only">Workflow</legend>
+        <label><input form="editor" type="radio" name="mode" value="text-to-image" checked><span><svg class="icon"><use href="#text"/></svg>Text to image</span></label>
+        <label><input form="editor" type="radio" name="mode" value="image-to-image"><span><svg class="icon"><use href="#photo"/></svg>Image to image</span></label>
+        <label><input form="editor" type="radio" name="mode" value="image-to-video"><span><svg class="icon"><use href="#animate"/></svg>Image to video</span></label>
+        <label><input form="editor" type="radio" name="mode" value="video-to-video"><span><svg class="icon"><use href="#film"/></svg>Video to video</span></label>
+      </fieldset>
+      <div class="connection">
+        <span id="demo" hidden>Demo mode</span>
+        <details id="health">
+          <summary><span class="dot"></span><span class="sr-only">Renderer status</span><span id="connection-label">Connecting</span><svg class="icon chevron"><use href="#arrow"/></svg></summary>
+          <div class="popover">
+            <div class="row"><strong>Local engine</strong>
+              <button type="button" id="refresh" class="small-action"><svg class="icon"><use href="#refresh-icon"/></svg>Refresh</button>
+            </div>
+            <p id="engine-detail" class="hint">Checking the connection…</p>
+            <dl>
+              <dt>Device</dt><dd id="device">—</dd>
+              <dt>Free memory</dt><dd id="ram">—</dd>
+              <dt>Free graphics memory</dt><dd id="vram">—</dd>
+              <dt>Free disk space</dt><dd id="disk">—</dd>
+            </dl>
+            <small id="version">Trinity</small>
+          </div>
+        </details>
+        <button type="button" class="square" aria-label="Pause code rain" title="Pause code rain" id="motion"><svg class="icon"><use href="#pause"/></svg></button>
+        <button type="button" class="square" aria-label="Keyboard shortcuts" title="Keyboard shortcuts" id="shortcuts"><svg class="icon"><use href="#keyboard-icon"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <form id="editor" class="panel" aria-label="Generation settings" autocomplete="off">
+      <div id="controls">
+      <div class="renderer-choice">
+        <label for="renderer" class="field-title">Renderer</label>
+        <div class="engine-select">
+        <svg aria-hidden="true" class="icon"><use href="#chip-icon"/></svg>
+        <select id="renderer">
+          <option value="local" selected>Local AI · Stable Diffusion 1.5</option>
+          <option value="java">Java · Scenes and effects</option>
+          <option value="comfy">ComfyUI · Local workflows</option>
+        </select>
+        <svg aria-hidden="true" class="icon"><use href="#arrow"/></svg>
+        </div>
+        <p id="workflow-detail" class="hint" hidden></p>
+        <div id="restyle-option" hidden>
+          <label><input type="checkbox" id="restyle" aria-describedby="restyle-note" disabled>AI restyle a short shot</label>
+          <p id="restyle-note" class="hint"></p>
+          <button type="button" id="grade-only" class="small-action" hidden>Return to full-length grading</button>
+        </div>
+      </div>
+      <div id="upload-block" hidden>
+        <div class="row"><label class="field-title" for="source" id="input-label">Source image</label>
+          <button type="button" class="small-action" id="remove" hidden>Remove</button>
+        </div>
+        <label id="drop" for="source">
+          <input id="source" type="file" aria-describedby="file-types">
+          <svg class="icon" id="upload-icon"><use href="#upload"/></svg>
+          <span id="file-preview"></span>
+          <span><span id="file-label">Choose or drop an image</span><small id="file-types"></small></span>
+        </label>
+      </div>
+      <div class="prompt-group">
+        <div class="row">
+          <label for="prompt" id="prompt-label" class="field-title">Prompt</label>
+          <button type="button" class="small-action" id="example"><svg class="icon"><use href="#wand"/></svg>Try example</button>
+          <button type="button" class="small-action" id="clear" hidden><svg class="icon"><use href="#eraser-icon"/></svg>Clear</button>
+        </div>
+        <div id="grades" hidden>
+          <button type="button">Matrix blue</button><button type="button">Noir</button><button type="button">Amber</button>
+          <button type="button">Vivid</button><button type="button">Natural</button><button type="button">Cinema</button>
+        </div>
+        <div class="prompt-box">
+          <textarea id="prompt" rows="4" maxlength="2000" aria-describedby="char-count" required placeholder="Describe the subject, setting, lighting and style you want…"></textarea>
+          <small id="char-count">0 / 2,000</small>
+        </div>
+      </div>
+      <fieldset id="canvas-size">
+        <legend class="sr-only">Aspect ratio</legend>
+        <div class="row">
+          <span class="field-title">Aspect ratio</span>
+          <button type="button" id="edit-size" class="small-action" title="Edit output size"><span id="size">512 × 512 px</span><svg class="icon"><use href="#move-icon"/></svg></button>
+        </div>
+        <div class="ratios">
+          <button type="button" data-ratio="1:1"><span></span>1:1</button>
+          <button type="button" data-ratio="3:2"><span></span>3:2</button>
+          <button type="button" data-ratio="2:3"><span></span>2:3</button>
+          <button type="button" data-ratio="16:9"><span></span>16:9</button>
+          <button type="button" data-ratio="9:16"><span></span>9:16</button>
+        </div>
+      </fieldset>
+      <fieldset id="movie" hidden>
+        <legend class="field-title">Video settings</legend>
+        <div class="grid">
+          <label id="segments-block">Segments
+            <input id="segments" type="number" min="1" max="12" step="1" value="1" required>
+          </label>
+          <label>Soundtrack
+            <select id="sound">
+              <option value="auto">Automatic</option>
+              <option value="original">Original audio</option>
+              <option value="score">Synth score</option>
+              <option value="custom">Upload audio…</option>
+              <option value="silent">Silent</option>
+            </select>
+          </label>
+          <label id="amount-block">Strength
+            <input id="amount" type="number" min="0.01" max="1" step="0.01" value="0.8" required>
+          </label>
+          <label class="check"><input type="checkbox" id="stabilize" checked>Reduce flicker</label>
+        </div>
+        <label id="audio-block" hidden>Audio file
+          <input id="audio" type="file" accept="audio/mpeg,audio/mp4,audio/wav,audio/x-wav,.mp3,.m4a,.wav">
+          <small>MP3, M4A or WAV · Up to 128 MiB</small>
+        </label>
+        <p id="duration" class="hint"></p>
+        <p id="audio-help" class="hint"></p>
+      </fieldset>
+      <details id="advanced">
+        <summary><svg class="icon"><use href="#adjust"/></svg>Advanced settings<svg class="icon chevron"><use href="#arrow"/></svg></summary>
+        <div class="settings">
+          <label id="checkpoint-block">Checkpoint
+            <select id="checkpoint"><option value="">Workflow default</option></select>
+            <small>Choose an installed SD 1.5 or SDXL model.</small>
+          </label>
+          <label id="negative-block">Negative prompt
+            <textarea id="negative_prompt" rows="2" maxlength="2000" placeholder="Describe what to avoid…"></textarea>
+          </label>
+          <div class="grid">
+            <label>Width (px)<input id="width" type="number" min="64" max="1536" step="8" value="512" aria-describedby="limits" required></label>
+            <label>Height (px)<input id="height" type="number" min="64" max="1536" step="8" value="512" aria-describedby="limits" required></label>
+            <label>Steps<input id="steps" type="number" min="1" max="80" value="20" required></label>
+            <label>Guidance (CFG)<input id="cfg" type="number" min="0" max="30" step="any" value="7" required></label>
+            <label hidden>Frames<input id="frames" type="number" min="1" max="81" value="8" required></label>
+            <label hidden>Frames per second<input id="fps" type="number" min="1" max="60" value="8" required></label>
+            <label>Seed<input id="seed" type="number" min="0" max="2147483647" placeholder="Random"></label>
+            <label hidden>Change strength<input id="strength" type="number" min="0.01" max="1" step="any" value="0.55" required></label>
+          </div>
+          <div id="step-options" class="step-options" role="group" aria-labelledby="preset-label" data-step-target="steps" hidden>
+            <span id="preset-label">Step presets</span>
+            <button type="button" data-steps="10" aria-controls="steps">Quick <b>10</b></button>
+            <button type="button" data-steps="20" aria-controls="steps">Balanced <b>20</b></button>
+            <button type="button" data-steps="32" aria-controls="steps">Detail <b>32</b></button>
+          </div>
+          <small id="limits"></small>
+          <fieldset id="adjustments" hidden disabled>
+            <legend>Mnemosyne adjustments</legend>
+            <div class="grid">
+              <label>Filter
+                <select id="filter">
+                  <option value="none">None</option><option value="sharpen">Sharpen</option>
+                  <option value="blur">Blur</option><option value="motion">Motion blur</option>
+                  <option value="grain">Grain</option><option value="pixelate">Pixelate</option>
+                  <option value="edges">Edges</option><option value="emboss">Emboss</option>
+                  <option value="posterize">Posterize</option><option value="threshold">Threshold</option>
+                </select>
+              </label>
+              <label>Amount (%)<input id="filter-amount" type="number" min="0" max="100" value="50" required></label>
+              <label>Black point<input id="black" type="number" min="0" max="254" value="0" required></label>
+              <label>White point<input id="white" type="number" min="1" max="255" value="255" required></label>
+              <label>Gamma<input id="gamma" type="number" min="0.1" max="5" step="0.01" value="1" required></label>
+              <label>Tone curve
+                <select id="curve">
+                  <option value="linear">Linear</option><option value="contrast">Contrast</option>
+                  <option value="fade">Fade</option><option value="lift">Lift</option><option value="darken">Darken</option>
+                </select>
+              </label>
+            </div>
+          </fieldset>
+          <button type="button" id="defaults" class="small-action"><svg class="icon"><use href="#refresh-icon"/></svg>Reset settings</button>
+        </div>
+      </details>
+      </div>
+      <div class="action-block">
+        <div id="web-options" hidden>
+          <label><svg class="icon"><use href="#globe-icon"/></svg>Search Wikimedia first<input type="checkbox" id="web-enabled" checked aria-describedby="web-disclosure"></label>
+          <small id="web-disclosure"></small>
+        </div>
+        <p id="availability" class="hint" role="status" hidden></p>
+        <button id="fallback" type="button" class="small-action" hidden>Switch to Java scenes and effects</button>
+        <button id="choose-model" type="button" class="small-action" hidden>Choose a checkpoint</button>
+        <p id="error" role="alert" hidden></p>
+        <button type="submit" id="generate" aria-keyshortcuts="Control+Enter Meta+Enter" disabled><svg class="icon"><use href="#spark"/></svg><span id="action">Generate image</span><kbd aria-hidden="true">Ctrl <svg class="icon"><use href="#enter-icon"/></svg></kbd></button>
+      </div>
+    </form>
+    <div id="workspace">
+      <section class="panel" id="preview" aria-labelledby="preview-label" tabindex="-1" data-state="empty">
+        <div class="row preview-head">
+          <h2 id="preview-label"><svg class="icon" aria-hidden="true"><use href="#screen-icon"/></svg>Preview</h2>
+          <small id="preview-note">Local generation</small>
+          <div id="result-tools" hidden>
+            <button type="button" class="square" id="previous" aria-label="Previous result"><svg class="icon"><use href="#arrow"/></svg></button>
+            <small id="page"></small>
+            <button type="button" class="square" id="next" aria-label="Next result"><svg class="icon"><use href="#arrow"/></svg></button>
+            <button id="compare" type="button" class="secondary" aria-label="Compare with previous image" title="Compare with previous image" aria-controls="comparison" aria-pressed="false" hidden><svg class="icon" aria-hidden="true"><use href="#split-icon"/></svg><span>Compare</span></button>
+            <a id="save-project" class="secondary" title="Save a Mnemosyne project (.mnem)" download hidden>Save project</a>
+            <a id="save" class="secondary" download><svg class="icon"><use href="#download"/></svg>Save</a>
+          </div>
+          <button id="expand" type="button" class="square" title="Expand preview" aria-label="Expand preview" aria-pressed="false"><svg class="icon"><use href="#expand-icon"/></svg></button>
+        </div>
+        <div id="stage">
+          <canvas aria-hidden="true" id="fall"></canvas>
+          <div id="prism" aria-hidden="true"></div>
+          <div id="output"></div>
+          <div id="comparison" hidden>
+            <img id="before" alt="Picture before this refinement">
+            <span id="split" aria-hidden="true"></span>
+            <span id="before-label">Before</span>
+            <span id="after-label">After</span>
+            <input id="compare-position" aria-label="Amount of previous image visible" type="range" min="0" max="100" step="1" value="50">
+          </div>
+          <div id="feature">
+            <div>
+              <span id="feature-label" class="eyebrow">Example scene</span>
+              <h3 id="feature-title">Glacial signal</h3>
+            </div>
+            <button type="button" id="feature-use">Use prompt<svg class="icon"><use href="#move-icon"/></svg></button>
+          </div>
+          <div id="standby" hidden>
+            <div id="progress" class="spinner" hidden></div>
+            <svg class="icon" id="outcome" hidden><use href="#warning-icon"/></svg>
+            <h3 id="status"></h3>
+            <p id="status-detail"></p>
+            <div id="job-clock" hidden></div>
+            <button type="button" id="cancel" class="secondary" hidden>Cancel job</button>
+            <button type="button" id="edit-failed" class="secondary" hidden>Reopen prompt</button>
+          </div>
+        </div>
+        <div class="result-caption" hidden>
+          <div class="result-info">
+            <button type="button" id="result-description" title="Reopen this prompt"></button>
+            <div><small id="result-meta"></small><button class="small-action" type="button" id="reuse-seed" title="Use this seed in a new job"></button></div>
+          </div>
+          <div id="image-actions" hidden>
+            <button type="button" class="secondary" id="edit-image" title="Use as the source for Image to image"><svg class="icon"><use href="#adjust"/></svg>Edit</button>
+            <button type="button" class="secondary" id="animate-image" title="Use as the source for Image to video"><svg class="icon"><use href="#animate"/></svg>Animate</button>
+            <button type="button" class="secondary" id="refine-image"><svg class="icon"><use href="#wand"/></svg>Refine image</button>
+          </div>
+        </div>
+        <p id="preview-error" role="alert" hidden></p>
+        <p id="status-live" class="sr-only" role="status"></p>
+      </section>
+      <section id="recent" aria-labelledby="recent-label">
+        <div class="row rail-head">
+          <h2 id="recent-label">Prompt ideas</h2>
+          <small id="count">Choose one to fill your prompt</small>
+          <div id="history-nav" hidden>
+            <button type="button" class="square" id="older" aria-label="Scroll to newer jobs"><svg class="icon"><use href="#arrow"/></svg></button>
+            <button type="button" class="square" id="newer" aria-label="Scroll to older jobs"><svg class="icon"><use href="#arrow"/></svg></button>
+          </div>
+        </div>
+        <div id="ideas">
+          <button type="button" class="idea">
+            <svg viewBox="0 0 110 76" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <defs>
+                <linearGradient id="pink-sky" x2="0" y2="1"><stop stop-color="#211a56"/><stop offset=".5" stop-color="#ae4178"/><stop offset=".85" stop-color="#ff9f80"/></linearGradient>
+                <linearGradient id="pink-lake" x2="0" y2="1"><stop stop-color="#ff9d78"/><stop offset=".3" stop-color="#8b366a"/><stop offset="1" stop-color="#100b2c"/></linearGradient>
+                <pattern id="lights" width="4" height="5" patternUnits="userSpaceOnUse"><path d="M1 2h2" stroke="#fb91b2" stroke-width="1"/></pattern>
+              </defs>
+              <path fill="url(#pink-sky)" d="M0 0h110v76H0z"/>
+              <circle cx="63" cy="35" r="20" fill="#ffe2ae"/>
+              <path stroke="#f57f85" d="M42 35h41m-45 4h48m-44 4h46m-48 4h46" stroke-width="1.4"/>
+              <path fill="#862e58" d="M0 20 26 41l7-7 10 12 7-4 13 8 26-9 18-19 7 31H0z"/>
+              <path fill="#391542" d="M0 56V24h10v22h6V21h6V8h4v22h7v16h3v-9h7v13h6v-6h3v9h22V40h5v-6h5v-8h2V15h6v30h7V21h11v35z"/>
+              <path fill="#100c2c" d="M0 55V15h6V8h4v20h7v22h6V39h6v8h7v5h7v3h39v-9h5V32h6v17h4V18h7V3h8v53z"/>
+              <path fill="url(#lights)" d="M0 26h13v26H0zM20 19h5v19h-5zM86 20h4v25h-4zM99 31h9v21h-9z"/>
+              <path fill="url(#pink-lake)" d="M0 55h110v21H0z"/>
+              <path stroke="#ffd694" d="M40 55h41m-33 2h26m-17 6h12m-16 2h7m0 4h7m-18-9h22m-21 13h8m-28-16h6"/>
+            </svg><span><strong>Neon dusk</strong><small>City</small></span><svg class="icon"><use href="#move-icon"/></svg>
+          </button>
+          <button type="button" class="idea">
+            <svg viewBox="0 0 110 76" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <defs>
+                <linearGradient id="aqua-sky" x2=".2" y2="1"><stop stop-color="#055168"/><stop offset=".45" stop-color="#2ca9a7"/><stop offset=".75" stop-color="#faffe4"/><stop offset="1" stop-color="#30cdb8"/></linearGradient>
+                <path id="spruce" d="m0-30-3 8h2l-4 7h2l-4 7h2l-4 7H9L5-8h2l-4-7h2l-4-7h2z"/>
+              </defs>
+              <path fill="url(#aqua-sky)" d="M0 0h110v76H0z"/>
+              <circle fill="#ffffde" cx="68" cy="29" r="15"/>
+              <path fill="#61bdba" d="M0 15 30 28l9 10 8-3 7 8 10-3 6 3 8-6 11-4 21-16v48H0z"/>
+              <path fill="#1c827f" d="M0 24 18 36l10-4 3 8 9 2 13 10 15-2 7-6 21-6 14-14v36H0z"/>
+              <path fill="#0f575e" d="M0 30 12 44l13 4 11 5 17 3 16-3 11-6 18-5 12-6v28H0z"/>
+              <g fill="#08333e"><use href="#spruce" x="32" y="61"/><use href="#spruce" x="39" y="67"/><use href="#spruce" x="83" y="60"/><use href="#spruce" x="77" y="66"/></g>
+              <path fill="#7de0d0" d="M0 58h110v18H0z"/>
+              <path stroke="#fffedb" stroke-width="1.3" d="M49 58h30m-19 2h9m-21 6h14m-7-3h19m-12 9h5m-8-3h16"/>
+              <g fill="#041e29"><path d="M0 47 23 57l29 4-17 2 22 4-29 9H0zm110 7-20 2-17 6 15 2-9 7-20 5h51z"/><use href="#spruce" transform="translate(11 60) scale(2.1)"/><use href="#spruce" transform="translate(24 63) scale(1.55)"/><use href="#spruce" transform="translate(106 62) scale(2.4)"/><use href="#spruce" transform="translate(93 58) scale(1.45)"/></g>
+            </svg><span><strong>Forest mist</strong><small>Landscape</small></span><svg class="icon"><use href="#move-icon"/></svg>
+          </button>
+          <button type="button" class="idea">
+            <svg viewBox="0 0 110 76" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <defs>
+                <radialGradient id="purple-sky"><stop stop-color="#c875fe"/><stop offset=".58" stop-color="#5128a6"/><stop offset="1" stop-color="#150d40"/></radialGradient>
+                <radialGradient id="planet" cx=".03" cy=".25" r=".9"><stop stop-color="#e5d8ff"/><stop offset=".15" stop-color="#9381ff"/><stop offset=".55" stop-color="#37247b"/><stop offset="1" stop-color="#140d35"/></radialGradient>
+              </defs>
+              <path fill="url(#purple-sky)" d="M0 0h110v76H0z"/>
+              <path stroke="#dce3ff" stroke-linecap="round" d="M12 8h.2m9 8h.2m15-3h.2m14-6h.2m48 10h.2m-12 1h.2M11 41h.2m24 4h.2m30 18h.2m14-5h.2m19-17h.2m8-36h.2M26 68h.2m6-44h.2M2 31h.2" stroke-width="1.6"/>
+              <circle fill="url(#planet)" cx="27" cy="27" r="6"/>
+              <g transform="translate(63 35) rotate(-24)" fill="none">
+                <ellipse rx="51" ry="7" stroke="#e291e6" stroke-width="2"/>
+                <circle r="24" fill="url(#planet)" stroke="#c8a9ff" stroke-width=".6"/>
+                <path d="M-51 0a51 7 0 0 0 102 0" stroke="#ffbdff" stroke-width="3.1"/>
+                <path d="M-55 0a55 11 0 0 0 110 0" stroke="#9f8fff" stroke-width=".7"/>
+              </g>
+              <path d="M0 50 17 65l6-3 14 10 14-3 12 4 28-15 6 1 13-9v26H0z" fill="#0c0c30"/>
+            </svg><span><strong>Orbit</strong><small>Cosmic</small></span><svg class="icon"><use href="#move-icon"/></svg>
+          </button>
+        </div>
+        <p id="empty" role="status" hidden></p>
+        <div id="jobs" tabindex="-1" hidden></div>
+      </section>
+    </div>
+  </main>
+  <dialog id="keys" aria-labelledby="keys-title">
+    <div class="row"><h2 id="keys-title">Keyboard shortcuts</h2>
+      <button type="button" id="keys-close" class="square" aria-label="Close shortcuts"><svg class="icon"><use href="#close"/></svg></button>
+    </div>
+    <dl>
+      <dt>Generate or review</dt><dd><kbd>Ctrl</kbd> + <kbd>Enter</kbd></dd>
+      <dt>Focus prompt</dt><dd><kbd>Alt</kbd> + <kbd>P</kbd></dd>
+      <dt>Expand preview</dt><dd><kbd>Alt</kbd> + <kbd>Enter</kbd></dd>
+      <dt>Browse recent jobs</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd>
+      <dt>Close a dialog or expanded preview</dt><dd><kbd>Esc</kbd></dd>
+    </dl>
+    <small>Use the arrow keys with a recent job selected. Press ? to show these shortcuts. On a Mac, use Command in place of Ctrl.</small>
+  </dialog>
+  <dialog id="refinement" aria-labelledby="refine-title">
+    <h2 id="refine-title">Refine image</h2>
+    <p class="hint">Keep the original and render a new version without web search.</p>
+    <form id="refine-form" autocomplete="off">
+      <div id="refine-fields">
+        <div id="refine-original">
+          <img id="refine-preview" alt="Original picture">
+          <small id="refine-size"></small>
+        </div>
+        <div id="refine-options">
+          <label>Renderer
+            <select id="refine-renderer">
+              <option value="local">Local AI · SD 1.5</option>
+              <option value="comfy">ComfyUI</option>
+            </select>
+          </label>
+          <label id="refine-checkpoint-block" hidden>Checkpoint
+            <select id="refine-checkpoint"></select>
+          </label>
+          <label>Refinement prompt
+            <textarea id="refine-prompt" rows="4" maxlength="2000" required placeholder="Describe the finished picture and the changes you want…"></textarea>
+          </label>
+          <div class="grid">
+            <label>Output size<select id="refine-dimensions" required></select></label>
+            <label>Seed<input id="refine-seed" type="number" min="0" max="2147483647" step="1" placeholder="Random"></label>
+          </div>
+          <div class="refine-steps">
+            <label class="row">Steps<input id="refine-steps" type="number" min="1" max="80" step="1" value="20" placeholder="Default"></label>
+            <div class="step-options" id="refine-presets" role="group" aria-label="Refinement step presets" data-step-target="refine-steps">
+              <button type="button" data-steps="10" aria-controls="refine-steps">Quick <b>10</b></button>
+              <button type="button" data-steps="20" aria-controls="refine-steps">Balanced <b>20</b></button>
+              <button type="button" data-steps="32" aria-controls="refine-steps">Detail <b>32</b></button>
+            </div>
+          </div>
+          <div>
+            <div class="row"><label for="refine-level">Refinement level</label><output id="refine-value" for="refine-level">25%</output></div>
+            <input id="refine-level" type="range" min="1" max="85" step="1" value="25" aria-describedby="refine-hint">
+            <div class="row"><small>1% · Preserve</small><small>Redraw · 85%</small></div>
+            <p id="refine-hint" class="hint"></p>
+          </div>
+        </div>
+      </div>
+      <p id="refine-info" role="status" hidden></p>
+      <div class="row" id="refine-actions">
+        <small>Original saved in Recent jobs</small>
+        <button type="button" id="refine-cancel" class="secondary">Cancel</button>
+        <button type="submit" id="refine-submit" disabled><svg class="icon"><use href="#spark"/></svg>Refine image</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="references" aria-labelledby="ref-title">
+    <div class="row"><h2 id="ref-title">Web references</h2>
+      <button id="ref-cancel" type="button" class="small-action">Cancel</button></div>
+    <form id="ref-lookup" autocomplete="off">
+      <input id="ref-text" maxlength="120" aria-label="Public search terms for Wikimedia" required>
+      <button id="ref-search" class="secondary" type="submit">Find images</button>
+    </form>
+    <p class="hint" id="ref-status" role="status"></p>
+    <div id="ref-content">
+      <div id="ref-list" aria-label="Wikimedia matches" role="group"></div>
+      <div id="ref-card">
+        <div id="ref-frame"><img id="ref-image" alt="" hidden><span id="ref-note">Select an image to preview</span></div>
+        <small id="ref-credit"></small>
+        <a id="ref-source" class="small-action" rel="noopener noreferrer" target="_blank" hidden>Source and license ↗</a>
+      </div>
+    </div>
+    <div id="ref-actions">
+      <button class="secondary" id="ref-skip" type="button">Generate without reference</button>
+      <button id="ref-use" type="button" disabled>Generate with reference</button>
+    </div>
+  </dialog>
+</body>
+</html>
