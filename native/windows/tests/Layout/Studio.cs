@@ -1,0 +1,135 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using TrinityNative;
+using TrinityNative.Core;
+
+internal static partial class Layout
+{
+    static void Pump(Func<Task> work){
+        var previous=SynchronizationContext.Current;
+        try{
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+            var task=work();
+            if(!task.IsCompleted){
+                var frame=new DispatcherFrame();
+                task.GetAwaiter().OnCompleted(()=>frame.Continue=false);
+                Dispatcher.PushFrame(frame);
+            }
+            task.GetAwaiter().GetResult();
+        }finally{SynchronizationContext.SetSynchronizationContext(previous);}
+    }
+
+    static void NativeChecks(TrinityClient client,string? output,bool media,bool ai){
+        var root=Directory.CreateTempSubdirectory("Trinity-studio-v2.0.0-");
+        var library=new MediaLibrary(root.FullName,Path.Combine(root.FullName,"notes.json"));
+        Directory.CreateDirectory(Path.GetDirectoryName(library.OutputFolder)!);
+        var w=new MainWindow(client,true,library);
+        var model=new InstalledModel("Stable Diffusion 1.5","test.safetensors","",1,true,"","");
+        var modes=w.Modes.Children.OfType<Button>().ToList();
+        w.NativeHealth(true,true,null);
+        Check(!w.Generate.IsEnabled && w.Start.Visibility==Visibility.Collapsed,"no Java auto-start");
+        w.NativeHealth(true,true,model);
+        Check(w.Renderer.SelectedIndex==3 && w.Generate.IsEnabled,"native default and no service");
+        Draw(w,1360,860,"native",output);
+        w.Prompt.Text="A lighthouse at night, sea spray, a starry sky, intricate print";
+        w.Batch.SelectedIndex=1;
+        w.Seed.Text="2147483647";
+        try{w.NativeRequest();throw new Exception("Accepted seed overflow");}catch(TrinityException){}
+        w.Seed.Text="240"; w.Steps.Text="10";w.Pixels.SelectedIndex=1;
+        Check(w.NativeRequest() is {Seed:240,Steps:10,Width:512,Height:320},"image plan");
+        if(ai){
+            w.NativeHealth(true,true,new NativeRender().Selected());
+            Check(w.Generate.IsEnabled,"installed model");
+            Pump(w.RunNative);
+            Check(w.Save.IsEnabled && w.History.Items.Count==3 && w.Output.Source!=null &&
+                w.Summary.Text.Contains("241") && Directory.GetFiles(library.OutputFolder,"*.png").Length==2,
+                "two real images with incremented seed. "+w.Status.Text);
+            Draw(w,1440,930,"batch",output);
+            Check(w.Thumbnails.Children.Count==2 && w.Strip.Visibility==Visibility.Visible,"batch thumbnails");
+            Click(w.StripToggle);
+            Check(w.Strip.Visibility==Visibility.Collapsed && w.StripToggle.Visibility==Visibility.Visible,"preview toggle");
+            Click(w.StripToggle);
+            Click(w.Refine);
+            Check(w.NativeRequest().Mode=="image-to-image" && w.NativeRequest().Source!=null,
+                "reuse output from native studio");
+            w.Steps.Text="10";w.Strength.Value=47;
+            Pump(w.RunNative);
+            Check(w.CompareBar.Visibility==Visibility.Visible && w.History.Items.Count==4,"real comparison. "+w.Status.Text);
+            w.Comparison.Value=40;
+            Draw(w,1440,930,"ai-edit",output);
+        }
+        Click(modes[2]);
+        w.NativeHealth(true,false,null);
+        Check(w.Generate.IsEnabled && w.PromptBlock.Visibility==Visibility.Collapsed,"motion without a model");
+        var file=Path.Combine(root.FullName,"scene.png");
+        File.Copy(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../../../examples/Trinity-PC-v1.0.0-preview.1-create.png")),file);
+        Pump(()=>w.OpenSource(file,2));
+        w.Treatment.SelectedIndex=3;
+        w.Frames.Text="600"; w.Fps.Text="30";
+        Check(w.NativeRequest() is {Frames:600,Fps:30,Treatment:"Pan right"} && w.Duration.Text.Contains("20 seconds"),"long clip timing");
+        w.Frames.Text="36";w.Fps.Text="12";w.Fit.IsChecked=true;
+        Draw(w,1360,860,"camera",output);
+        Draw(w,895,580,"camera",output);
+        if(media){
+            Pump(w.CompareVideo);
+            Check(w.Comparison.Value==50 && w.Original.Source!=null && !w.Save.IsEnabled,"camera preview. "+w.Status.Text);
+            Draw(w,1360,860,"preview",output);
+            w.Treatment.SelectedIndex=0;
+            Check(w.CompareBar.Visibility==Visibility.Collapsed,"changed preview clears");
+            w.Treatment.SelectedIndex=3;
+            Pump(w.RunNative);
+            Check(w.Output.Source!=null && w.ViewMovie.IsEnabled && w.Summary.Text.Contains("3 s"),"rendered MP4. "+w.Status.Text);
+            var capture=new FrameWindow(Directory.GetFiles(library.OutputFolder,"*.mp4").Single(),library);
+            try{
+                Pump(capture.LoadClip);
+                Check(capture.Preview.Source!=null && capture.SaveButton.IsEnabled,"capture first frame. "+capture.Details.Text);
+                Pump(async ()=>{
+                    capture.Timeline.Value=.35;
+                    capture.Timeline.Value=1.24;
+                    capture.Timeline.Value=capture.Timeline.Maximum;
+                    await capture.LastSeek;
+                });
+                Check(capture.Preview.Opacity==1 && capture.EditButton.IsEnabled,"last seek wins. "+capture.Details.Text);
+                var content=(FrameworkElement)capture.Content;
+                content.Measure(new Size(910,650));content.Arrange(new Rect(0,0,910,650));content.UpdateLayout();
+                SaveScreen(content,910,650,"frame",output);
+                Pump(()=>capture.Commit(true));
+                Check(capture.Saved!=null && File.Exists(capture.Saved) && capture.Edit,"capture to library");
+            }finally{capture.ReleaseFrame();}
+            Click(w.Restyle);
+            w.Treatment.SelectedIndex=2; w.OriginalSound.IsChecked=false;
+            Check(w.NativeRequest() is {Mode:"video-to-video",Treatment:"Monochrome",KeepAudio:false},"grade plan");
+            Pump(w.CompareVideo);
+            Check(w.CompareBar.Visibility==Visibility.Visible && w.AfterLabel.Text=="Grade","grade preview. "+w.Status.Text);
+            Draw(w,1360,860,"grade-proof",output);
+            Pump(w.RunNative);
+            Check(Directory.GetFiles(library.OutputFolder,"*.mp4").Length==2 && w.Summary.Text.Contains("Monochrome"),"grade. "+w.Status.Text);
+            Draw(w,1360,860,"native-grade",output);
+            Click(modes[2]);
+            w.Frames.Text="600";
+            w.Pixels.SelectedIndex=6;
+            Pump(async ()=>{
+                var run=w.RunNative();
+                await Task.Delay(350);
+                Click(w.Generate);
+                await run;
+            });
+            Check(w.Status.Text.StartsWith("Cancelled") && !Directory.GetDirectories(library.OutputFolder).Any() &&
+                Directory.GetFiles(library.OutputFolder,"*.mp4").Length==2,"cancel actual render. "+w.Status.Text);
+        }
+        File.SetLastWriteTimeUtc(file,DateTime.UtcNow.AddHours(-3));
+        try{w.NativeRequest();throw new Exception("Changed source accepted.");}catch(TrinityException){}
+        Check(w.Treatment.SelectedIndex==3 && w.Fit.IsChecked==true,"independent drafts");
+        Click(modes[0]);
+        Check(w.Batch.SelectedIndex==1 && w.Seed.Text=="240","batch restored");
+        w.ApplyRecipe(Recipe.From(new NativePlan("text-to-image","In the blue",Negative:"rain",Width:960,Height:640,
+            Seed:0,Model:model.FileName,Guidance:6.5,Steps:28)));
+        w.NativeHealth(true,true,model);
+        Check(w.NativeRequest() is {Width:960,Height:640,Seed:0,Steps:28,Guidance:6.5,Negative:"rain",Prompt:"In the blue",Source:null} &&
+            w.Batch.SelectedIndex==0 && w.Commands.Visibility==Visibility.Collapsed,"reopen portable recipe");
+        Console.WriteLine($"Passed native studio, drafts, changed-file protection. Media {media}, AI {ai}.");
+        if(!media && !ai){File.Delete(file);Directory.Delete(Path.GetDirectoryName(library.OutputFolder)!);root.Delete();}
+    }
+}

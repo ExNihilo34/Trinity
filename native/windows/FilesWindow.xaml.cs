@@ -1,0 +1,412 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Microsoft.Win32;
+using TrinityNative.Core;
+
+namespace TrinityNative;
+
+public partial class FilesWindow : Window
+{
+    internal sealed class Tile(LibraryFile file) : INotifyPropertyChanged
+    {
+        public LibraryFile File {get;}=file;
+        public string Format=>File.Video?"▶  MP4":Path.GetExtension(File.Name)[1..].ToUpperInvariant();
+        public string Star=>File.Favorite?"★":"";
+        public string Icon=>File.Video?"\uE714":"\uE91B";
+        public string Date=>File.ModifiedUtc.ToLocalTime().ToString("MMM d, yyyy  ·  h:mm tt");
+        public event PropertyChangedEventHandler? PropertyChanged;
+        public BitmapSource? Thumbnail {
+            get;
+            set{field=value;PropertyChanged?.Invoke(this,new(nameof(Thumbnail)));}
+        }
+    }
+
+    const int PageSize=24;
+    readonly TrinityClient client;
+    readonly MediaLibrary library;
+    readonly string? initial;
+    readonly int target;
+    readonly CancellationTokenSource lifetime=new();
+    readonly SemaphoreSlim loaders=new(2);
+    // Keep only the current and previous page's worth of small images in this window.
+    readonly Dictionary<(string,long,DateTime),BitmapSource> thumbnails=new();
+    readonly Queue<(string,long,DateTime)> thumbnailOrder=new();
+    static (string,long,DateTime) ImageKey(LibraryFile item)=>(item.FullPath,item.Size,item.ModifiedUtc);
+    (string,long,DateTime) lastKey;
+    BitmapSource? lastImage;
+    CancellationTokenSource? thumbs,preview,copy;
+    Task<BitmapSource?>? selectedPreview;
+    IReadOnlyList<LibraryFile> files=[];
+    List<LibraryFile> matches=[];
+    int page;
+    bool updating=true,scanning;
+    internal LibraryFile? Selected=>(Gallery.SelectedItem as Tile)?.File;
+    bool Editing=>LabelEditor.Visibility==Visibility.Visible;
+    bool OfflineTest=>Application.Current is App {LayoutOnly:true};
+    static Visibility Show(bool yes)=>yes?Visibility.Visible:Visibility.Collapsed;
+
+    internal FilesWindow(TrinityClient client,MediaLibrary library,string? select=null,int target=0)
+    {
+        this.client=client;this.library=library;initial=select;this.target=target;
+        InitializeComponent();
+        Width=Math.Min(1450,SystemParameters.WorkArea.Width*.9);
+        Height=Math.Min(980,SystemParameters.WorkArea.Height*.9);
+        Kind.ItemsSource=new[]{"All media","Images","Videos"};
+        Kind.SelectedIndex=target==3?2:target==0?0:1;
+        Sort.ItemsSource=new[]{"Newest first","Oldest first","Name A–Z","Largest first"};
+        Sort.SelectedIndex=0;
+        if(target==2){
+            Animate.Style=(Style)FindResource("Primary");
+            Edit.Style=(Style)FindResource(typeof(Button));
+        }
+        updating=false;
+    }
+
+    async void Opened(object sender,RoutedEventArgs e)=>await Reload(initial);
+    async void RefreshFiles(object? sender,RoutedEventArgs? e)=>await Reload(Selected?.FullPath);
+    void Message(string text,bool warning=false){
+        Notice.Text=text;
+        Notice.Foreground=(Brush)FindResource(warning?"Warn":"Soft");
+    }
+    void Failure(Exception ex)=>Message(ex is TrinityException?ex.Message:
+        "Could not access that file. Check the folder and permissions, then refresh.",true);
+    void Interactive(bool enabled)=>
+        Add.IsEnabled=Refresh.IsEnabled=Filters.IsEnabled=Gallery.IsEnabled=Details.IsEnabled=Pager.IsEnabled=enabled;
+
+    async Task Reload(string? select,bool reset=false)
+    {
+        if(scanning || copy!=null)return;
+        scanning=true;Interactive(false);
+        Message("Checking Trinity’s output folders…");
+        var token=lifetime.Token;
+        try{
+            var list=await Task.Run(()=>library.Scan(token),token);
+            if(!token.IsCancellationRequested)Display(list,select,reset);
+        }catch(OperationCanceledException) when(token.IsCancellationRequested){}
+        catch(Exception ex){
+            EmptyTitle.Text="Could not open Files";
+            Failure(ex);
+        }finally{
+            scanning=false;Interactive(true);
+        }
+    }
+
+    internal void Display(IReadOnlyList<LibraryFile> list,string? select=null,bool reset=false){
+        thumbnails.Clear();thumbnailOrder.Clear();lastImage=null;
+        files=list;
+        updating=true;
+        var previous=Release.SelectedItem as string;
+        Release.ItemsSource=files.Select(x=>x.Version).Distinct().OrderByDescending(x=>Version.TryParse(x,out var v)?v:null)
+            .Select(x=>"v"+x).Prepend("All versions").ToArray();
+        Release.SelectedItem=previous;
+        if(Release.SelectedIndex<0)Release.SelectedIndex=0;
+        if(reset)ClearFilters();
+        updating=false;
+        Filter(select);
+    }
+    void ClearFilters(){
+        Query.Clear();Favorites.IsChecked=false;Kind.SelectedIndex=Release.SelectedIndex=Sort.SelectedIndex=0;
+    }
+    void ResetFilters(object sender,RoutedEventArgs e){
+        updating=true;ClearFilters();updating=false;Filter(null);
+    }
+    void ClearQuery(object sender,RoutedEventArgs e){Query.Clear();Query.Focus();}
+    void FilterChanged(object sender,RoutedEventArgs e){
+        // Changing sort order starts on its first page, even when a previous selection moves to the last.
+        if(!updating)Filter(ReferenceEquals(sender,Sort)?null:Selected?.FullPath);
+    }
+    void Filter(string? select){
+        Placeholder.Visibility=Show(Query.Text.Length==0);
+        ClearSearch.Visibility=Show(Query.Text.Length!=0);
+        string query=Query.Text.Trim();
+        var results=files.Where(f=>
+            (Kind.SelectedIndex==0 || f.Video==(Kind.SelectedIndex==2)) &&
+            (Favorites.IsChecked!=true || f.Favorite) &&
+            (Release.SelectedIndex==0 || (string)Release.SelectedItem=="v"+f.Version) &&
+            (query.Length==0 || $"{f.Label} {f.Name} v{f.Version} {f.ModifiedUtc.ToLocalTime():yyyy-MM-dd MMM d, yyyy}"
+                .Contains(query,StringComparison.OrdinalIgnoreCase)));
+        matches=(Sort.SelectedIndex switch {
+            1=>results.OrderBy(f=>f.ModifiedUtc),
+            2=>results.OrderBy(f=>f.Title,StringComparer.CurrentCultureIgnoreCase),
+            3=>results.OrderByDescending(f=>f.Size),
+            _=>results.OrderByDescending(f=>f.ModifiedUtc)
+        }).ToList();
+        int index=Math.Max(0,matches.FindIndex(f=>string.Equals(f.FullPath,select,StringComparison.OrdinalIgnoreCase)));
+        page=index/PageSize;
+        ShowPage(index%PageSize);
+    }
+    void ChangePage(object sender,RoutedEventArgs e){
+        page+=ReferenceEquals(sender,Next)?1:-1;
+        ShowPage(0);
+    }
+    void ResizeTiles(object sender,SizeChangedEventArgs e){
+        double width=Math.Max(140,Gallery.ActualWidth-Math.Max(20,SystemParameters.VerticalScrollBarWidth)-5);
+        Gallery.Tag=Math.Floor(width/Math.Max(1,Math.Floor(width/168)))-10;
+    }
+    void ShowPage(int index){
+        Cancel(ref thumbs);
+        Cancel(ref preview);
+        var tiles=matches.Skip(page*PageSize).Take(PageSize).Select(f=>new Tile(f)).ToArray();
+        foreach(var tile in tiles)
+            if(thumbnails.TryGetValue(ImageKey(tile.File),out var saved))tile.Thumbnail=saved;
+        int videos=matches.Count(f=>f.Video);
+        string images=matches.Count-videos==1?"1 image":$"{matches.Count-videos:N0} images";
+        Totals.Text=images+(videos==1?"   ·   1 video":$"   ·   {videos:N0} videos")+
+            (matches.Count==files.Count?"":$"   ·   {files.Count:N0} total");
+        Pager.Visibility=Show(matches.Count>PageSize);
+        Previous.IsEnabled=page>0;
+        Next.IsEnabled=(page+1)*PageSize<matches.Count;
+        PageCount.Text=$"Page {page+1} of {(matches.Count+PageSize-1)/PageSize}";
+        Empty.Visibility=Show(tiles.Length==0);
+        EmptyTitle.Text=files.Count==0?"No saved files yet":"No matching files";
+        EmptyHint.Text=files.Count==0?"Choose Add a copy for an existing file, generate in Trinity, or use Save to Files in Upscale.":"Try another name, version or media type.";
+        Reset.Visibility=Show(files.Count>0);
+        Gallery.ItemsSource=tiles;
+        Details.Visibility=Show(tiles.Length!=0);
+        LabelEditor.Visibility=Visibility.Collapsed;
+        Message("Browse saved results from this PC. Choose a file to continue in another tool.");
+        if(tiles.Length==0)return;
+        Gallery.SelectedIndex=index;
+        Gallery.ScrollIntoView(tiles[index]);
+        if(OfflineTest)return;
+        thumbs=new();
+        foreach(var tile in tiles)
+            if(tile.Thumbnail==null)_=LoadTile(tile,ReferenceEquals(tile,Gallery.SelectedItem)?selectedPreview:null,thumbs.Token);
+    }
+
+    static void Cancel(ref CancellationTokenSource? source){
+        source?.Cancel();source?.Dispose();source=null;
+    }
+    async Task LoadTile(Tile tile,Task<BitmapSource?>? shared,CancellationToken ct){
+        try{
+            // A quick series of keystrokes should not launch media tools on each intermediate result.
+            await Task.Delay(140,ct);
+            BitmapSource? image=null;
+            if(shared!=null){
+                try{
+                    var full=await shared;
+                    if(full==null)return;
+                    image=await Task.Run(()=>LibraryPreview.Thumbnail(full,360,ct),ct);
+                }catch(OperationCanceledException) when(!ct.IsCancellationRequested){
+                    // A different item was selected. This tile remains on the same page.
+                }
+            }
+            if(image==null){
+                await loaders.WaitAsync(ct);
+                try{
+                    library.Validate(tile.File);
+                    image=await LibraryPreview.LoadAsync(tile.File.FullPath,360,ct);
+                }finally{loaders.Release();}
+            }
+            if(ct.IsCancellationRequested || image==null)return;
+            if(thumbnails.Count>=PageSize*2)thumbnails.Remove(thumbnailOrder.Dequeue());
+            var key=ImageKey(tile.File);
+            thumbnailOrder.Enqueue(key);
+            thumbnails[key]=image;
+            tile.Thumbnail=image;
+        }catch(OperationCanceledException){}
+        catch(TrinityException){} // A stale file will be rechecked before any action.
+    }
+
+    async void SelectionChanged(object sender,SelectionChangedEventArgs e){
+        Cancel(ref preview);
+        selectedPreview=null;
+        LabelEditor.Visibility=Visibility.Collapsed;
+        Picture.Source=null;
+        Details.Visibility=Show(Selected!=null);
+        if(Selected is not LibraryFile item)return;
+        FileTitle.Text=item.Title;FileTitle.ToolTip=item.Title;
+        Star.Content=item.Favorite?"★":"☆";
+        Star.ToolTip=item.Favorite?"Remove from favorites":"Add to favorites";
+        Star.Foreground=item.Favorite?Brushes.Gold:(Brush)FindResource("Soft");
+        PlayButton.Visibility=Restyle.Visibility=Show(item.Video);
+        Animate.Visibility=Edit.Visibility=Show(!item.Video);
+        PropertiesText.Text=$"{Path.GetExtension(item.Name)[1..].ToUpperInvariant()}   ·   {Bytes(item.Size)}   ·   {item.ModifiedUtc.ToLocalTime():MMM d, yyyy  h:mm tt}";
+        LocationText.Text=$"Trinity {item.Version}   /   {item.Name}";
+        LocationText.ToolTip=item.FullPath;
+        Message(item.Video?"Restyle the video, or enlarge a copy. The preview shows the first frame.":
+            "Edit or animate this image, or enlarge a copy. Your original stays in place.");
+        PreviewHint.Text="Loading preview…";
+        if(OfflineTest)return;
+        preview=new();
+        var ct=preview.Token;
+        try{
+            library.Validate(item);
+            Picture.Source=(Gallery.SelectedItem as Tile)?.Thumbnail;
+            selectedPreview=lastImage!=null && lastKey==ImageKey(item)
+                ?Task.FromResult<BitmapSource?>(lastImage)
+                :LibraryPreview.LoadAsync(item.FullPath,1280,ct);
+            var image=await selectedPreview;
+            if(ct.IsCancellationRequested)return;
+            lastImage=image;lastKey=ImageKey(item);
+            Picture.Source=image;
+            PreviewHint.Text=image==null?"Preview unavailable":"";
+        }catch(OperationCanceledException){}
+        catch(Exception ex){if(!ct.IsCancellationRequested){PreviewHint.Text="Preview unavailable";Failure(ex);}}
+    }
+    static string Bytes(long size)=>size switch {
+        >=1073741824=>$"{size/1073741824d:N1} GB",
+        >=1048576=>$"{size/1048576d:N1} MB",
+        _=>$"{Math.Max(1,size/1024d):N0} KB"
+    };
+
+    void ToggleStar(object? sender,RoutedEventArgs? e){
+        if(Selected is not { } item)return;
+        var draft=Editing?LabelText.Text:null;
+        UpdateNote(item,!item.Favorite,item.Label);
+        if(draft!=null && Selected?.FullPath==item.FullPath){
+            LabelEditor.Visibility=Visibility.Visible;
+            LabelText.Text=draft;
+            LabelText.Focus();
+        }
+    }
+    void EditLabel(object? sender,RoutedEventArgs? e){
+        if(Selected is not { } item)return;
+        LabelEditor.Visibility=Visibility.Visible;
+        LabelText.Text=item.Label;
+        LabelText.Focus();LabelText.SelectAll();
+        Message("A label changes the name here only. Clear it to show the original filename.");
+    }
+    void CancelLabel(object? sender,RoutedEventArgs? e){
+        LabelEditor.Visibility=Visibility.Collapsed;Gallery.Focus();
+        Message("Label unchanged.");
+    }
+    void SaveLabel(object? sender,RoutedEventArgs? e){
+        if(Selected is { } item)UpdateNote(item,item.Favorite,LabelText.Text);
+    }
+    void UpdateNote(LibraryFile item,bool favorite,string label){
+        try{
+            var updated=library.Update(item,favorite,label);
+            files=files.Select(f=>f==item?updated:f).ToArray();
+            Filter(updated.FullPath);
+            Message(item.Favorite!=favorite?(favorite?"Added to favorites.":"Removed from favorites."):
+                updated.Label.Length==0?"Label cleared.":"Label saved. The filename on disk is unchanged.");
+        }catch(Exception ex){Failure(ex);}
+    }
+    async void Send(object sender,RoutedEventArgs e){
+        if(Selected is not { } item || Owner is not MainWindow studio || !Actions.IsEnabled)return;
+        Actions.IsEnabled=false;
+        try{
+            int mode=int.Parse((string)((Button)sender).Tag);
+            var requested=selectedPreview;
+            if(requested is {IsCompleted:false})Message("Preparing the source preview…");
+            var image=requested==null?null:await requested;
+            if(!IsVisible || item!=Selected || requested!=selectedPreview || scanning || copy!=null)return;
+            if(studio.UseLibraryFile(library,item,mode,image,this))DialogResult=true;
+        }catch(OperationCanceledException){
+            // The user changed selection or closed Files.
+        }catch(Exception ex){Failure(ex);}
+        finally{Actions.IsEnabled=true;}
+    }
+    async void Enlarge(object? sender,RoutedEventArgs? e){
+        if(Selected is not { } item)return;
+        try{
+            library.Validate(item);
+            var dialog=new UpscaleWindow(client,file:item.FullPath){Owner=this};
+            dialog.ShowDialog();
+            if(dialog.LibraryCopy is string path){
+                await Reload(path,true);
+                if(Selected?.FullPath==path)Message("Enlarged copy selected. Your original is still in Files.");
+            }
+        }catch(Exception ex){Failure(ex);}
+    }
+    void PlayVideo(object sender,RoutedEventArgs e){
+        if(Selected is not {Video:true} item)return;
+        try{
+            library.Validate(item);
+            Process.Start(new ProcessStartInfo(item.FullPath){UseShellExecute=true})?.Dispose();
+        }catch(Exception){Message("Could not open the MP4. Refresh Files or check your default video player.",true);}
+    }
+    void Reveal(object sender,RoutedEventArgs e){
+        if(Selected is not { } item)return;
+        try{
+            library.Validate(item);
+            var explorer=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");
+            Process.Start(new ProcessStartInfo(explorer,"/select,\""+item.FullPath+"\""){UseShellExecute=false})?.Dispose();
+        }catch(Exception ex){Failure(ex);}
+    }
+    async Task CopyLocal(string source,string destination){
+        copy=new();
+        Interactive(false);
+        DoneButton.Content="Cancel copy";DoneButton.ToolTip="Cancel this copy   ·   Esc";
+        Message("Saving a new copy…   Press Esc to cancel.");
+        try{await UpscaleWindow.SaveNew(source,destination,copy.Token);}
+        finally{
+            copy.Dispose();copy=null;Interactive(true);
+            DoneButton.Content="Done";DoneButton.ToolTip="Return to the studio   ·   Esc";
+        }
+    }
+    async void AddCopy(object sender,RoutedEventArgs e){
+        if(copy!=null || scanning)return;
+        var open=new OpenFileDialog{Title="Copy a file into Trinity’s output folder",AddToRecent=false,DereferenceLinks=false,
+            Filter="Pictures and videos|*.png;*.jpg;*.jpeg;*.mp4",CheckFileExists=true};
+        try{
+            if(open.ShowDialog(this)!=true)return;
+            if(files.Any(f=>string.Equals(open.FileName,f.FullPath,StringComparison.OrdinalIgnoreCase))){
+                await Reload(open.FileName,true);
+                if(string.Equals(Selected?.FullPath,open.FileName,StringComparison.OrdinalIgnoreCase))
+                    Message("This file is already in Files. Selected the existing copy.");
+                return;
+            }
+            string path=library.CopyDestination(open.FileName);
+            await CopyLocal(open.FileName,path);
+            await Reload(path,true);
+            if(Selected?.FullPath==path)Message("Added a copy. Your original is still in its folder.");
+        }catch(OperationCanceledException){Message("Copy cancelled.");}
+        catch(Exception ex){Failure(ex);}
+    }
+    async void SaveCopy(object? sender,RoutedEventArgs? e){
+        if(Selected is not { } item || copy!=null || scanning)return;
+        string ext=Path.GetExtension(item.Name);
+        var save=new SaveFileDialog{Title="Save a new copy – Trinity",AddToRecent=false,DefaultExt=ext,
+            FileName=Path.GetFileNameWithoutExtension(item.Name)+"-copy"+ext,AddExtension=true,
+            Filter="Same format (*"+ext+")|*"+ext,OverwritePrompt=false};
+        try{
+            if(save.ShowDialog(this)!=true)return;
+            if(!string.Equals(Path.GetExtension(save.FileName),ext,StringComparison.OrdinalIgnoreCase))
+                throw new TrinityException("Choose an unused name ending in "+ext+".");
+            library.Validate(item);
+            await CopyLocal(item.FullPath,save.FileName);
+            if(files.Any(f=>string.Equals(Path.GetDirectoryName(f.FullPath),Path.GetDirectoryName(save.FileName),StringComparison.OrdinalIgnoreCase)))
+                await Reload(save.FileName,true);
+            Message("Saved a separate copy as "+Path.GetFileName(save.FileName)+".");
+        }catch(OperationCanceledException){Message("Copy cancelled.");}
+        catch(Exception ex){Failure(ex);}
+    }
+    void Keys(object sender,KeyEventArgs e){
+        if(copy!=null){
+            if(e.Key==Key.Escape){copy.Cancel();e.Handled=true;}
+            return;
+        }
+        if(scanning)return;
+        if(e.Key==Key.Escape){
+            if(Kind.IsDropDownOpen || Sort.IsDropDownOpen || Release.IsDropDownOpen)return;
+            if(Editing)CancelLabel(null,null);else Close();
+        }else if(e.Key==Key.Enter && LabelText.IsKeyboardFocused)SaveLabel(null,null);
+        else if(e.Key==Key.F5)RefreshFiles(null,null);
+        else if(e.Key==Key.F2)EditLabel(null,null);
+        else if(Keyboard.Modifiers==ModifierKeys.Control && e.Key==Key.F){Query.Focus();Query.SelectAll();}
+        else if(Keyboard.Modifiers==ModifierKeys.Control && e.Key==Key.U)Enlarge(null,null);
+        else if(Keyboard.Modifiers==ModifierKeys.Control && e.Key==Key.S)SaveCopy(null,null);
+        else if(e.Key==Key.Enter && Gallery.IsKeyboardFocusWithin && Selected is { } item)
+            Send(item.Video?Restyle:target==2?Animate:Edit,new RoutedEventArgs());
+        else return;
+        e.Handled=true;
+    }
+    void Done(object sender,RoutedEventArgs e){
+        if(copy!=null)copy.Cancel();else Close();
+    }
+    void ClosingFiles(object? sender,CancelEventArgs e){
+        if(copy!=null){e.Cancel=true;copy.Cancel();}
+    }
+    void ClosedFiles(object? sender,EventArgs e){
+        lifetime.Cancel();lifetime.Dispose();
+        Cancel(ref thumbs);Cancel(ref preview);
+    }
+}

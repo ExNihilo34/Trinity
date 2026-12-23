@@ -1,0 +1,165 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media.Imaging;
+using TrinityNative;
+using TrinityNative.Core;
+
+internal static partial class Layout
+{
+    static void DrawFiles(FilesWindow w,string state,string? output){
+        var root=(FrameworkElement)w.Content;
+        foreach(var (width,height) in new[]{(840,510),(1220,760),(1760,1040)}){
+            root.Measure(new Size(width,height));root.Arrange(new Rect(0,0,width,height));root.UpdateLayout();
+            Check(!w.IsLoaded && !w.IsVisible,"Files check remains offscreen");
+            foreach(var element in new FrameworkElement[]{w.Query,w.Kind,w.Release,w.Sort,w.Favorites,w.Gallery,w.Refresh,w.Add,w.DoneButton,
+                w.Picture,w.Edit,w.Animate,w.Restyle,w.Upscale,w.Export,w.RevealButton,w.Star,w.LabelButton,w.LabelText,w.Notice}){
+                if(element.Visibility==Visibility.Collapsed ||
+                    element==w.LabelText && w.LabelEditor.Visibility==Visibility.Collapsed ||
+                    w.Details.Visibility==Visibility.Collapsed && element.IsDescendantOf(w.Details))continue;
+                var p=element.TranslatePoint(new Point(),root);
+                Check(element.ActualWidth>=30 && element.ActualHeight>=10 && p.X>=0 && p.Y>=0 &&
+                    p.X+element.ActualWidth<=width && p.Y+element.ActualHeight<=height,
+                    $"Files {state} {element.Name} at {width}x{height}, {p} {element.RenderSize}");
+            }
+            Check(w.Query.ActualWidth>160 && w.Gallery.ActualHeight>200,"usable file search and tiles");
+            if(w.Gallery.Items.Count>=2){
+                var left=(ListBoxItem)w.Gallery.ItemContainerGenerator.ContainerFromIndex(0);
+                var right=(ListBoxItem)w.Gallery.ItemContainerGenerator.ContainerFromIndex(1);
+                Check(right.TranslatePoint(new Point(),root).X>left.TranslatePoint(new Point(),root).X,
+                    "at least two file tiles per row at "+width);
+            }
+            if(width<1600)SaveScreen(root,width,height,"files-"+state,output);
+        }
+    }
+    static void TestFiles(TrinityClient client,string? output){
+        var root=Directory.CreateTempSubdirectory("trinity-files-");
+        try{
+            var library=new MediaLibrary(root.FullName,Path.Combine(root.FullName,"test.json"));
+            var windows=new FilesWindow(client,library);
+            var studio=new MainWindow(client,true);
+            Check(studio.FilesButton.IsEnabled,"Files entry without engine");
+            windows.Display(library.Scan());
+            Check(windows.Empty.Visibility==Visibility.Visible,"empty folder state");
+            DrawFiles(windows,"empty",output);
+            Directory.CreateDirectory(Path.Combine(root.FullName,"Trinity-v2.81.0"));
+            string folder=library.EnsureOutputFolder();
+            string previous=Directory.CreateDirectory(Path.Combine(root.FullName,"Trinity-v1.0.0","output")).FullName;
+            var picture=Fixture();var other=Fixture(true);
+            string original=Path.Combine(folder,"Trinity-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-1.png");
+            string jpeg=Path.Combine(previous,"Lights.jpg");
+            foreach(var path in new[]{original,jpeg}){
+                BitmapEncoder enc=path==jpeg?new JpegBitmapEncoder():new PngBitmapEncoder();
+                enc.Frames.Add(BitmapFrame.Create(picture));
+                using(var stream=File.Create(path))enc.Save(stream);
+                var image=LibraryPreview.LoadAsync(path,152,CancellationToken.None).GetAwaiter().GetResult();
+                Check(image is {PixelWidth:152,PixelHeight:96,IsFrozen:true},"bounded preview for "+Path.GetExtension(path));
+                var tile=Task.Run(()=>LibraryPreview.Thumbnail(image!,76,default)).GetAwaiter().GetResult();
+                Check(tile is {PixelWidth:76,PixelHeight:48,IsFrozen:true},"reuse selected preview for thumbnail");
+                using var exclusive=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.None);
+            }
+            string broken=Path.Combine(folder,"incomplete.png");
+            File.WriteAllBytes(broken,[1,2,3,4]);
+            Check(LibraryPreview.LoadAsync(broken,160,default).GetAwaiter().GetResult()==null,"skip broken preview");
+            try{library.CopyDestination(broken);throw new Exception("Allowed incomplete image");}catch(TrinityException){}
+            File.WriteAllBytes(broken,new byte[48]);
+            try{library.CopyDestination(broken);throw new Exception("Allowed incorrect format");}catch(TrinityException){}
+            try{LibraryPreview.LoadAsync(original,160,new CancellationToken(true)).GetAwaiter().GetResult();throw new Exception("Ignored preview cancellation");}
+            catch(OperationCanceledException){}
+            File.Delete(broken);
+            string movie=Path.Combine(folder,"Short clip.mp4");
+            File.WriteAllBytes(movie,[9,8,7]);
+            var before=File.ReadAllBytes(original);
+            var copies=Enumerable.Range(0,2).Select(_=>UpscaleWindow.SaveToFiles(original,2,library,default).GetAwaiter().GetResult()).ToArray();
+            Check(copies[0]!=copies[1] && copies.All(p=>File.ReadAllBytes(p).SequenceEqual(before)),"unique copies in Files");
+            try{UpscaleWindow.SaveToFiles(original,2,library,new CancellationToken(true)).GetAwaiter().GetResult();throw new Exception("Ignored Files cancellation");}
+            catch(OperationCanceledException){}
+            var all=library.Scan();
+            Check(all.Count==5 && Directory.GetFiles(folder).Length==4,"cancelled save leaves no pending file");
+            var photo=all.Single(f=>f.FullPath==original);
+            var clip=all.Single(f=>f.Video);
+            windows.Display(all,original);
+            Check(windows.Selected==photo && windows.Edit.Visibility==Visibility.Visible && windows.Animate.Visibility==Visibility.Visible &&
+                windows.Restyle.Visibility==Visibility.Collapsed,"image actions");
+            Click(windows.Star);Click(windows.LabelButton);
+            windows.LabelText.Text="Northern lights";
+            Click(windows.Star);
+            Check(windows.LabelEditor.Visibility==Visibility.Visible && windows.LabelText.Text=="Northern lights" &&
+                windows.Selected?.Favorite==false,"toggling a star keeps the unsaved label");
+            Click(windows.Star);
+            foreach(FilesWindow.Tile tile in windows.Gallery.Items)tile.Thumbnail=tile.File.Video?other:picture;
+            windows.Picture.Source=picture;windows.PreviewHint.Text="";
+            DrawFiles(windows,"label",output);
+            Click(Buttons(windows.LabelEditor).Single(b=>Equals(b.Content,"Apply")));
+            Check(library.Scan().Single(f=>f.Favorite).Label=="Northern lights","star and label persist");
+            windows.Favorites.IsChecked=true;
+            Check(windows.Gallery.Items.Count==1,"favorites filter");
+            windows.Favorites.IsChecked=false;
+            windows.Query.Text="nOrThErN";
+            Check(windows.Gallery.Items.Count==1 && windows.Selected?.FullPath==original,"label search");
+            windows.Query.Text="no match";
+            Check(windows.Details.Visibility==Visibility.Collapsed && windows.Reset.Visibility==Visibility.Visible,"zero results");
+            Click(windows.Reset);
+            windows.Kind.SelectedIndex=2;
+            Check(windows.Selected==clip && windows.Edit.Visibility==Visibility.Collapsed && windows.Animate.Visibility==Visibility.Collapsed &&
+                windows.Restyle.Visibility==Visibility.Visible && windows.PlayButton.Visibility==Visibility.Visible,"video actions");
+            windows.Picture.Source=other;windows.PreviewHint.Text="";
+            DrawFiles(windows,"video",output);
+            windows.Gallery.SelectedIndex=-1;
+            Check(windows.Details.Visibility==Visibility.Collapsed,"no stale actions after deselect");
+            windows.Display(library.Scan(),original,true);
+            windows.Release.SelectedItem="v1.0.0";
+            Check(windows.Gallery.Items.Count==1 && windows.Selected?.FullPath==jpeg,"filter by prior version");
+            windows.Display(library.Scan(),original,true);
+            foreach(FilesWindow.Tile tile in windows.Gallery.Items)tile.Thumbnail=tile.File.Video?other:picture;
+            windows.Picture.Source=picture;windows.PreviewHint.Text="";
+            DrawFiles(windows,"gallery",output);
+            var many=Enumerable.Range(1,28).Select(i=>photo with{FullPath=Path.Combine(folder,$"photo-{i:D2}.png"),Size=i}).ToList();
+            windows.Display(many);
+            Check(windows.Pager.Visibility==Visibility.Visible && windows.Gallery.Items.Count==24,"bounded page");
+            Click(windows.Next);
+            Check(windows.Gallery.Items.Count==4 && !windows.Next.IsEnabled,"last page");
+            Click(windows.Previous);
+            windows.Sort.SelectedIndex=3;
+            Check(((FilesWindow.Tile)windows.Gallery.Items[0]).File.Size==28 && windows.Selected?.Size==28 &&
+                !windows.Previous.IsEnabled,"sort starts on the largest item across multiple pages");
+
+            studio.Prompt.Text="Keep this text";studio.Seed.Text="0";
+            Check(studio.UseLibraryFile(library,photo,1,picture),"file to edit");
+            Check(studio.PickedFile.Text==photo.Name && studio.Output.Source==picture && !studio.Save.IsEnabled,"show draft without stale job actions");
+            studio.Prompt.Text="Keep the colors";studio.Seed.Text="7";studio.LocalOnly.IsChecked=false;
+            Check(studio.UseLibraryFile(library,photo,2,picture),"file to animate");
+            studio.Prompt.Text="Slow zoom";
+            Check(studio.Request().Mode=="image-to-video" && studio.LocalOnly.IsChecked==true,"private animation");
+            Check(studio.UseLibraryFile(library,clip,3,other),"file to video grade");
+            studio.Prompt.Text="Cool grade";
+            Check(studio.Request().Mode=="video-to-video" && studio.LocalOnly.IsChecked==true && studio.Output.Source==other,"private video");
+            Check(!studio.UseLibraryFile(library,clip,2,other) && !studio.UseLibraryFile(library,photo,3,picture),"reject incompatible source");
+            Check(!studio.UseLibraryFile(library,all.Single(f=>f.FullPath==jpeg),1,picture),"no unconfirmed replacement");
+            Check(studio.UseLibraryFile(library,photo,1,picture) && studio.Request().Mode=="image-to-image" &&
+                studio.Prompt.Text=="Keep the colors" && studio.Seed.Text=="7" && studio.LocalOnly.IsChecked==true,"draft preserved and private on reselection");
+            Draw(studio,1200,740,"files-draft",output);
+            Click(studio.ClearSource);
+            Check(studio.Output.Source==null && studio.Empty.Visibility==Visibility.Visible,"clearing source clears preview");
+            Click(studio.Modes.Children.OfType<Button>().First());
+            Check(studio.Prompt.Text=="Keep this text" && studio.Seed.Text=="0","keep text draft");
+            Check(before.SequenceEqual(File.ReadAllBytes(original)),"original unchanged");
+            string external=Path.Combine(root.FullName,"Lights.jpg");
+            File.Copy(jpeg,external);
+            string import=library.CopyDestination(external);
+            UpscaleWindow.SaveNew(external,import,default).GetAwaiter().GetResult();
+            Check(library.Scan().Any(f=>f.FullPath==import) && File.Exists(external) &&
+                File.ReadAllBytes(external).SequenceEqual(File.ReadAllBytes(import)) &&
+                library.CopyDestination(external)!=import,"import includes original bytes and avoids collisions");
+            var cancelled=library.CopyDestination(external);
+            try{UpscaleWindow.SaveNew(external,cancelled,new CancellationToken(true)).GetAwaiter().GetResult();throw new Exception("Ignored import cancellation");}
+            catch(OperationCanceledException){}
+            Check(!File.Exists(cancelled) && !Directory.EnumerateFiles(folder,"*.tmp").Any() &&
+                File.ReadAllBytes(external).SequenceEqual(File.ReadAllBytes(jpeg)),"cancelled import leaves original and no partial copy");
+            Console.WriteLine("Passed Files gallery, previews, resizing, search, filters, page navigation, labels, import, safe copies and private workflow handoffs.");
+        }finally{
+            if(root.Parent?.FullName==Path.TrimEndingDirectorySeparator(Path.GetTempPath()) &&
+               root.Name.StartsWith("trinity-files-") && !root.Attributes.HasFlag(FileAttributes.ReparsePoint))root.Delete(true);
+        }
+    }
+}

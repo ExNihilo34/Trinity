@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>Trinity-Windows-v2.0.0</AssemblyName>
+    <RootNamespace>TrinityNative</RootNamespace>
+    <ApplicationIcon Condition="Exists('.build/qa/Trinity.ico')">.build/qa/Trinity.ico</ApplicationIcon>
+    <Version>2.0.0</Version>
+    <Product>Trinity for Windows</Product>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <DebugType>none</DebugType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <NuGetAudit>false</NuGetAudit>
+    <DefaultItemExcludes>$(DefaultItemExcludes);.build/**;tests/**;checks/**;dist/**;Core/bin/**;Core/obj/**</DefaultItemExcludes>
+  </PropertyGroup>
+</Project>

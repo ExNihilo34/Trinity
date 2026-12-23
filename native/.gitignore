@@ -1,0 +1,7 @@
+.build/
+.qa/
+dist/
+bin/
+obj/
+build/
+Backups/

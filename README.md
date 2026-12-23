@@ -1,4 +1,16 @@
-# Trinity v2.80.0
+# Trinity
+
+## Trinity Native v2.0.0 for Windows
+
+The [new native studio](native/README.md) runs generation, editing, camera moves and color grades directly on Windows. Its WPF desktop uses the local GPU and media tools without an embedded browser. Choose a batch of variations, compare edits, capture a video frame and save a reusable recipe.
+
+[Build and setup](native/README.md#build-on-windows-11-x64) · [First picture](native/START%20HERE.md) · [Controls](native/windows/README.md) · [Verification](native/VERIFICATION.md)
+
+![Native studio](native/examples/Trinity-Windows-v2.0.0-native-1360.png)
+
+Native and Java have independent version numbers. The existing Java project remains at the repository root. The optional service routes in Native require an existing Java 2.81 installation. Native rendering works independently.
+
+## Trinity Java v2.80.0
 
 Trinity is a local image and video studio for Windows. Build a picture from a description, refine details with a second pass, animate a still or restyle a short clip. The native desktop and browser workspace use the same render queue.
 

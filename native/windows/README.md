@@ -1,0 +1,80 @@
+# Trinity for Windows v2.0.0
+
+Launch **Trinity-Windows-v2.0.0.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
+
+## Native studio
+
+Each workflow keeps a separate draft in memory. Switching workflows restores your settings. Close the window to forget the drafts. Drop a single file on the canvas or use **Ctrl+O** in a source workflow. Images up to 128 MiB and clips up to 1 GiB are accepted for editing. Use PNG, JPEG, or H.264/HEVC SDR MP4.
+
+| Workflow | Try this | Result |
+| --- | --- | --- |
+| Text to image | Describe a blue glass teapot in window light. Try 20 steps at 512 × 512. | A PNG for each variation |
+| Image to image | Choose a picture. Describe the desired result. Start at 25%, then raise strength for larger changes. | A new PNG and a comparison slider |
+| Image to video | Choose a camera move. Try 72 frames at 24 FPS. Preview start and end before exporting. | A silent three-second MP4 |
+| Video to video | Choose a color grade and compare the first frame. Keep or mute the first audio track. | A full-length H.264 MP4 |
+
+The regular picture size limit is 1536 per side. Motion allows up to 1920 per side and 2,073,600 pixels per frame. Enter multiples of eight. The image engine internally rounds up to 64-pixel blocks and crops the result back to your chosen size. Larger text generations use a second pass. Low graphics memory can still interrupt large renders. Use a smaller canvas and Upscale if necessary.
+
+Filling a different aspect ratio crops the edges. **Fit whole picture** pads the initial frame instead. Camera moves zoom into that frame. AI refinement can redraw padded areas. Native still rendering flattens transparency. Use Lanczos in Upscale when alpha matters. Video exports preserve the timing of the visual track, drop extra tracks and metadata, and use AAC for audio. Choose even-sized SDR clips. Motion accepts 2–600 frames at 1–60 FPS.
+
+### Find and repeat a result
+
+- A batch creates up to four images sequentially. A blank seed requests a fresh random number each time. A fixed seed increments per image, starting with the number you enter. Esc stops the current job. Finished files remain available.
+- Select a thumbnail or open **Recent jobs**. The window keeps the last 40 native results. **Variation** prepares the prompt with a new random seed. **Prompt + seed** copies only those fields into the current draft.
+- **Save recipe** exports the displayed result's settings as a readable `.trinity.json` file. This includes prompt text and model name. Review it before sharing. **Open recipe** replaces the appropriate draft after confirmation. Choose any required source again. Opening a recipe never downloads a model, launches a job or opens a source file. Model differences, drivers and hardware can change the output.
+- **Frame** opens an MP4 directly. Drag to seek or use the arrow keys. The position is a time, with arrow steps based on average frame duration. Variable frame rates can skip or repeat pictures. **Save and refine** keeps the full-size PNG and opens the editing workflow.
+- **Files** opens your local gallery. The render folder is `Trinity-v2.81.0\output` inside the selected installation. Rendering and previews stay local in Native. Temporary files can remain after a crash or forced shutdown. Keep credentials out of prompts.
+
+### Organize and copy
+
+- Click the **star** to keep a favorite. Click **Label** or press **F2** for a friendly name and press Enter to apply. An empty label restores the filename. These changes only affect the local catalog in `%LOCALAPPDATA%\Trinity\media-library.json`. They leave the original filename and bytes alone.
+- **Add a copy** brings an existing local PNG, JPEG or MP4 into the current output folder. **Save a copy** exports the selected file under a new name. **Show in folder** selects the original in File Explorer. Copies never overwrite existing files. Files has no delete command.
+- Files reads PNG, JPEG and MP4 files directly under neighboring `Trinity-vX.Y.Z\output` folders. A local label or favorite follows that release and filename while size and modification time are unchanged. Moving, changing or deleting a file outside Trinity can break that association. Refresh and choose it again if the file changed.
+- Files does not restore a previous session's prompt or seed. **Recent jobs** still handles those for the current session. The engine accepts image inputs up to 128 MiB and video inputs up to 1 GiB. Upscaling has separate limits.
+
+## Upscale a picture or video
+
+1. Choose **Upscale** below a completed picture or video. To enlarge a file on this PC, use **Upscale** in the top bar or press **Ctrl+U**, then **Open file**. Local files work with the rendering engine stopped. Upscaling uses the existing local media tools and never sends your file to a helper, web search or AI service.
+2. Choose **2×** or **4×**. This multiplies both dimensions. For example, a 512 × 320 source at 4× produces 2,048 × 1,280 pixels. The right panel shows the exact output size and disables sizes that exceed the limits.
+3. Choose **Lanczos** to keep the image close to the original, without added sharpening. **Real-ESRGAN** is optional for opaque pictures. It can invent details or alter faces, text and textures. The 2× AI option first creates a 4× image and scales it down. Both AI options require enough room for that larger image. AI outputs 8-bit color. Use Lanczos for higher bit depth or transparency.
+4. Select **Upscale** or press **Ctrl+Enter**. Progress appears along the bottom. **Cancel** or **Esc** stops processing. Drag the divider to compare the result. Slide left to show more of the enlarged version. Use **+** or **−** to zoom both sides together, drag to pan and **0** to fit. Video comparisons use the first frame. Previews show at most 2,048 pixels per side.
+5. Choose **Save to Files** or press **Ctrl+Shift+S** to keep the full-size PNG or MP4 in Trinity and select it when you close Upscale. Alternatively, choose **Save as** or press **Ctrl+S** to save in another folder. Choose an unused name. Changing settings leaves the previous result available until you run Upscale again. Closing without saving discards the temporary copy.
+
+Use PNG or JPEG pictures up to 512 MiB, or SDR MP4 video with H.264 or HEVC up to 16 GiB. Picture output is limited to 16,384 pixels per side and 67,108,864 pixels total. Video output is limited to 8,192 pixels per side and 33,177,600 pixels total. MP4 export uses H.264 and keeps the first audio track, converting it to AAC when necessary. Allow room on your temporary and destination drives for the enlarged files.
+
+The optional AI choice needs the verified Trinity Local AI engine and `java-tools\trinity-ai\upscalers\RealESRGAN_x4plus.pth`. It stays disabled when unavailable. The upscaling window does not download models. An optional 2.81 session result requires its running engine for the initial copy. If it has left Recent jobs, choose the original file from the output folder.
+
+## Choose or download an image model
+
+1. Open **Trinity Native**. Click **Models** beside **Renderer** or press **Ctrl+M**. The library works with the renderer stopped.
+2. Choose **Catalog** to see the built-in choices. For other public files, open **Hugging Face**, search by name, enter an owner and repository such as `Lykon/AbsoluteReality`, or paste a public model or file link. Review the source and its terms. Search results are candidates. Trinity checks the file header before downloading the full model.
+3. Click **Download** and confirm the size. **Pause** saves progress. Resume from **Library** or discard a saved download. Resume requires space for a fresh working copy. A complete saved file can finish verification offline.
+4. For a file already on this PC, choose **Import file**. Select a complete Stable Diffusion 1.5 checkpoint ending in `.safetensors` between 1.5 and 5.5 GB. Trinity keeps the original and installs a verified copy. LoRA, inpainting checkpoints, SDXL and GGUF chat models need other workflows.
+5. In **Library**, click **Use**. Trinity verifies the file and remembers it for Native and Local AI renders. **Verify** checks the file without changing the selection. Finish any running jobs and choose a different model before using **Remove**. Confirming permanently deletes that managed copy. Original imports and completed pictures stay in place.
+
+Models live in `..\java-tools\trinity-ai\models`. **Open folder** shows this shared folder. The three original files keep their names. New files use their SHA-256 fingerprint in the filename and a small JSON file for display information. Use **Import file** instead of manually renaming files. A download is checked against its published SHA-256. For imports the fingerprint is calculated locally. Choose sources you trust.
+
+Search and download use public Hugging Face endpoints. Searches send the entered query or repository name. Downloads request a specific file at a fixed revision. Neither operation sends your prompts or pictures. This version has no sign-in for private or gated repos. Import authorized local copies instead.
+
+## Setup and compatibility
+
+The app looks beside its own folder for Trinity-v2.81.0 and java-tools, then under %LOCALAPPDATA%\Programs\Oracle. Media tools live in Trinity-v2.81.0\bin. The native AI runner lives in java-tools\trinity-ai\engine. Use the source package setup guide to prepare a fresh folder. Press F5 to recheck. Close Trinity before replacing verified binaries.
+
+Native is the default for all four workflows. No web page, Java process, helper, online account or paid service is required for native rendering. The Models catalog can initiate internet requests when you ask it to.
+
+The additional 2.81 renderer choices use the separate existing Java 2.81 service on 127.0.0.1 port 8791. Other local programs can access this port. Use **Start Trinity 2.81** if it is stopped. Its preset illustrations, soundtrack controls, short AI restyles and optional ComfyUI route remain available. WebP and WebM are only accepted on compatible service routes. The **Keep this source on this PC** switch starts on. Avoid external routes for private media. ComfyUI can keep input copies. Approved helpers can receive prompts and images when sharing is enabled. Ending a service session clears its recent jobs. Original output files remain on disk.
+
+Launch with --no-connect to postpone the first setup check. Use --start-engine to explicitly opt into starting or reusing the 2.81 service. Starting the native app normally never starts the companion.
+
+## Keyboard
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl+1 through Ctrl+4 | Change workflow |
+| Ctrl+L / Ctrl+O | Focus the description or effect / select a source |
+| Ctrl+Enter / Esc | Render / cancel |
+| Ctrl+P / Ctrl+F | Compare a video effect / extract a frame |
+| Ctrl+G / Ctrl+M / Ctrl+U | Files / Models / Upscale |
+| Ctrl+S / Ctrl+Shift+S / Ctrl+R | Save a copy / save a recipe / open a recipe |
+| Ctrl+H / Ctrl+T | Recent jobs / toggle native thumbnails |
+| F5 | Recheck the renderer and results |

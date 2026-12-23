@@ -1,0 +1,254 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Automation;
+using Microsoft.Win32;
+using TrinityNative.Core;
+
+namespace TrinityNative;
+
+public partial class MainWindow
+{
+    readonly NativeRender localRenderer=new();
+    InstalledModel? nativeModel;
+    // Session history stores no image buffers and never writes prompt metadata to disk.
+    sealed record Entry(NativeResult Result,(long Length,DateTime Modified) Stamp);
+    readonly List<Entry> session=[];
+    readonly Dictionary<string,BitmapSource> tiles=new();
+    bool hidePreviews;
+    void ToggleStrip(object? sender,RoutedEventArgs? e){
+        if(!Direct || busy || session.Count<2)return;
+        hidePreviews=!hidePreviews;
+        ArrangeStrip();
+    }
+    void ArrangeStrip(string? current=null){
+        bool available=Direct && jobs.Count>1 && jobs[0].Renderer=="native";
+        double width=((FrameworkElement)Content).ActualWidth;
+        int limit=width<1090?4:width<1390?6:8;
+        Strip.Visibility=Visible(available && !hidePreviews);
+        StripToggle.Visibility=Visible(available && hidePreviews);
+        Thumbnails.Children.Clear();
+        if(Strip.Visibility!=Visibility.Visible)return;
+        current??=displayed?.Id;
+        var recent=jobs.Take(limit).ToList();
+        if(jobs.FirstOrDefault(j=>j.Id==current) is Job chosen && !recent.Contains(chosen))
+            recent[^1]=chosen;
+        foreach(var job in recent){
+            bool active=job.Id==current;
+            string label=JobTitle(job);
+            var button=new Button{Padding=new Thickness(2),Margin=new Thickness(0,0,7,0),
+                Width=width<1090?64:78,Height=49,ToolTip=label,
+                BorderThickness=new Thickness(2),BorderBrush=ColorOf(active?"Ice":"Line"),
+                Background=ColorOf("Surface"),HorizontalContentAlignment=HorizontalAlignment.Stretch,
+                Content=tiles.TryGetValue(job.Id,out var tile)?new Image{Source=tile,Stretch=Stretch.UniformToFill,ClipToBounds=true}:
+                    (job.Video?"MP4":"PNG")};
+            AutomationProperties.SetName(button,label);
+            AutomationProperties.SetItemStatus(button,active?"Selected":"");
+            button.Click+=(_,_)=>{
+                if(!busy)History.SelectedIndex=jobs.ToList().FindIndex(x=>x.Id==job.Id)+1;
+            };
+            Thumbnails.Children.Add(button);
+        }
+    }
+    void Tile(string id,BitmapSource image){
+        // Copy to a new, small buffer. A transformed bitmap can retain the entire original image.
+        double scale=Math.Min(1,176d/Math.Max(image.PixelWidth,image.PixelHeight));
+        int w=Math.Max(1,(int)(scale*image.PixelWidth)),h=Math.Max(1,(int)(scale*image.PixelHeight));
+        var visual=new DrawingVisual();
+        using(var canvas=visual.RenderOpen())canvas.DrawImage(image,new Rect(0,0,w,h));
+        var thumbnail=new RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);
+        thumbnail.Render(visual);thumbnail.Freeze();
+        tiles[id]=thumbnail;
+    }
+
+    void NativeControls(){
+        bool movie=Direct && mode>=2;
+        ProofButton.Content=mode==2?"Preview start and end":"Compare grade on first frame";
+        Welcome.Text=mode switch{1=>"Refine a picture",2=>"Set a scene in motion",3=>"Give a clip a new look",_=>"Start with an idea"};
+        PromptBlock.Visibility=Tips.Visibility=SeedPanel.Visibility=Visible(!movie);
+        VideoChoices.Visibility=Visible(movie);
+        ChoiceLabel.Text=mode==2?"Camera move":"Color grade";
+        OriginalSound.Visibility=Visible(mode==3);
+        BatchPanel.Visibility=Visible(Direct && mode<2);
+        Fit.Visibility=Visible(Direct && mode is 1 or 2);
+        LocalOnly.Visibility=AudioPanel.Visibility=SegmentPanel.Visibility=Visible(!Direct);
+        CanvasAction.Content=movie?mode==2?"Choose a picture":"Choose a video":"Try an example";
+        DescribeChoice();
+    }
+    void TreatmentChanged(object sender,SelectionChangedEventArgs e){
+        DescribeChoice();DiscardProof();
+    }
+    bool proof;
+    void DiscardProof(){
+        if(!proof || updating)return;
+        proof=false;
+        ClearView();
+    }
+    async void PreviewVideo(object? sender,RoutedEventArgs? e)=>await CompareVideo();
+    internal async Task CompareVideo(){
+        if(!Direct || mode<2 || busy || closing || checking)return;
+        try{
+            var plan=NativeRequest();
+            Busy(true,true);
+            var ct=operation!.Token;
+            PhaseText("Previewing "+plan.Treatment,"Your source stays unchanged.");
+            var frames=await Task.Run(async ()=>{
+                var pair=await localRenderer.Proof(plan,ct);
+                return (Before:Decode(pair.Before),After:Decode(pair.After));
+            },ct);
+            ct.ThrowIfCancellationRequested();
+            ClearView();SessionJobs("");
+            proof=true;
+            Output.Source=frames.After;Empty.Visibility=Visibility.Collapsed;
+            CompareWith(frames.Before);
+            BeforeLabel.Text=plan.Motion?"Start":"Original";
+            AfterLabel.Text=plan.Motion?"End":"Grade";
+            Comparison.Value=50;
+            Heading.Text="Preview";
+            Summary.Text=plan.Treatment+"   ·   "+(plan.Motion?$"{plan.Width} × {plan.Height}":"First frame");
+            Caption.Text="Drag the divider to compare. Generate to save the full video.";
+            Caption.ToolTip=Caption.Text;Summary.ToolTip=Summary.Text;
+            Message("Preview only. Your video has not been saved.");
+        }catch(OperationCanceledException){Message("Preview cancelled.");}
+        catch(Exception ex){Message(Error(ex),true);}
+        finally{if(busy)Busy(false);}
+    }
+    void DescribeChoice(){
+        if(TreatmentNote==null)return;
+        TreatmentNote.Text=(Treatment.SelectedItem as string) switch{
+            "Push in"=>"Move from the full frame to 118% at the center.",
+            "Pull back"=>"Start at 118% and pull back to the full frame.",
+            "Pan left"=>"Slide from the right edge to the left at 118%.",
+            "Pan right"=>"Slide from the left edge to the right at 118%.",
+            "Hold"=>"Keep the picture still for the entire clip.",
+            "Cool shadows"=>"Blue shadows with a hint of blue in the midtones.",
+            "Warm film"=>"Warm midtones and highlights with richer color.",
+            "Monochrome"=>"Black and white with slightly deeper contrast.",
+            "High contrast"=>"Deeper shadows, brighter highlights and vivid color.",
+            "Soft fade"=>"Lift the blacks and soften contrast and color.",
+            _=>""
+        };
+    }
+
+    async Task CheckNative(CancellationToken token){
+        bool needsModel=mode<2;
+        var state=await Task.Run(()=>(Media:localRenderer.HasMedia,Ai:localRenderer.HasAi,
+            Model:needsModel?localRenderer.Selected():null),token);
+        token.ThrowIfCancellationRequested();
+        NativeHealth(state.Media,state.Ai,state.Model);
+        if(displayed!=null && displayed.Renderer!="native")ClearView();
+        SessionJobs(displayed?.Id??"");
+    }
+    internal void NativeHealth(bool media,bool ai,InstalledModel? model){
+        nativeModel=model;
+        reviewed=null;
+        connected=media && (mode>=2 || ai && model!=null);
+        Lamp.Fill=ColorOf(connected?"Ice":"Warn");
+        Connection.Text=connected?"Native   ·   Ready":"Setup needed";
+        HealthText.Foreground=ColorOf(connected?"Ice":"Warn");
+        HealthText.Text=!media?"Install the verified FFmpeg and FFprobe tools. See the setup guide.":
+            mode>=2?"FFmpeg   ·   On this PC only":
+            !ai?"Install the local image engine. See the setup guide.":
+            model==null?"Open Models to select or download a model.":model.Name+"   ·   On this PC only";
+        HealthText.ToolTip=model?.FileName;
+        Message(connected?"Ctrl+Enter to render   ·   Saved in Files":"Check the renderer setup above.",!connected);
+        UpdateButtons();
+    }
+
+    internal NativePlan NativeRequest(){
+        if(!Direct)throw new TrinityException("Choose Native as the renderer.");
+        if(Current.Origin!=null)throw new TrinityException("Choose this result from Files to use it with Native.");
+        if(Current.LibrarySource!=null)library.Validate(Current.LibrarySource);
+        if(Current.SourceStamp is {} stamp && Stamp(Current.File)!=stamp)
+            throw new TrinityException("The source changed. Choose the file again to review it.");
+        if(mode>0 && Current.File!="")Upscaler.Input(Current.File);
+        var r=Request();
+        int count=mode<2?Batch.SelectedIndex+1:1;
+        if(count is <1 or >4 || r.Seed>int.MaxValue-count+1)
+            throw new TrinityException("Choose up to four images with a lower starting seed.");
+        var plan=new NativePlan(modes[mode],mode<2?r.Prompt:"",mode<2?r.NegativePrompt:"",
+            mode>0?Current.File:null,r.Width??512,r.Height??512,r.Seed,r.Steps??20,r.Cfg??7,
+            mode==1?Strength.Value/100:.25,r.Frames??48,r.Fps??24,(string)Treatment.SelectedItem,
+            OriginalSound.IsChecked==true,Fit.IsChecked==true,mode<2?nativeModel?.FileName??"":"");
+        plan.Validate();
+        return plan;
+    }
+    void SessionJobs(string id)=>SetJobs(session.Select(e=>e.Result.Job).ToArray(),id);
+    NativeResult FindNative(Job job){
+        var entry=session.Find(e=>e.Result.Job.Id==job.Id);
+        if(entry==null || Stamp(entry.Result.File)!=entry.Stamp)
+            throw new TrinityException("This file changed or moved. Open it again from Files.");
+        return entry.Result;
+    }
+    internal async Task RunNative(){
+        int completed=0;
+        try{
+            var input=NativeRequest();
+            int count=input.Still?Batch.SelectedIndex+1:1;
+            Busy(true,true);
+            var ct=operation!.Token;
+            var output=library.EnsureOutputFolder();
+            var selection=nativeModel;
+            PhaseText("Preparing the batch…","Checking the model and source");
+            using var source=count>1 && input.Source!=null?NativeRender.LockSource(input.Source):null;
+            using var verified=count>1 && selection!=null
+                ?await Task.Run(()=>NativeRender.BatchModel.Open(selection,ct),ct):null;
+            for(int i=0;i<count;i++){
+                ct.ThrowIfCancellationRequested();
+                string title=count==1?"Rendering on this PC":$"Image {i+1} of {count}";
+                PhaseText(title,"Preparing…");
+                Message("Esc to cancel   ·   Finished files stay in Files");
+                int part=i;
+                var report=new Progress<string>(line=>{
+                    if(rendering && !stopping && completed==part && operation?.Token==ct)PhaseText(title,line);
+                });
+                var plan=input with {Seed=input.Seed+i};
+                var result=await Task.Run(()=>localRenderer.Run(plan,output,report,ct,verified),ct);
+                session.Insert(0,new(result,Stamp(result.File)));
+                if(session.Count>40){tiles.Remove(session[^1].Result.Job.Id);session.RemoveAt(session.Count-1);}
+                completed++;
+                SessionJobs(result.Job.Id);
+                await ShowNative(result,ct);
+            }
+            Message(completed>1?$"Saved {completed} images. Use Recent jobs to compare them.":"Saved in Files. Save as makes an extra copy.");
+        }catch(OperationCanceledException){
+            Message(completed==0?"Cancelled. Your draft is intact.":$"Stopped. Kept {completed} finished in Files.");
+        }catch(Exception ex){
+            Message(Error(ex)+(completed>0?$" Kept {completed} finished in Files.":""),true);
+        }finally{if(busy)Busy(false);}
+    }
+
+    async Task ShowNative(NativeResult result,CancellationToken token){
+        var picture=await LibraryPreview.LoadAsync(result.File,1800,token);
+        var original=result.Plan.Mode=="image-to-image" && result.Plan.Source==Current.File?Current.SourcePreview:null;
+        Present(result.Job,picture,original);
+        if(picture!=null && !tiles.ContainsKey(result.Job.Id))Tile(result.Job.Id,picture);
+        ArrangeStrip();
+        if(result.Job.Video){
+            Summary.Text+=$"    ·    {result.Info.Seconds:0.##} s    ·    "+(result.Info.Audio==""?"Silent":"With audio");
+            Summary.ToolTip=Summary.Text;
+        }
+        Message("Saved in Files. Your original stays unchanged.");
+    }
+
+    async void OpenCapture(object? sender,RoutedEventArgs? e){
+        if(busy || closing || offscreen)return;
+        try{
+            var pick=new OpenFileDialog{Title="Extract a frame – Trinity",Filter="MP4 video|*.mp4",AddToRecent=false};
+            string source;
+            if(ReferenceEquals(sender,CaptureResult) && displayed is {Video:true, Renderer:"native"})
+                source=FindNative(displayed).File;
+            else{
+                if(pick.ShowDialog(this)!=true)return;
+                source=pick.FileName;
+            }
+            var dialog=new FrameWindow(source,library){Owner=this};
+            if(dialog.ShowDialog()==true && dialog.Saved is string file){
+                if(dialog.Edit)await OpenSource(file,1);
+                else BrowseFiles(file);
+            }
+        }catch(Exception ex){Message(Error(ex),true);}
+    }
+}
