@@ -32,6 +32,11 @@ internal static partial class Layout
         try
         {
             var library=new ModelLibrary(temp.FullName);
+            var fresh=Path.Combine(temp.FullName,"java-tools","trinity-ai","models");
+            try{ModelsWindow.PrepareFolder(fresh);throw new Exception("Open folder created the installation tree");}
+            catch(TrinityException e){Check(e.Message.Contains("START HERE"),"setup guidance before tools exist");}
+            Check(!Directory.Exists(Path.Combine(temp.FullName,"java-tools")),"setup location remains available");
+            ModelsWindow.PrepareFolder(library.Folder);
             var window=new ModelsWindow(client,library);
             var catalog=ModelDownloads.Catalog;
             string file=Path.Combine(temp.FullName,catalog[0].FileName);

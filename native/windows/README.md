@@ -1,8 +1,10 @@
-# Trinity for Windows v3.3.0
+# Trinity for Windows v3.3.1
 
-Launch **Trinity-Windows-v3.3.0.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
+Launch **Trinity-Windows-v3.3.1.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
 
 ## Native studio
+
+To find your saved work, open **Files → Folders**. You can select the displayed paths and paste them into the File Explorer address bar. The panel only shows paths. Trinity creates folders as needed. If two copies of Trinity show different files, check these paths in each copy before moving anything.
 
 Press **Ctrl+K** or **F1**, or choose the magnifier in the top bar. Type a task like **animate picture** or **enlarge**. Click a result or use the arrow keys and **Enter**. **Esc** closes the search. The menu includes actions for the current draft or saved result.
 

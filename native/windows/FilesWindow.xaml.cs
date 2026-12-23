@@ -90,7 +90,7 @@ public partial class FilesWindow : Window
     void Interactive(bool enabled){
         Filters.IsEnabled=Refresh.IsEnabled=Reset.IsEnabled=enabled;
         FirstCopy.IsEnabled=enabled && !Filtering;
-        LabelEditor.IsEnabled=Add.IsEnabled=Gallery.IsEnabled=Details.IsEnabled=Pager.IsEnabled=enabled && !Filtering;
+        Locations.IsEnabled=LabelEditor.IsEnabled=Add.IsEnabled=Gallery.IsEnabled=Details.IsEnabled=Pager.IsEnabled=enabled && !Filtering;
     }
 
     async Task Reload(string? select,bool reset=false)
@@ -454,7 +454,34 @@ public partial class FilesWindow : Window
         }catch(OperationCanceledException){if(!closeAfterCopy)Message("Copy cancelled.");}
         catch(Exception ex){Failure(ex);}
     }
+    internal static string DisplayPath(string path){
+        foreach(string key in new[]{"TEMP","LOCALAPPDATA","USERPROFILE"}){
+            var folder=Environment.GetEnvironmentVariable(key)?.TrimEnd('\\');
+            if(!string.IsNullOrEmpty(folder) && path.StartsWith(folder+"\\",StringComparison.OrdinalIgnoreCase))
+                return "%"+key+"%"+path[folder.Length..];
+        }
+        return path;
+    }
+    void ShowLocations(object sender,RoutedEventArgs e){
+        if(!Locations.IsEnabled || Deciding)return;
+        var root=Directory.GetParent(library.OutputFolder)!.Parent!.FullName;
+        OutputLocation.Text=DisplayPath(library.OutputFolder);
+        ModelLocation.Text=DisplayPath(Path.Combine(root,"java-tools","trinity-ai","models"));
+        LocationOverlay.Visibility=Visibility.Visible;
+        DismissLocations.Focus();
+    }
+    void HideLocations(object? sender,RoutedEventArgs? e){
+        LocationOverlay.Visibility=Visibility.Collapsed;
+        OutputLocation.Clear();ModelLocation.Clear();Locations.Focus();
+    }
+    void LocationOutside(object sender,MouseButtonEventArgs e){
+        if(e.OriginalSource==LocationOverlay){e.Handled=true;HideLocations(null,null);}
+    }
     void Keys(object sender,KeyEventArgs e){
+        if(LocationOverlay.Visibility==Visibility.Visible){
+            if(e.Key==Key.Escape){HideLocations(null,null);e.Handled=true;}
+            return;
+        }
         if(e.IsRepeat && e.Key==Key.Enter){e.Handled=true;return;}
         if(SavingNote){
             if(e.SystemKey==Key.F4)return;
@@ -503,6 +530,7 @@ public partial class FilesWindow : Window
         if(copy!=null)CancelCopy();else Close();
     }
     internal void ClosingFiles(object? sender,CancelEventArgs e){
+        if(LocationOverlay.Visibility==Visibility.Visible)HideLocations(null,null);
         if(SavingNote){e.Cancel=true;DeferClose(true);return;}
         if(copy!=null){e.Cancel=true;closeAfterCopy=true;CancelCopy();return;}
         if(HasDraft){e.Cancel=true;AskAboutLabel(Decision.Close);}

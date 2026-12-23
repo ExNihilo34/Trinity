@@ -1,12 +1,12 @@
 # Trinity Native verification
 
-The [current record](../PROGRESS.md) and [checklist](CHECKLIST.md) track v3. The [Windows desktop check](checks/Desktop/README.md) uses the running executable. See the [changelog](CHANGELOG.md) for changes by version.
+For v3, see the [current record in the full checkout](../PROGRESS.md), [checklist](CHECKLIST.md) and [changelog](CHANGELOG.md). The source ZIP contains the native project only. The [Windows desktop check](checks/Desktop/README.md) uses the running executable.
 
 ## Historical v2.0.0 baseline
 
 Development and review ran on Windows 11 x64 with .NET 10 and an RTX 4060. Checks used synthetic inputs and isolated output folders. Five local source checkpoints cover the core renderer, integrated studio, batches and recipes, clip preview and capture, then packaging and review. Intermediate ZIPs and binaries are excluded from source control.
 
-## Evidence
+### Historical observations
 
 | Check | Observed |
 | --- | --- |
@@ -24,21 +24,59 @@ Development and review ran on Windows 11 x64 with .NET 10 and an RTX 4060. Check
 
 ## Repeat the checks
 
-Run in the native source directory in PowerShell. The standard build tests offline behavior. The remaining commands need the installed tools or services indicated in the guides. The model tests use the selected checkpoint and GPU. Use an SD 1.5 model. A standalone source build needs the installed tools discoverable from the test executable or standard local installation.
+Use PowerShell 7.4 or later in the `native` source folder with the [build prerequisites](README.md#build-on-windows-11-x64) already installed. Use a separate test workspace with synthetic media. Keep private files, credentials and personal prompts out of it. Run one check at a time. Record any skipped checks separately.
+
+### Standard offline build
+
+The Windows script runs the client, library, model, download, native logic and offscreen desktop checks. The Companion script builds its app. These steps require no model downloads or running Java service.
 
 ```powershell
 .\windows\Build.ps1
 .\mobile\Build.ps1
+```
+
+### Optional model checks without downloads
+
+Allow 5 GB of free temporary space. These commands use generated files for model transfer, verification and recovery.
+
+```powershell
+dotnet run --project checks/ModelLibrary -c Release --no-restore -- --synthetic
+dotnet run --project windows/tests/Layout -c Release --no-restore -- "$PWD\windows\.build\qa" --large
+```
+
+### Optional rendering checks
+
+Run these only with the required tools already installed. A test program checks beside its **own** executable folder, then under `%LOCALAPPDATA%\Programs\Oracle`. It will not find tools in an unrelated packaged release folder.
+
+If you prepared the media tools inside the packaged release, close the app and run `.\Prepare-Tools.ps1 -VerifyOnly` from the source folder. For a custom destination, use the [example with a release path](README.md#prepare-a-fresh-installation). This checks only FFmpeg and FFprobe. For a release using an existing 2.81 installation, skip this script. Open the packaged app to try the [first picture or video](START%20HERE.md) with synthetic inputs.
+
+The commands below exercise the full rendering options. Native and Layout use the selected SD 1.5 checkpoint and GPU for `--ai`. Upscale uses the separate Real-ESRGAN model for `--ai`. For media tools alone, omit `--ai` on all three commands. On the Native command, also omit `--large` for media alone. On Upscale, `--large` tests a short 8K export and a 16-bit image. The tests can leave generated files in the Windows temporary folder and screenshots in `windows\.build\qa`.
+
+```powershell
 dotnet run --project checks/Native -c Release -- --media --ai --large
-dotnet run --project windows/tests/Layout -c Release -- "$PWD\windows\.build\qa" --media --ai
+dotnet run --project windows/tests/Layout -c Release --no-restore -- "$PWD\windows\.build\qa" --media --ai
 dotnet run --project checks/Upscale -c Release -- --large --ai
+```
+
+### Optional desktop and service checks
+
+For a running desktop test, follow the [Windows desktop guide](checks/Desktop/README.md). It requires an isolated workspace with its own test tools and model.
+
+The next two commands start separate local test processes and require an existing matching Trinity **2.81.0** installation. See the [Java test guide](checks/Live/README.md) for disk space, test ports and the optional GPU check. The Companion check uses a local connection and skips Tailscale device selection.
+
+```powershell
 dotnet run --project checks/Live -c Release -- --run
 .\mobile\Check.ps1
+```
+
+The separate Companion interface check uses simulated responses. Run it only if Node.js, Playwright and Chrome are already installed.
+
+```powershell
 node mobile/Check-Web.cjs
 ```
 
-The last command needs Playwright and Chrome. The desktop does not depend on either. See the [companion guide](mobile/README.md) for its boundaries.
+The native desktop works independently of these optional tools. See the [Companion guide](mobile/README.md) for its boundaries.
 
-## Remaining limits
+## Limits of the historical checks
 
 No physical phone or Mac session, external helper, live ComfyUI server, new public model download, clean-machine online installation, full-length production movie or screen-reader certification was exercised. Native motion applies a camera transform to a still. Native grading adjusts color. Neither synthesizes independent motion inside a scene. A saved seed does not guarantee identical results on different hardware. Use trusted local media and checkpoints.

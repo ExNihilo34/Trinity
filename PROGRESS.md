@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current tested candidate is v3.3.0 after 22 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
+The current tested candidate is v3.3.1 after 23 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
 
 ## Review before the first design
 
@@ -22,7 +22,7 @@ Preserve existing workflows and file formats, local labels, favorites, models an
 
 ## Next ideas
 
-Restrict release inputs to explicit filenames, explain setup and help locate the selected library.
+Add a closer view for inspecting picture details without changing a draft.
 
 ## Preflight and short plan
 
@@ -166,3 +166,7 @@ Continued using the Windows [file identity API](https://learn.microsoft.com/en-u
 Exercised all four workflow routes and draft restoration, prompt and seed retention, filtered, empty and cleared searches, arrow, Enter, Escape, close control, backdrop and routed mouse selection. Checked the compact header including offline Start, plus normal and ultrawide panels. The first short-list review showed excess empty space. Reduced the panel height and inspected again. The packaged desktop check used Windows UI Automation to search and clear the field. Desktop build, active render cancellation, service, companion, media and layout suites passed. Windows file pickers and hardware keystrokes were not automated.
 
 Used Microsoft's [keyboard interaction guidance](https://learn.microsoft.com/en-us/windows/apps/design/input/keyboard-interactions) and [search suggestions](https://learn.microsoft.com/en-us/windows/apps/design/controls/auto-suggest-box). Verified this release's 121 source archive inputs match the tracked list. Packaging by extension alone could include a future untracked file.
+
+## v3.3.1 · Protect source backups and locate the active library
+
+Compared earlier source ZIP entries with their Git file lists. No extra files were seen. On synthetic fixtures, five unlisted files stayed out and all 13 invalid file lists were rejected. The initial lazy line reader held a test manifest open on failure. Switched to reading the small list at once, cleaned the fixture and repeated the check. Matched 124 expected files. Confirmed both displayed paths on a synthetic installation and that checking them created nothing. Inspected the compact and regular locations panels. Verified safe setup behavior without opening Explorer. Passed both executable launches, cancellation, offline tests, native media, companion and local Java service. A fresh online download and external file-manager handoff were not exercised.

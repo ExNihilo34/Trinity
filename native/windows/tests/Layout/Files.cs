@@ -157,6 +157,15 @@ internal static partial class Layout
             windows.Display(library.Scan());
             Check(windows.Empty.Visibility==Visibility.Visible,"empty folder state");
             DrawFiles(windows,"empty",output);
+            Click(windows.Locations);
+            Check(windows.LocationOverlay.Visibility==Visibility.Visible &&
+                Environment.ExpandEnvironmentVariables(windows.OutputLocation.Text)==library.OutputFolder &&
+                Environment.ExpandEnvironmentVariables(windows.ModelLocation.Text)==Path.Combine(root.FullName,"java-tools","trinity-ai","models") &&
+                windows.ModelLocation.IsReadOnly && windows.OutputLocation.IsReadOnly,"read-only paths for this installation");
+            DrawFiles(windows,"folders",output);
+            Click(windows.DismissLocations);
+            Check(windows.LocationOverlay.Visibility==Visibility.Collapsed && windows.OutputLocation.Text=="" &&
+                !Directory.EnumerateFileSystemEntries(root.FullName).Any(),"closing locations creates no folders");
             Check(windows.FirstCopy.Visibility==Visibility.Visible && windows.FirstCopy.IsEnabled &&
                 windows.Inspector.Visibility==Visibility.Collapsed && Grid.GetColumnSpan(windows.MediaPane)==3,
                 "an empty library offers import without a redundant inspector");

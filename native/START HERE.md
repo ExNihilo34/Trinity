@@ -1,15 +1,23 @@
-# Trinity Native v3.3.0
+# Trinity Native v3.3.1
 
-Open **Trinity-Windows-v3.3.0** and double-click **Trinity-Windows-v3.3.0.exe**. Keep its files together. The separate Companion is optional.
+You need Windows 11 and the **.NET 10 Desktop Runtime for x64**. If you have a ZIP, extract it to a new local folder first. Keep the old version and its files in place.
+
+**Already using Trinity 2.81 on this PC?** Leave the tools and models where they are. Native rendering runs on this PC with the Java engine closed.
+
+**New PC?** Follow **Set up rendering** in `native/README.md` in the full GitHub checkout before opening **Models**. The app and source ZIPs leave out the rendering tools and models. The full checkout contains the setup scripts. You can start with video and basic enlargement using just the media tools.
+
+**To open Trinity**, open the **Trinity-Windows-v3.3.1** folder and double-click **Trinity-Windows-v3.3.1.exe**. Keep its files together.
 
 ## First picture
+
+Choose **Files → Folders** to see which installation this window uses. Press **Ctrl+K** to find a tool by name or task.
 
 The falling blue letters stop when a picture is on the canvas. Press **Pause rain** for a still background.
 
 1. Choose **Text to image**. Leave **Native** selected. Look for **Native · Ready** and your model name.
 2. Choose **Try an example** or describe something of your own. Start with 512 × 512 and one image.
 3. Click **Generate image** or press **Ctrl+Enter**. The finished picture is automatically saved in **Files**. **Save as** makes a second copy.
-4. To explore the same idea, choose two or more images per run. Click the small previews to switch between them. **Save recipe** remembers the displayed result's settings and prompt for another day.
+4. To explore the same idea, choose two or more images per run. Click the small previews to switch between them. **Save recipe** remembers the displayed result's settings and prompt for another day. Review the prompt before sharing a recipe.
 
 ## Work with a picture or video
 
@@ -20,8 +28,8 @@ The falling blue letters stop when a picture is on the canvas. Press **Pause rai
 
 ## If setup is needed
 
-The Windows app needs the .NET 10 Desktop Runtime for x64. It looks beside its folder and in the local Oracle programs folder for the existing Trinity media tools. Leave those tools in place. Native rendering runs directly on this PC. You can leave the Java engine closed.
+Trinity chooses one location at startup for tools, models and **Files**. It first checks beside the Windows app folder, then in `%LOCALAPPDATA%\Programs\Oracle`. A second set of media tools beside the app can hide your usual library. If that happens, close Trinity and reopen your earlier copy. Leave both sets of files intact.
 
-Use **Models** to choose an installed SD 1.5 model. Press **F5** after setup. The Windows folder's **README.md** has controls, file locations and setup details. The source guide explains how to prepare another PC.
+For pictures, check that the local image engine is installed, then choose an SD 1.5 model in **Models**. Press **F5** to recheck the current location. Restart Trinity after changing installation folders. The Windows folder's **README.md** has controls, file locations and setup details.
 
-The optional **Trinity-Companion-v3.3.0** shares with one selected device through Tailscale. It needs the separate Trinity 2.81 engine. Launch it only when you want a remote session.
+The optional **Trinity-Companion-v3.3.1** shares with one selected device through Tailscale. It needs the separate Trinity 2.81 engine and the x64 ASP.NET Core 10 runtime. Read its **README.md** before starting a remote session. Anyone using that device during the session can operate it.

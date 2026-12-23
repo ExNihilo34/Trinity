@@ -321,10 +321,17 @@ public partial class ModelsWindow : Window
             };
         },reload:false);
     }
+    internal static void PrepareFolder(string path)
+    {
+        if(Directory.Exists(path))return;
+        if(!Directory.Exists(Path.GetDirectoryName(path)))
+            throw new TrinityException("Set up the local image tools first. See START HERE before creating a models folder.");
+        Directory.CreateDirectory(path);
+    }
     void OpenFolder(object sender,RoutedEventArgs e)
     {
         try{
-            Directory.CreateDirectory(library.Folder);
+            PrepareFolder(library.Folder);
             Process.Start(new ProcessStartInfo(library.Folder){UseShellExecute=true})?.Dispose();
         }catch(Exception ex){Message(Explain(ex),true);}
     }

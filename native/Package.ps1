@@ -3,13 +3,15 @@
 param([switch]$UseBuilt, [string]$Destination=(Split-Path $PSScriptRoot -Parent))
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
-$version='3.3.0'
+$version='3.3.1'
 $name="Trinity-Native-v$version"
 $release=Join-Path $Destination "releases\$name"
 $backup=Join-Path $Destination "Backups\$name"
 if((Test-Path -LiteralPath $release) -or (Test-Path -LiteralPath $backup)){
     throw 'This release already exists. Supply a fresh folder with -Destination to keep both copies.'
 }
+. "$PSScriptRoot\ReleaseInputs.ps1"
+$source=@(Get-TrinitySourceFiles -Root $PSScriptRoot)
 if(!$UseBuilt){
     & "$PSScriptRoot\windows\Build.ps1"
     & "$PSScriptRoot\mobile\Build.ps1"
@@ -65,11 +67,6 @@ foreach($module in @('windows','mobile')){
         [IO.File]::Copy((Join-Path $built $item),$to,$false)
     }
     New-TrinityArchive $output $app "$app-x64.zip" (Get-ChildItem -LiteralPath $output -File -Recurse)
-}
-$source=Get-ChildItem -LiteralPath $PSScriptRoot -File -Recurse -Force | Where-Object {
-    $relative=[IO.Path]::GetRelativePath($PSScriptRoot,$_.FullName)
-    $relative -notmatch '(^|[\\/])(bin|obj|dist|build|\.build|\.qa|packages|Backups|releases)[\\/]' -and
-    ($_.Name -eq '.gitignore' -or $_.Extension -in '.cs','.csproj','.xaml','.ps1','.Config','.md','.png','.js','.cjs','.css','.html','.swift','.command','.sh','.plist')
 }
 New-TrinityArchive $PSScriptRoot $name "$name-source.zip" $source
 Copy-Item -LiteralPath "$PSScriptRoot\START HERE.md" -Destination $release

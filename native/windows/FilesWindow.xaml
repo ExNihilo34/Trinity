@@ -52,6 +52,9 @@
         </local:MatrixRain>
         <DockPanel Margin="0,0,0,13" Height="40">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="Locations" Click="ShowLocations" Style="{StaticResource Bare}" Margin="0,0,9,0" ToolTip="See where Trinity looks for media and models">
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7B8;" Style="{StaticResource Symbol}" Foreground="{StaticResource Ice}"/><TextBlock Text="Folders"/></StackPanel>
+                </Button>
                 <Button Click="AddCopy" x:Name="Add" AutomationProperties.Name="Add a copy" Foreground="{StaticResource Ice}" Margin="0,0,8,0" ToolTip="Copy an existing PNG, JPEG or MP4 into Files">
                     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Symbol}" Text="&#xE710;" Width="15" FontSize="13"/><TextBlock Text="Add a copy…"/></StackPanel>
                 </Button>
@@ -279,6 +282,30 @@
             </Border>
             <TextBlock x:Name="Notice" Style="{StaticResource Hint}" AutomationProperties.LiveSetting="Polite" VerticalAlignment="Center"/>
         </DockPanel>
+    </Grid>
+    <Grid x:Name="LocationOverlay" Visibility="Collapsed" Background="#D8010712" KeyboardNavigation.TabNavigation="Cycle"
+          KeyboardNavigation.ControlTabNavigation="Cycle" MouseDown="LocationOutside">
+        <Border Style="{StaticResource Panel}" Padding="24,19,24,22" BorderBrush="#5082BB" VerticalAlignment="Center" MaxWidth="655" Margin="20">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,15">
+                    <Image Source="{StaticResource Brand}" Width="29" Height="26" Margin="0,0,12,0"/>
+                    <Button x:Name="DismissLocations" DockPanel.Dock="Right" Click="HideLocations" Content="Close" ToolTip="Return to Files   ·   Esc"/>
+                    <TextBlock Text="Folders for this session" FontSize="21" FontWeight="SemiBold" FontFamily="{StaticResource StudioDisplay}" VerticalAlignment="Center"/>
+                </DockPanel>
+                <TextBlock Text="Saved pictures and videos" Style="{StaticResource Tag}" Foreground="{StaticResource Ice}"/>
+                <TextBox x:Name="OutputLocation" IsReadOnly="True" FontFamily="{StaticResource StudioMono}" FontSize="13" TextWrapping="Wrap"
+                         MaxHeight="64" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="New results folder"/>
+                <TextBlock Text="Image models" Style="{StaticResource Tag}" Foreground="{StaticResource Ice}" Margin="0,14,0,7"/>
+                <TextBox x:Name="ModelLocation" IsReadOnly="True" FontFamily="{StaticResource StudioMono}" FontSize="13" TextWrapping="Wrap"
+                         MaxHeight="64" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Image models folder"/>
+                <Border Background="{StaticResource SourceWell}" CornerRadius="9" Padding="14,11" Margin="0,16,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Missing older work?" FontWeight="SemiBold"/>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,5,0,0" Text="Trinity chooses one installation at startup. Nearby tools take priority. Files also includes earlier versions in that installation. Refresh checks the same location. Restart after moving tools."/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
     </Grid>
     <Grid x:Name="LabelDecision" Visibility="Collapsed" Background="#D8010712" KeyboardNavigation.TabNavigation="Cycle"
           KeyboardNavigation.ControlTabNavigation="Cycle">

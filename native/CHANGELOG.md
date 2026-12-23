@@ -125,3 +125,9 @@
 
 - Use the magnifier, Ctrl+K or F1 for a searchable native menu. Try “animate picture”, “enlarge” or “star”. Results include keyboard shortcuts and actions for the current selection.
 - Type to narrow the list. Choose with arrows and Enter, click a row or dismiss with Escape. Short lists shrink under the search box, which stays put. Clearing the search leaves the draft alone.
+
+## v3.3.1
+
+- Files → Folders shows the result and model locations used by this session. Selecting paths does not create folders or change installations.
+- Opening a missing models folder no longer creates an empty tools installation that would block first-time setup. The guides distinguish new setup, existing installations and the optional service.
+- Source backups use an explicit file list. Packaging rejects links and invalid paths before creating a release.
