@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current tested candidate is v3.0.3 after 4 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
+The current tested candidate is v3.0.4 after 5 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
 
 ## Review before the first design
 
@@ -22,7 +22,7 @@ Preserve existing workflows and file formats, local labels, favorites, models an
 
 ## Next ideas
 
-Validate new source media before replacing a draft and guard against overlapping previews.
+Make it clear which side of a comparison is the original. Protect library labels and paused model downloads against interruptions and conflicting changes.
 
 ## Preflight and short plan
 
@@ -60,3 +60,9 @@ An existing grade test caught the loss of playback when clearing old result acti
 The isolated Java 2.81 service confirmed a private WAV upload. Checked the actual tone sequence after looping, trimming, and grading including a generated-score control. Six Java jobs, local AI creation and refinement, companion API checks and 68 client requests passed. WAV, MP3 and M4A tests caught deleted files and same-size replacements with unchanged timestamps. Rejected video disguised as audio. Examined compact and standard layouts, fixed the scroll test to check the top first and the audio controls after scrolling. Both real Windows runs passed. Only WAV was verified through a full custom soundtrack render. Remote helpers and hardware audio playback were not used.
 
 Used [FFprobe](https://ffmpeg.org/ffprobe.html) and [format options](https://ffmpeg.org/ffmpeg-formats.html) to validate local streams, and Microsoft guidance on [sharing files for reading](https://learn.microsoft.com/en-us/dotnet/api/system.io.fileshare?view=net-10.0) and [asynchronous file checks](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.sha256.hashdataasync?view=net-10.0).
+
+## v3.0.4 · Check the source before changing a draft
+
+Tested private file previews, missing and damaged inputs, removal, simultaneous selection, duplicate and declined replacement, cancellation and a real WebP preview in the editor. Core checks covered static and animated WebP, WebM, H.264 and MPEG-4 MP4, first-frame color, scaling, audio-only streams, mislabeled files, cancellation and cleanup. Inspected file cards, a simulated drop highlight, compact views, all four dialogs and 3440 × 1440 content. Both Windows process checks passed, including active render cancellation. Passed the studio GPU batch and edit, native video, companion session and six Java jobs. The hard-link fixture was skipped by Windows. A physical file drag, an interrupted real renderer health check and end-to-end service renders for WebP and WebM are unverified.
+
+Used Microsoft guidance on [Windows type](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/typography), [Fluent spacing](https://fluent2.microsoft.design/layout), the [WebP container](https://developers.google.com/speed/webp/docs/riff_container), [WebM](https://www.webmproject.org/docs/container/), [EBML](https://www.rfc-editor.org/rfc/rfc8794.html), [FFprobe streams](https://ffmpeg.org/ffprobe.html) and [FFmpeg format options](https://ffmpeg.org/ffmpeg-formats.html).

@@ -65,6 +65,9 @@ public partial class MainWindow
         bool movie=Direct && mode>=2;
         ProofButton.Content=mode==2?"Preview start and end":"Compare grade on first frame";
         PromptBlock.Visibility=Tips.Visibility=SeedPanel.Visibility=Visible(!movie);
+        Grid.SetColumnSpan(SizeChoicePanel,movie?3:1);
+        SegmentWidth.Width=Direct?new GridLength(0):new GridLength(1,GridUnitType.Star);
+        SegmentGap.Width=new GridLength(Direct?0:8);
         VideoChoices.Visibility=Visible(movie);
         ChoiceLabel.Text=mode==2?"Camera move":"Color grade";
         OriginalSound.Visibility=Visible(mode==3);

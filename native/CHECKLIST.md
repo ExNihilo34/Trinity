@@ -4,6 +4,8 @@ This is the baseline inventory from the v2 application, source and guides. Evide
 
 ## Desktop
 
+- **Source checks** include private previews, draft recovery, unsupported formats, damaged and missing files, cancelling and dropping one file at a time. Check both native formats and the additional service types.
+
 - **Custom sound** for compatible service video routes with WAV, MP3 and M4A, selection, removal, changed files, audio duration, private upload confirmation and synthetic sound through animation and grading.
 
 - **Replaced drafts** with separate previous settings per workflow, zero seed, negative-only prompt, recipe and variation swaps, Ctrl+Shift+D, source playback and exact original for comparison.

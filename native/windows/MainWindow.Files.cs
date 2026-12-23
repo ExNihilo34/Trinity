@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Media.Imaging;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -30,9 +31,12 @@ public partial class MainWindow
         catalog.Validate(file);
         if(file.Size>(file.Video?1024L:128L)*1024*1024)
             throw new TrinityException(file.Video?"Choose a video up to 1 GiB for restyling.":"Choose an image up to 128 MiB for this workflow.");
+        if (preview == null)
+            throw new TrinityException("Can’t open this preview. Check the file and local media tools, or select another source.");
         StoreDraft();
-        var draft=drafts[target];
-        if(draft.Origin!=null || (draft.File.Length>0 && !String.Equals(draft.File,file.FullPath,StringComparison.OrdinalIgnoreCase))){
+        var draft=drafts[target].Fork();
+        bool replacing=draft.Origin!=null || (draft.File.Length>0 && !String.Equals(draft.File,file.FullPath,StringComparison.OrdinalIgnoreCase));
+        if(replacing){
             if(offscreen || MessageBox.Show(dialog??this,
                 "Replace the source in "+modes[target]+"? Your prompt, settings and original file will stay in place.",
                 "Change source – Trinity",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return false;
@@ -43,6 +47,8 @@ public partial class MainWindow
         draft.SourcePreview=preview;
         draft.Origin=null;
         draft.Restricted=true;
+        if (replacing) drafts.Replace(target,draft);
+        else drafts.Update(target,draft);
         LoadDraft(target);
         ClearView();
         SetJobs(jobs);
@@ -84,11 +90,20 @@ public partial class MainWindow
     };
     void SourceDrag(object sender,DragEventArgs e){
         e.Handled=true;
-        e.Effects=!busy && e.Data.GetDataPresent(DataFormats.FileDrop,false)?DragDropEffects.Copy:DragDropEffects.None;
+        e.Effects=!busy && !closing && (e.AllowedEffects & DragDropEffects.Copy)!=0 &&
+            e.Data.GetDataPresent(DataFormats.FileDrop,false)?DragDropEffects.Copy:DragDropEffects.None;
+        DragHint(e.Effects==DragDropEffects.Copy);
     }
+    internal void DragHint(bool show)=>DropTarget.Visibility=DropCue.Visibility=Visible(show);
+    void SourceDragEnd(object sender,DragEventArgs e)=>DragHint(false);
     async void SourceDrop(object sender,DragEventArgs e){
         e.Handled=true;
-        if(busy || closing || offscreen)return;
+        SourceDragEnd(sender,e);
+        if(busy || closing || offscreen || (e.AllowedEffects & DragDropEffects.Copy)==0){
+            e.Effects=DragDropEffects.None;
+            return;
+        }
+        e.Effects=DragDropEffects.Copy;
         try{
             if(e.Data.GetData(DataFormats.FileDrop,false) is not string[] {Length:1} items)
                 throw new TrinityException("Drop one local picture or video at a time.");
@@ -104,32 +119,108 @@ public partial class MainWindow
             throw new TrinityException("Choose an ordinary local file without private information in the name.");
         return (info.Length,info.LastWriteTimeUtc);
     }
-    internal async Task OpenSource(string path,int target){
-        if(busy || closing)return;
-        try{
-            if(target is <1 or >3 || SourceWorkflow(path,target)!=target)
+    bool readingSource;
+
+    void FormatSourceCard(Draft d)
+    {
+        bool selected = d.Origin != null || d.File.Length > 0;
+        ClearSource.Visibility = Visible(selected);
+        UploadArrow.Visibility = Visible(d.SourcePreview == null);
+        SourceThumb.Background = d.SourcePreview == null ? ColorOf("Selected")
+            : new ImageBrush(d.SourcePreview) { Stretch = Stretch.UniformToFill };
+        long bytes = d.LibrarySource?.Size ?? d.SourceStamp?.Length ?? 0;
+        string size = bytes >= 1048576 ? $"{bytes / 1048576d:0.#} MiB" : $"{Math.Max(1, (bytes+1023)/1024):N0} KiB";
+        SourceDetail.Text = !selected ? "Browse or drop here   ·   Ctrl+O"
+            : d.Origin != null ? $"{d.Origin.Width} × {d.Origin.Height}   ·   From recent jobs"
+            : $"{Path.GetExtension(d.File).TrimStart('.').ToUpperInvariant()}   ·   {size}   ·   Replace";
+        SourceDetail.ToolTip = SourceDetail.Text;
+        AutomationProperties.SetName(PickSource, (selected ? "Replace " : "") + PickedFile.Text);
+    }
+
+    internal async Task OpenSource(string path,int target)
+    {
+        if (busy || closing) return;
+        bool accepted = false;
+        bool resumeCheck = false;
+        Draft? draft = null;
+        try
+        {
+            if (target is < 1 or > 3 || SourceWorkflow(path,target)!=target)
                 throw new TrinityException("Choose a PNG, JPEG or WebP image, or an MP4 or WebM video.");
-            var stamp=Stamp(path);
-            if(stamp.Length<1 || stamp.Length>(target==3?1024L:128L)*1024*1024)
-                throw new TrinityException(target==3?"Choose a video up to 1 GiB.":"Choose an image up to 128 MiB.");
-            var d=drafts[target];
-            if((d.Origin!=null || d.File.Length!=0 && !string.Equals(d.File,path,StringComparison.OrdinalIgnoreCase)) &&
-                !Confirm("Replace this source?","Change the source in "+modes[target]+"? Your prompt, settings and original file will stay in place."))return;
+            bool native = drafts[target].Renderer == 3;
+            string ext = Path.GetExtension(path).ToLowerInvariant();
+            bool serviceFormat = ext is ".webp" or ".webm";
+            if (serviceFormat && native)
+                throw new TrinityException("Choose PNG, JPEG or MP4 for Native. For WebP or WebM, select a compatible 2.81 renderer first.");
+            var stamp = Stamp(path);
+            if (stamp.Length<1 || stamp.Length>(target==3 ? 1024L : 128L)*1024*1024)
+                throw new TrinityException(target==3 ? "Choose a nonempty video up to 1 GiB." : "Choose a nonempty image up to 128 MiB.");
+
             StoreDraft();
-            d.File=path;d.SourceStamp=stamp;d.LibrarySource=null;d.Origin=null;d.Restricted=true;d.SourcePreview=null;
-            LoadDraft(target);ClearView();SetJobs(jobs);
-            // Set focus before decoding. A slow preview must not steal it back from another field.
-            FocusSourceEditor();
-            var health=CheckEngine(false);
-            var picture=await LibraryPreview.LoadAsync(path,1600,lifetime.Token);
-            if(closing || d.File!=path || d.SourceStamp!=stamp)return;
-            d.SourcePreview=picture;
-            if(Current==d && displayed==null)ShowDraftSource();
-            await health;
-            if(!closing && !busy && Current==d && d.File==path && displayed==null){
-                Message(Direct?"Review your source and native settings before generating.":connected?"Source selected. Review your prompt before generating.":"Source selected. Start Trinity 2.81 to render.");
+            resumeCheck = checking;
+            readingSource = true;
+            Busy(true,true);
+            PhaseText(target==3 ? "Checking video…" : "Checking picture…", "Your current draft is still in place.");
+            var token = operation!.Token;
+            using var held = NativeRender.LockSource(path);
+            var current = drafts[target];
+            var tools = new MediaTools(MediaTools.Installed);
+            if ((target==3 || serviceFormat) && !tools.HasVideoTools)
+                throw new TrinityException("Install Trinity’s local media tools to check this file. Your draft is unchanged.");
+            var picture = serviceFormat || (!native && target==3)
+                ? await Task.Run(async ()=>Decode(await ServicePreview.ReadAsync(tools,path,token)),token)
+                : await LibraryPreview.LoadAsync(path,1600,token);
+            token.ThrowIfCancellationRequested();
+            if (picture == null)
+                throw new TrinityException(target==3
+                    ? "Can’t read this video. Try an H.264 or HEVC SDR MP4. Your current draft is unchanged."
+                    : "Can’t open this picture. Try exporting it as PNG or JPEG. Your current draft is unchanged.");
+            if (Stamp(path)!=stamp)
+                throw new TrinityException("The source changed while opening. Select it again to check the new file.");
+            bool replacing = current.Origin != null || current.File.Length != 0 &&
+                !string.Equals(current.File,path,StringComparison.OrdinalIgnoreCase);
+            if (replacing && !Confirm("Replace this source?",
+                "Change the source in "+modes[target]+"? Your prompt, settings and original file will stay in place.")) return;
+            token.ThrowIfCancellationRequested();
+            draft = current.Fork();
+            draft.File = path;
+            draft.SourceStamp = stamp;
+            draft.LibrarySource = null;
+            draft.Origin = null;
+            draft.Restricted = true;
+            draft.SourcePreview = picture;
+            if (replacing) drafts.Replace(target,draft);
+            else drafts.Update(target,draft);
+            LoadDraft(target);
+            ReturnToDraft();
+            accepted = true;
+        }
+        catch (OperationCanceledException) { Message("Source check cancelled. Your draft is unchanged."); }
+        catch (Exception ex) { Message(Error(ex),true); }
+        finally
+        {
+            if (readingSource)
+            {
+                readingSource=false;
+                Busy(false);
+                if (!accepted && resumeCheck && !exitAfterWork && !closing)
+                {
+                    var status = (Status.Text, Status.Foreground);
+                    int expected = epoch+1;
+                    await CheckEngine(false);
+                    if (!closing && epoch==expected && !busy)
+                    {
+                        Status.ToolTip=Status.Text=status.Text;
+                        Status.Foreground=status.Foreground;
+                    }
+                }
             }
-        }catch(Exception ex){if(!closing)Message(Error(ex),true);}
+        }
+        if (!accepted || exitAfterWork || closing || !ReferenceEquals(draft,Current)) return;
+        FocusSourceEditor();
+        await CheckEngine(false);
+        if (!closing && !busy && Current==draft && displayed==null && !proof && connected)
+            Message("Source checked. Review your settings before generating.");
     }
 
     void CompareWith(BitmapSource? source){

@@ -135,7 +135,7 @@ public partial class MainWindow:Window
         Generate.Background=ColorOf(rendering?"Warn":"Sky");
         Generate.ToolTip=rendering?"Cancel   ·   Esc":"Generate   ·   Ctrl+Enter";
         ActionIcon.Text=rendering?"\uE711":"\uE734";
-        ActionText.Text=rendering?(stopping?"Cancelling…":"Cancel render"):mode switch{
+        ActionText.Text=rendering?(stopping?"Cancelling…":readingSource?"Cancel check":"Cancel render"):mode switch{
             0=>"Generate image",1=>"Apply changes",2=>"Generate video",_=>AI?"Restyle video":"Grade full video"
         };
     }
@@ -226,7 +226,7 @@ public partial class MainWindow:Window
         var d=Current;
         PickedFile.Text=d.LibrarySource?.Title ?? (d.Origin!=null?$"Recent result   ·   Seed {d.Origin.Seed}":d.File.Length>0?Path.GetFileName(d.File):mode==3?Direct?"Choose an MP4":"Choose an MP4 or WebM":Direct?"Choose a PNG or JPEG":"Choose a PNG, JPEG or WebP");
         PickedFile.ToolTip=d.File.Length>0?d.File:null;
-        ClearSource.Visibility=Visible(d.Origin!=null || d.File.Length>0);
+        FormatSourceCard(d);
         LocalOnly.IsEnabled=d.Origin?.PrivateSource!=true;
         UpdateTrack();
     }

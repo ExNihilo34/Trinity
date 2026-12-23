@@ -27,7 +27,9 @@ public partial class MainWindow
         focusBeforeExit = Keyboard.FocusedElement;
         bool cancel = rendering && !stopping;
         CloseQuestion.Text = cancel ? "Cancel and close Trinity?" : "Close when finished?";
-        CloseExplanation.Text = cancel
+        CloseExplanation.Text = readingSource
+            ? "Stop checking this file and close Trinity? Files on disk stay unchanged. Closing clears your drafts."
+            : cancel
             ? "Trinity will ask the renderer to stop. Completed files stay in Files. Closing clears your drafts."
             : "Trinity will finish the current operation before closing. Saved files stay on disk. Closing clears your drafts.";
         ContinueWork.Content = cancel ? "Keep working" : "Stay open";

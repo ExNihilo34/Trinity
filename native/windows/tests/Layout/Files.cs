@@ -151,6 +151,12 @@ internal static partial class Layout
 
             studio.Prompt.Text="Keep this text";studio.Seed.Text="0";
             Check(studio.UseLibraryFile(library,photo,1,picture),"file to edit");
+            try{
+                studio.UseLibraryFile(library,photo,1,null);
+                throw new Exception("Unreadable selection replaced a Files handoff.");
+            }catch(TrinityException){
+                Check(studio.Output.Source==picture,"unreadable Files source keeps the original draft");
+            }
             Check(studio.PickedFile.Text==photo.Name && studio.Output.Source==picture && !studio.Save.IsEnabled,"show draft without stale job actions");
             studio.Prompt.Text="Keep the colors";studio.Seed.Text="7";studio.LocalOnly.IsChecked=false;
             Check(studio.UseLibraryFile(library,photo,2,picture),"file to animate");

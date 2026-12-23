@@ -33,6 +33,12 @@ internal sealed class StudioWorkspace
     {
         if (draft.Workflow != index) throw new ArgumentException("Draft belongs to a different workflow.");
         if (editors[index].HasEdits) previous[index] = editors[index];
+        Update(index,draft);
+    }
+
+    internal void Update(int index, Draft draft)
+    {
+        if (draft.Workflow != index) throw new ArgumentException("Draft belongs to a different workflow.");
         editors[index] = draft;
     }
 

@@ -1,6 +1,6 @@
-# Trinity for Windows v3.0.3
+# Trinity for Windows v3.0.4
 
-Launch **Trinity-Windows-v3.0.3.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
+Launch **Trinity-Windows-v3.0.4.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
 
 ## Native studio
 
@@ -13,6 +13,8 @@ The blue Matrix canvas has a **Pause rain** button. Press it again to resume. Wi
 While a native image renders you can type the next prompt. The running job keeps the settings you started with. Choose **Back to draft** to see your original source again. Renderer-specific settings return when you switch back. Files shows Java favorites separately so you can change your own local stars without editing the earlier library.
 
 Each workflow keeps a separate draft in memory. Switching workflows restores your settings. Close the window to forget the drafts. Drop a single file on the canvas or use **Ctrl+O** in a source workflow. Images up to 128 MiB and clips up to 1 GiB are accepted for editing. Use PNG, JPEG, or H.264/HEVC SDR MP4.
+
+The source card shows a small preview, the file type and file size. Choose the card to replace the source or use × to clear it. Trinity checks a new file before changing your draft. Choose **Cancel check** to keep your current selection. A confirmed replacement keeps the previous draft available with **Ctrl+Shift+D**. For WebP or WebM, first pick the matching workflow and a compatible 2.81 renderer. These previews need the local media tools. A video preview checks the first frame. Damage later in the clip can still interrupt a render.
 
 | Workflow | Try this | Result |
 | --- | --- | --- |

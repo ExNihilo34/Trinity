@@ -273,6 +273,7 @@ internal static partial class Layout
         CycleDrafts(client);
         TestReplacement(client,output);
         CheckSound(client,output);
+        CheckSourceChoice(client,output,args.Contains("--media"));
         NativeChecks(client,output,args.Contains("--media"),args.Contains("--ai"));
         var w=new MainWindow(client,true);
         Draw(w,895,580,"empty",output);Draw(w,1360,860,"empty",output);Draw(w,3440,1370,"wide",output);

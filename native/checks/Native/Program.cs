@@ -107,6 +107,61 @@ foreach(bool fit in new[]{true,false}){
 Console.WriteLine("PASS Fit and Fill on landscape, portrait, square and unpadded model frames.");
 await tools.Encode(["-f","lavfi","-i","testsrc2=s=240x160:r=12:d=1","-f","lavfi","-i","sine=frequency=440:duration=1",
     "-c:v","libx264","-threads","2","-pix_fmt","yuv420p","-c:a","aac","-shortest",F("clip.mp4")],ct);
+{
+    var prior=Directory.GetDirectories(Path.GetTempPath(),"Trinity-preview-*");
+    await tools.Encode(["-f","lavfi","-i","color=red:s=1920x1080:d=1","-frames:v","1","-c:v","libwebp",F("still.webp")],ct);
+    await tools.Encode(["-f","lavfi","-i","testsrc2=s=128x96:r=2:d=1","-c:v","libwebp_anim",F("moving.webp")],ct);
+    await tools.Encode(["-f","lavfi","-i","color=red:s=160x240:r=2:d=1,drawbox=color=blue:t=fill:enable='gte(n,1)'",
+        "-c:v","libvpx","-threads","2",F("sample.webm")],ct);
+    await tools.Encode(["-i",F("clip.mp4"),"-an","-c:v","mpeg4",F("service.mp4")],ct);
+    foreach(var (name,width,height) in new[]{("still.webp",1600,900),("moving.webp",128,96),
+        ("sample.webm",160,240),("clip.mp4",240,160),("service.mp4",240,160)}){
+        var original=File.ReadAllBytes(F(name));
+        byte[] png=await ServicePreview.ReadAsync(tools,F(name),ct);
+        await File.WriteAllBytesAsync(F("first.png"),png,ct);
+        var frame=await Upscaler.Inspect(tools,F("first.png"),ct);
+        Check(!frame.Video && frame.Width==width && frame.Height==height,"bounded preview "+name);
+        if(name=="sample.webm"){
+            await tools.Encode([..Upscaler.Input(F("first.png")),"-vf","scale=1:1,format=rgb24","-f","rawvideo",F("pixel.rgb")],ct);
+            var pixel=File.ReadAllBytes(F("pixel.rgb"));
+            Check(pixel.Length==3 && pixel[0]>200 && pixel[1]<50 && pixel[2]<50,"first red frame, not second blue frame");
+            File.Delete(F("pixel.rgb"));
+        }
+        File.Delete(F("first.png"));
+        Check(original.SequenceEqual(File.ReadAllBytes(F(name))),"unchanged preview source "+name);
+        string wrong=F(name.EndsWith(".webm")?"wrong.mp4":"wrong.webm");
+        File.Copy(F(name),wrong);
+        await Reject(()=>ServicePreview.ReadAsync(tools,wrong,ct));
+        File.Delete(wrong);
+        // Preserve the outer signature while removing the first frame's header.
+        // Zeroing only VP8 pixel data can still produce a valid, decodable picture.
+        Array.Clear(original,20,original.Length-20);
+        string damaged=F("damaged"+Path.GetExtension(name));
+        File.WriteAllBytes(damaged,original);
+        await Reject(()=>ServicePreview.ReadAsync(tools,damaged,ct));
+        File.Delete(damaged);
+    }
+    await tools.Encode(["-i",F("sample.webm"),"-c","copy","-f","matroska",F("renamed.webm")],ct);
+    await Reject(()=>ServicePreview.ReadAsync(tools,F("renamed.webm"),ct));
+    await tools.Encode(["-i",F("clip.mp4"),"-c","copy","-f","mov",F("renamed.mp4")],ct);
+    await Reject(()=>ServicePreview.ReadAsync(tools,F("renamed.mp4"),ct));
+    await tools.Encode(["-f","lavfi","-i","sine=d=0.1","-c:a","libopus",F("audio.webm")],ct);
+    await Reject(()=>ServicePreview.ReadAsync(tools,F("audio.webm"),ct));
+    await Reject(()=>ServicePreview.ReadAsync(tools,F("missing.mp4"),ct));
+    try{
+        await ServicePreview.ReadAsync(tools,F("sample.webm"),new CancellationToken(true));
+        throw new Exception("Cancelled preview returned an image.");
+    }catch(OperationCanceledException){}
+    using(var cancel=new CancellationTokenSource()){
+        var reading=ServicePreview.ReadAsync(tools,F("still.webp"),cancel.Token);
+        cancel.Cancel();
+        try{await reading;throw new Exception("Preview did not stop.");}
+        catch(OperationCanceledException) when(cancel.IsCancellationRequested){}
+        using var unlocked=File.Open(F("still.webp"),FileMode.Open,FileAccess.Read,FileShare.None);
+    }
+    Check(!Directory.GetDirectories(Path.GetTempPath(),"Trinity-preview-*").Except(prior).Any(),"preview cleanup");
+    Console.WriteLine("PASS service previews, WebP still/animation, WebM, MP4, scaling, corrupt inputs, type checks and cancellation.");
+}
 await engine.FrameAt(F("clip.mp4"),.5,F("shot.png"),ct);
 await Reject(()=>engine.FrameAt(F("clip.mp4"),1,F("bad.png"),ct));
 var before=SHA256.HashData(File.ReadAllBytes(F("shot.png")));

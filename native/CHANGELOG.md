@@ -23,3 +23,9 @@
 
 - The local-only choice now covers the selected soundtrack as well as the picture or video. Check the contents before upload, hold both files still while sending and require confirmation from the renderer for private uploads.
 - See the audio duration when available, remove a track without losing the rest of the draft and keep the first track if a replacement fails.
+
+## v3.0.4
+
+- The blue Matrix interface now has clearer text, deeper blue panels, brighter active controls and a thumbnail with file type, size and an explicit remove button. Both the card and canvas light up for a file drop.
+- Trinity checks a preview before changing a draft. Cancel a slow check, reject a broken source or decline a replacement without losing the old selection. A confirmed replacement is reversible with Ctrl+Shift+D.
+- Native and service formats now have separate checks. WebP and WebM need a compatible 2.81 renderer and local media tools. A missing preview no longer silently replaces the source. A video preview checks the first frame only.
