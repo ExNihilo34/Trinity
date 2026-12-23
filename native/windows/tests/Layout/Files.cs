@@ -14,9 +14,11 @@ internal static partial class Layout
             Check(!w.IsLoaded && !w.IsVisible,"Files check remains offscreen");
             foreach(var element in new FrameworkElement[]{w.Query,w.Kind,w.Release,w.Sort,w.Favorites,w.Gallery,w.Refresh,w.Add,w.DoneButton,
                 w.Picture,w.Edit,w.Animate,w.Restyle,w.Upscale,w.Export,w.RevealButton,w.Star,w.JavaNote,w.LabelButton,w.LabelText,w.Notice,
-                w.CatalogWarning,w.Empty,w.FirstCopy,w.PropertiesText,w.LocationText,w.ActualName,w.AudioDetails}){
+                w.CatalogWarning,w.Empty,w.FirstCopy,w.PropertiesText,w.LocationText,w.ActualName,w.AudioDetails,
+                w.LabelTarget,w.ApplyLabel,w.DiscardLabel}){
                 if(element.Visibility==Visibility.Collapsed ||
                     element==w.LabelText && w.LabelEditor.Visibility==Visibility.Collapsed ||
+                    element.IsDescendantOf(w.LabelEditor) && w.LabelEditor.Visibility==Visibility.Collapsed ||
                     w.Details.Visibility==Visibility.Collapsed && element.IsDescendantOf(w.Details))continue;
                 var p=element.TranslatePoint(new Point(),root);
                 Check(element.ActualWidth>=30 && element.ActualHeight>=10 && p.X>=0 && p.Y>=0 &&
@@ -24,6 +26,15 @@ internal static partial class Layout
                     $"Files {state} {element.Name} at {width}x{height}, {p} {element.RenderSize}");
             }
             Check(w.Query.ActualWidth>160 && w.Gallery.ActualHeight>200,"usable file search and tiles");
+            if(w.LabelDecision.Visibility==Visibility.Visible)
+            {
+                foreach(var action in new[]{w.KeepSaved,w.DismissDecision,w.ConfirmDecision}){
+                    if(action.Visibility!=Visibility.Visible)continue;
+                    var at=action.TranslatePoint(new Point(),root);
+                    Check(action.IsEnabled && at.Y>0 && at.X>0 && at.Y+action.ActualHeight<=height &&
+                        at.X+action.ActualWidth<=width && action.ActualWidth>70,"visible label action "+action.Name);
+                }
+            }
             if(w.Gallery.SelectedIndex>=0)
             {
                 var card=(ListBoxItem)w.Gallery.ItemContainerGenerator.ContainerFromIndex(w.Gallery.SelectedIndex);
@@ -305,6 +316,7 @@ internal static partial class Layout
             catch(OperationCanceledException){}
             Check(!File.Exists(cancelled) && !Directory.EnumerateFiles(folder,"*.tmp").Any() &&
                 File.ReadAllBytes(external).SequenceEqual(File.ReadAllBytes(jpeg)),"cancelled import leaves original and no partial copy");
+            CheckPendingLabel(client,library,import,jpeg,output);
             Console.WriteLine("Passed Files gallery, previews, resizing, search, filters, page navigation, labels, import, safe copies and private workflow handoffs.");
         }finally{
             if(root.Parent?.FullName==Path.TrimEndingDirectorySeparator(Path.GetTempPath()) &&

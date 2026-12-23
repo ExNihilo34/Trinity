@@ -46,3 +46,8 @@
 - Newly saved favorites and labels use the Windows file identifier, recorded as a local fingerprint. Two installations can keep different notes for the same filename. The original pictures, earlier catalogs and Java stars are never moved for this.
 - Files shows original display dimensions, file size, original filename under a label, video duration and audio presence when available. It reuses the preview read and rechecks the selection before showing it.
 - A selected tile stays in view when the window changes size. The gallery no longer reuses previews from an equally sized replacement with the same date.
+
+## v3.0.8
+
+- A pinned bar identifies the file being labeled. It keeps the draft while searching, refreshing, editing favorites or selecting another picture. Choose the filename to find it again. Only one label draft is open at a time.
+- If the stored label changed in another window, compare both versions before replacing it. Closing Files or continuing into the studio with an unsaved label asks before discarding. The initial keyboard focus is on Keep editing.

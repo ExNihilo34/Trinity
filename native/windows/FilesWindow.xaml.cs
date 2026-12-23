@@ -87,7 +87,7 @@ public partial class FilesWindow : Window
     void Failure(Exception ex)=>Message(ex is TrinityException?ex.Message:
         "Could not access that file. Check the folder and permissions, then refresh.",true);
     void Interactive(bool enabled)=>
-        Add.IsEnabled=Refresh.IsEnabled=Filters.IsEnabled=Gallery.IsEnabled=Details.IsEnabled=Pager.IsEnabled=enabled;
+        LabelEditor.IsEnabled=Add.IsEnabled=Refresh.IsEnabled=Filters.IsEnabled=Gallery.IsEnabled=Details.IsEnabled=Pager.IsEnabled=enabled;
 
     async Task Reload(string? select,bool reset=false)
     {
@@ -129,6 +129,7 @@ public partial class FilesWindow : Window
     internal void Display(IReadOnlyList<LibraryFile> list,string? select=null,bool reset=false){
         thumbnails.Clear();thumbnailOrder.Clear();lastImage=null;
         files=list;
+        RecheckLabel();
         updating=true;
         var previous=Release.SelectedItem as string;
         Release.ItemsSource=files.Select(x=>x.Version).Distinct().OrderByDescending(x=>Version.TryParse(x,out var v)?v:null)
@@ -212,7 +213,6 @@ public partial class FilesWindow : Window
         Reset.Visibility=Show(files.Count>0);
         Gallery.ItemsSource=tiles;
         Details.Visibility=Show(tiles.Length!=0);
-        LabelEditor.Visibility=Visibility.Collapsed;
         Message(tiles.Length==0?"Your pictures and videos stay on this PC.":"Browse saved results from this PC. Choose a file to continue in another tool.");
         if(tiles.Length==0)return;
         Gallery.SelectedIndex=index;
@@ -260,7 +260,6 @@ public partial class FilesWindow : Window
     async void SelectionChanged(object sender,SelectionChangedEventArgs e){
         Cancel(ref preview);
         selectedPreview=null;
-        LabelEditor.Visibility=Visibility.Collapsed;
         Picture.Source=null;
         Details.Visibility=Show(Selected!=null);
         if(Selected is not LibraryFile item)return;
@@ -334,43 +333,6 @@ public partial class FilesWindow : Window
         _=>$"{size} B"
     };
 
-    void ToggleStar(object? sender,RoutedEventArgs? e){
-        if(notesPaused || Selected is not { } item)return;
-        var draft=Editing?LabelText.Text:null;
-        UpdateNote(item,!item.Favorite,item.Label);
-        if(draft!=null && Selected?.FullPath==item.FullPath){
-            LabelEditor.Visibility=Visibility.Visible;
-            LabelText.Text=draft;
-            LabelText.Focus();
-        }
-    }
-    void EditLabel(object? sender,RoutedEventArgs? e){
-        if(notesPaused || Selected is not { } item)return;
-        LabelEditor.Visibility=Visibility.Visible;
-        LabelText.Text=item.Label;
-        LabelText.Focus();LabelText.SelectAll();
-        Message("A label changes the name here only. Clear it to show the original filename.");
-    }
-    void CancelLabel(object? sender,RoutedEventArgs? e){
-        LabelEditor.Visibility=Visibility.Collapsed;Gallery.Focus();
-        Message("Label unchanged.");
-    }
-    void SaveLabel(object? sender,RoutedEventArgs? e){
-        if(Selected is { } item)UpdateNote(item,item.Favorite,LabelText.Text);
-    }
-    void UpdateNote(LibraryFile item,bool favorite,string label){
-        if(notesPaused)return;
-        try{
-            var updated=library.Update(item,favorite,label);
-            files=files.Select(f=>f==item?updated:f).ToArray();
-            Filter(updated.FullPath);
-            if(item.Favorite!=favorite)
-                Message(favorite?"Added to Native favorites.":item.JavaFavorite
-                    ?"Removed the Native star. The Java favorite is still visible."
-                    :"Removed from Native favorites.");
-            else Message(updated.Label.Length==0?"Label cleared.":"Label saved. The filename on disk is unchanged.");
-        }catch(Exception ex){Failure(ex);}
-    }
     async void Send(object sender,RoutedEventArgs e){
         if(Selected is not { } item || Owner is not MainWindow studio || !Actions.IsEnabled)return;
         Actions.IsEnabled=false;
@@ -380,7 +342,11 @@ public partial class FilesWindow : Window
             if(requested is {IsCompleted:false})Message("Preparing the source preview…");
             var image=requested==null?null:(await requested)?.Image;
             if(!IsVisible || item!=Selected || requested!=selectedPreview || scanning || copy!=null)return;
-            if(studio.UseLibraryFile(library,item,mode,image,this))DialogResult=true;
+            if(HasDraft){AskAboutLabel(Decision.Send,(Button)sender);return;}
+            if(studio.UseLibraryFile(library,item,mode,image,this)){
+                EndLabel();
+                DialogResult=true;
+            }
         }catch(OperationCanceledException){
             // The user changed selection or closed Files.
         }catch(Exception ex){Failure(ex);}
@@ -462,6 +428,11 @@ public partial class FilesWindow : Window
         catch(Exception ex){Failure(ex);}
     }
     void Keys(object sender,KeyEventArgs e){
+        if(Deciding){
+            if(e.Key==Key.Escape){ResumeLabel(null,null);e.Handled=true;}
+            else if(e.Key is Key.F2 or Key.F5 || Keyboard.Modifiers.HasFlag(ModifierKeys.Control))e.Handled=true;
+            return;
+        }
         if(copy!=null){
             if(e.Key==Key.Escape){copy.Cancel();e.Handled=true;}
             return;
@@ -469,7 +440,9 @@ public partial class FilesWindow : Window
         if(scanning)return;
         if(e.Key==Key.Escape){
             if(Kind.IsDropDownOpen || Sort.IsDropDownOpen || Release.IsDropDownOpen)return;
-            if(Editing)CancelLabel(null,null);else Close();
+            if(HasDraft)AskAboutLabel(Decision.Cancel);
+            else if(Editing)CancelLabel(null,null);
+            else Close();
         }else if(e.Key==Key.Enter && LabelText.IsKeyboardFocused)SaveLabel(null,null);
         else if(e.Key==Key.F5)RefreshFiles(null,null);
         else if(e.Key==Key.F2)EditLabel(null,null);
@@ -492,8 +465,9 @@ public partial class FilesWindow : Window
     void Done(object sender,RoutedEventArgs e){
         if(copy!=null)copy.Cancel();else Close();
     }
-    void ClosingFiles(object? sender,CancelEventArgs e){
-        if(copy!=null){e.Cancel=true;copy.Cancel();}
+    internal void ClosingFiles(object? sender,CancelEventArgs e){
+        if(copy!=null){e.Cancel=true;copy.Cancel();return;}
+        if(HasDraft){e.Cancel=true;AskAboutLabel(Decision.Close);}
     }
     void ClosedFiles(object? sender,EventArgs e){
         Gallery.LayoutUpdated-=RevealTile;

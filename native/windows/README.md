@@ -1,6 +1,6 @@
-# Trinity for Windows v3.0.7
+# Trinity for Windows v3.0.8
 
-Launch **Trinity-Windows-v3.0.7.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
+Launch **Trinity-Windows-v3.0.8.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
 
 ## Native studio
 
@@ -44,6 +44,10 @@ If a warning appears, you can keep browsing, saving copies and opening pictures 
 If Retry still fails, keep `%LOCALAPPDATA%\Trinity\media-library.json` in place. In File Explorer you can paste `%LOCALAPPDATA%\Trinity` in the address bar to find it. If you last edited labels in a newer version, open them there. Otherwise check whether your Windows account can read the file. If the file is damaged, use a known good backup of the catalog for recovery and keep the damaged version separate. Do not delete it to clear the warning. Your pictures and videos are stored separately.
 
 #### Organize and copy
+
+While you type a label, the bar at the bottom keeps the original file and its version in view. Switching files, searching, refreshing or changing favorites leaves the draft in that bar. Select the filename in the bar to clear filters and return to that file. **Apply** always targets the original. **Cancel** discards the edit.
+
+If someone saves a different label, press **F5**, then **Review**. Compare the saved name with yours and choose which to keep. If a picture has moved or been replaced, you can still copy your text. Saving stays disabled until you restore the original and refresh. Pending labels stay in memory. Save before leaving Files.
 
 - Click the **star** to keep a favorite. Click **Label** or press **F2** for a friendly name and press Enter to apply. An empty label restores the filename. These changes only affect the local catalog in `%LOCALAPPDATA%\Trinity\media-library.json`. They leave the original filename and bytes alone.
 - **Add a copy** brings an existing local PNG, JPEG or MP4 into the current output folder. **Save a copy** exports the selected file under a new name. **Show in folder** selects the original in File Explorer. Copies never overwrite existing files. Files has no delete command.

@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current tested candidate is v3.0.7 after 8 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
+The current tested candidate is v3.0.8 after 9 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
 
 ## Review before the first design
 
@@ -22,7 +22,7 @@ Preserve existing workflows and file formats, local labels, favorites, models an
 
 ## Next ideas
 
-Preserve pending label changes when filtering or switching files. Improve model recovery and small-screen navigation.
+Protect paused model downloads and verify close behavior. Improve model recovery, navigation and the rendering canvas.
 
 ## Preflight and short plan
 
@@ -84,3 +84,7 @@ Used Microsoft guidance on [duplicate properties](https://learn.microsoft.com/en
 Tested root collisions, same-size and same-time replacements, restoration, old-format edits, clearing each item's notes, two simulated v2 rewrites, unsupported notes, stale previews, a rotated JPEG, a silent and an AAC three-second MP4, and both original and thumbnail dimensions. The compact screenshot showed the selected thumbnail had moved offscreen. Fixed selection after the gallery reflows and checked all selected tiles at three sizes. Reviewed gallery, video, label and recovery views. Both earlier samples and test catalogs stayed unchanged. Verified 2× and 4× GPU enlargements, a two-frame 8K upscale, 16-bit color, alpha, audio, rotation, direct studio GPU work, native video, both desktop launches, client, companion and Java jobs.
 
 Windows [file information](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/ns-fileapi-by_handle_file_information) and [128-bit identifiers](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_id_info) informed the change. Older unbound rows rely on file size and date until edited. A v2 save can drop the new field. Editing a file in place without changing its identity, size or date remains undetectable. Older disk identifiers and ReFS were not separately tested. Drives without a usable ID allow browsing but refuse new note writes. OS link fixtures remain limited.
+
+## v3.0.8 · Keep label drafts through navigation and conflicts
+
+Preserved the original Apply and star checks. Added a pair of same-name images, empty search, filtered favorite removal, repeated Label, refresh, hidden target, restoration, replacement, clearing and a change introduced while the side-by-side review was open. Checked both review choices, returning to editing and the close guard. The first close screenshot lacked its offline preview. Corrected the setup to use a real decoded picture. Inspected both dialogs and pinned bars at laptop and larger sizes. Passed release, running Windows cancel and normal close, video, offline companion, Java service and media tests. A physical desktop handoff with an unsaved label was not exercised. Synthetic gallery tests called the WPF handlers. Extremely large catalogs still warrant responsiveness checks.

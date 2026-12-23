@@ -4,6 +4,8 @@ This is the baseline inventory from the v2 application, source and guides. Evide
 
 ## Desktop
 
+- **Pending labels** stay tied to the original across search, favorites, F2, refresh and file changes. Check returning to the file, cancel, apply, close confirmation and conflict review including a change during that review.
+
 - **File identity** includes separate installations, equal-size replacements, old labels, clearing a star, filtering, returning to the older reader and selecting the same name twice. Check both preview and original dimensions, rotated pictures, video time and audio presence.
 
 - **Library recovery** keeps media browsable when notes cannot be read, distinguishes Java and Native problems and retries in place. Verify damaged and newer entries, simultaneous saves, locked files and recovery without overwriting stored notes.
