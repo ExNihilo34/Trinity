@@ -85,3 +85,8 @@
 
 - Image to image has a Preview framing button and Ctrl+P shortcut. Check the exact source area, fit, and bars at the requested size before writing a prompt or installing an AI model. A fine frame and size badge identify the preview. Nothing is saved to your gallery.
 - Camera controls explain that zoom and pan can trim a fitted picture. Changing fit or dimensions returns to the source.
+
+## v3.1.4
+
+- The blue Matrix frame tool now has a resolution indicator, Previous and Next controls, an editable clock and keyboard shortcuts. Enter seconds or a time, then press Enter. Press Esc to undo typing.
+- A pending or invalid time blocks both save buttons. The selected PNG stays locked through saving. An unfinished seek cannot restore buttons after closing and the save controls prevent double submissions.

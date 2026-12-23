@@ -8,7 +8,7 @@ By default this only copies the two verified, local media tools. Run after Packa
 #>
 [CmdletBinding()]
 param(
-    [string]$ReleaseFolder=(Join-Path (Split-Path $PSScriptRoot -Parent) 'releases\Trinity-Native-v3.1.3'),
+    [string]$ReleaseFolder=(Join-Path (Split-Path $PSScriptRoot -Parent) 'releases\Trinity-Native-v3.1.4'),
     [string]$MediaSource=(Join-Path (Split-Path $PSScriptRoot -Parent) 'bin'),
     [switch]$InstallAI,
     [switch]$VerifyOnly
@@ -26,7 +26,7 @@ function Resolve-TrinityLocalDirectory([string]$Directory){
     return $path
 }
 $release=Resolve-TrinityLocalDirectory $ReleaseFolder
-$app=Join-Path $release 'Trinity-Windows-v3.1.3\Trinity-Windows-v3.1.3.exe'
+$app=Join-Path $release 'Trinity-Windows-v3.1.4\Trinity-Windows-v3.1.4.exe'
 if(!(Test-Path -LiteralPath $app -PathType Leaf)){throw 'Run Package.ps1 first, then select the folder containing the Windows app folder.'}
 if($InstallAI -and $VerifyOnly){throw 'Choose verification or installation.'}
 $tools=@{

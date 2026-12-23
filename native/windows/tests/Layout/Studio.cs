@@ -184,6 +184,7 @@ internal static partial class Layout
         w.Frames.Text="36";w.Fps.Text="12";w.Fit.IsChecked=true;
         Draw(w,1360,860,"camera",output);
         Draw(w,895,580,"camera",output);
+        CheckFrameTimes();
         if(media){
             Pump(w.CompareVideo);
             Check(w.Comparison.Value==50 && w.Original.Source!=null && !w.Save.IsEnabled,"camera preview. "+w.Status.Text);
@@ -205,6 +206,7 @@ internal static partial class Layout
             try{
                 Pump(capture.LoadClip);
                 Check(capture.Preview.Source!=null && capture.SaveButton.IsEnabled,"capture first frame. "+capture.Details.Text);
+                Pump(()=>CheckFrameNavigation(capture,output));
                 Pump(async ()=>{
                     capture.Timeline.Value=.35;
                     capture.Timeline.Value=1.24;
@@ -212,12 +214,14 @@ internal static partial class Layout
                     await capture.LastSeek;
                 });
                 Check(capture.Preview.Opacity==1 && capture.EditButton.IsEnabled,"last seek wins. "+capture.Details.Text);
+                Check(capture.StepBack.IsEnabled && !capture.StepNext.IsEnabled,"cannot step past the last frame");
                 var content=(FrameworkElement)capture.Content;
                 content.Measure(new Size(910,650));content.Arrange(new Rect(0,0,910,650));content.UpdateLayout();
                 SaveScreen(content,910,650,"frame",output);
                 Pump(()=>capture.Commit(true));
                 Check(capture.Saved!=null && File.Exists(capture.Saved) && capture.Edit,"capture to library");
             }finally{capture.ReleaseFrame();}
+            Pump(()=>CheckFrameLifetime(renderedClip,library,capture.Saved));
             Click(w.Restyle);
             Check(!w.Save.IsEnabled && w.ViewMovie.IsEnabled && w.ViewMovie.Content.ToString()=="Play source video",
                 "retained video playback after reuse");

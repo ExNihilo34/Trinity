@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current tested candidate is v3.1.3 after 15 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
+The current tested candidate is v3.1.4 after 16 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
 
 ## Review before the first design
 
@@ -22,7 +22,7 @@ Preserve existing workflows and file formats, local labels, favorites, models an
 
 ## Next ideas
 
-Improve selecting and saving video frames. Recheck closing and recovery across the media tools.
+Move gallery note writes off the UI thread. Keep pending edits safe during close and conflict review.
 
 ## Preflight and short plan
 
@@ -124,3 +124,9 @@ Used [Windows command bar guidance](https://learn.microsoft.com/en-us/windows/ap
 The FFmpeg tests compared a square image at 912 × 576 against the actual preparation filter with model padding followed by cropping. Fit and Crop matched pixel for pixel. Verified source preservation, cancellation, invalid size, missing and changed input, no metadata carryover and no new gallery items. Inspected 512 × 320 and custom size behavior, both laptop and wide layouts, camera and grade proofs. Native and service video, AI, client, companion and both packaged desktop launches passed. AI edits can change the framed content.
 
 Consulted FFmpeg's [scaling](https://ffmpeg.org/ffmpeg-filters.html#scale) and [camera filters](https://ffmpeg.org/ffmpeg-filters.html#zoompan) for sizing and motion.
+
+## v3.1.4 · Seek a video by time and save the frame you reviewed
+
+Tested a three-second MP4 at 12 frames per second, first and last frames, 1.25-second jump, average frame steps, rapid changes, invalid time, exact submillisecond selection, missing input, saving with and without refinement, duplicate submit, and closing while seeking. Checked 24-hour clock formatting without a 24-hour clip. Inspected 628 × 415, 910 × 650 and 1430 × 880 plus the error screen. Passed native studio, both packaged desktop launches, video and audio, client, Java and companion tests. Variable frame rate sources and actual OS file picker use remain unverified.
+
+Used [FFmpeg seeking behavior](https://ffmpeg.org/ffmpeg.html#Main-options) and [Windows icon mapping](https://learn.microsoft.com/en-us/windows/apps/design/style/segoe-ui-symbol-font). Adjacent steps represent the average frame interval. Variable-rate sources can repeat or skip pictures.

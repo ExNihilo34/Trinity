@@ -1,6 +1,6 @@
-# Trinity for Windows v3.1.3
+# Trinity for Windows v3.1.4
 
-Launch **Trinity-Windows-v3.1.3.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
+Launch **Trinity-Windows-v3.1.4.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
 
 ## Native studio
 
@@ -34,7 +34,7 @@ Filling a different aspect ratio crops the edges. **Fit whole picture** pads the
 - A batch creates up to four images sequentially. A blank seed requests a fresh random number each time. A fixed seed increments per image, starting with the number you enter. Esc stops the current job. Finished files remain available.
 - Select a thumbnail or open **Recent jobs**. The window keeps the last 40 native results. **Variation** prepares the prompt with a new random seed. **Prompt + seed** copies only those fields into the current draft.
 - **Save recipe** exports the displayed result's settings as a readable `.trinity.json` file. This includes prompt text and model name. Review it before sharing. **Open recipe** replaces the appropriate draft after confirmation. Choose any required source again. Opening a recipe never downloads a model, launches a job or opens a source file. Model differences, drivers and hardware can change the output.
-- **Frame** opens an MP4 directly. Drag to seek or use the arrow keys. The position is a time, with arrow steps based on average frame duration. Variable frame rates can skip or repeat pictures. **Save and refine** keeps the full-size PNG and opens the editing workflow.
+- **Frame** opens an MP4 directly. Drag to seek or press **Ctrl+L** and enter seconds like `1.25` or a time like `0:01.250`. Press **Enter** to jump or **Esc** to undo typing. Arrows step by the average frame duration. Variable frame rates can skip or repeat pictures. **Ctrl+S** saves a full-size PNG to Files. **Ctrl+Enter** saves it and opens the image editor.
 - **Files** opens your local gallery. The render folder is `Trinity-v2.81.0\output` inside the selected installation. Rendering and previews stay local in Native. Temporary files can remain after a crash or forced shutdown. Keep credentials out of prompts.
 
 ### Files guide
