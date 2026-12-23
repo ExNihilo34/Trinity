@@ -88,6 +88,7 @@ public partial class MainWindow
 
     void FitWorkspace(Size size)
     {
+        CloseActions(false);
         bool compact = size.Height < 710;
         bool narrow = size.Width < 1000;
         EditorPanel.Padding = CanvasPanel.Padding = new Thickness(compact ? 10 : 15);

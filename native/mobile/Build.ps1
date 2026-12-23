@@ -3,7 +3,7 @@ param([switch]$QA)
 $ErrorActionPreference='Stop'
 $build=Join-Path $PSScriptRoot '.build'
 $destination=if($QA){Join-Path $build 'qa'}else{Join-Path $PSScriptRoot 'dist'}
-$output=Join-Path $destination 'Trinity-Companion-v3.1.1'
+$output=Join-Path $destination 'Trinity-Companion-v3.1.2'
 $vars=@{
     DOTNET_CLI_HOME=$build
     DOTNET_CLI_TELEMETRY_OPTOUT='1'
@@ -29,7 +29,7 @@ try {
     dotnet publish Trinity.Companion.csproj -c Release --no-restore --no-self-contained -o $output
     if($LASTEXITCODE){throw 'Build failed'}
     Copy-Item -LiteralPath 'README.md' -Destination $output -Force
-    foreach($file in 'Trinity-Companion-v3.1.1.exe','wwwroot/index.html','wwwroot/app.js','wwwroot/app.css') {
+    foreach($file in 'Trinity-Companion-v3.1.2.exe','wwwroot/index.html','wwwroot/app.js','wwwroot/app.css') {
         if(!(Test-Path -LiteralPath (Join-Path $output $file) -PathType Leaf)){throw "Missing $file"}
     }
     Write-Output "Built $output"

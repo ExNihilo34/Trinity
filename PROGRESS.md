@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current tested candidate is v3.1.1 after 13 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
+The current tested candidate is v3.1.2 after 14 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
 
 ## Review before the first design
 
@@ -22,7 +22,7 @@ Preserve existing workflows and file formats, local labels, favorites, models an
 
 ## Next ideas
 
-Recover space in compact result views and make history entries recognizable. Then address camera previews and the remaining dialogs.
+Preview actual image framing before entering a prompt. Clarify how camera movement fits a picture, then refine the remaining dialogs.
 
 ## Preflight and short plan
 
@@ -112,3 +112,9 @@ Used Microsoft's [responsive design guidance](https://learn.microsoft.com/en-us/
 Fixed the initial build's padding arguments. Ran local GPU creation and refinement, editing the prompt, step count, batch size and seed during a two-image job. Verified the originals rendered, both files survived and the new draft stayed editable. Tested real video, cancel, cancel on close, retained previews, application launch, companion and Java checks. Inspected the running desktop interface in offscreen WPF captures, including an intentionally long queue message, laptop overlay and saved-preview close dialog. Queue and published-preview UI tests used known inputs. Actual screen readers, physical Escape with a dropdown open and remote engines remain untested.
 
 Used [Windows progress controls](https://learn.microsoft.com/en-us/windows/apps/design/controls/progress-controls) and [WPF live settings](https://learn.microsoft.com/en-us/dotnet/api/system.windows.automation.automationproperties.livesettingproperty?view=windowsdesktop-10.0).
+
+## v3.1.2 · Give laptop previews more room
+
+Tested 17 width changes, the open menu, Escape, dismiss button, reuse, resize while open, private result protection and video actions for three renderers. Inspected the compact, menu, full-width, image and video states. A real two-image GPU batch showed about 40 more vertical pixels of the result at 895 × 580. Checked layout and width of the history list template. Did not interact with the physical popup. Passed AI editing, video, desktop launch and cancel, service, companion and client tests.
+
+Used [Windows command bar guidance](https://learn.microsoft.com/en-us/windows/apps/design/controls/command-bar) and [WPF keyboard navigation](https://learn.microsoft.com/en-us/dotnet/api/system.windows.input.keyboardnavigationmode?view=windowsdesktop-10.0).

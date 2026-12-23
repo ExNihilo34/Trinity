@@ -560,7 +560,6 @@ public partial class MainWindow:Window
             throw;
         }
     }
-    string JobTitle(Job j)=>j.Renderer=="native" && j.Video?$"MP4  ·  {j.Width} × {j.Height}  ·  {j.Prompt}":$"{(j.Video?"Video":"Image")}   ·   {(j.Completed?"Seed "+j.Seed:j.Status)}   ·   {Short(j.Prompt,52)}";
     internal void SetJobs(IReadOnlyList<Job> list,string id=""){
         loadingJobs=true;
         try{
@@ -622,6 +621,7 @@ public partial class MainWindow:Window
         Message("Your draft is ready. Earlier results are in Recent jobs.");
     }
     void ClearView(){
+        CloseActions(false);
         proof=false;displayed=null;Output.Source=null;ResultActions.Visibility=Visibility.Collapsed;Movie.Visibility=Commands.Visibility=Visibility.Collapsed;
         CompareWith(null);
         ShowDraftSource();UpdateButtons();
@@ -634,6 +634,7 @@ public partial class MainWindow:Window
         img.EndInit();img.Freeze();return img;
     }
     internal void Present(Job job,BitmapSource? picture,BitmapSource? source=null){
+        CloseActions(false);
         proof=false;displayed=job;
         Heading.Text=job.Width>0 && job.Height>0?$"{job.Width} × {job.Height}":job.Video?"Video":"Image";
         Output.Source=picture;
@@ -642,7 +643,7 @@ public partial class MainWindow:Window
         ExampleButton.Visibility=Visibility.Visible;
         Summary.Text=$"{(job.Video?"MP4":"PNG")}    ·    {job.Renderer switch{"java"=>"Java","comfy"=>"ComfyUI","native"=>"Native",_=>"Local AI"}}    ·    Seed {job.Seed}"+(job.PrivateSource?"    ·    Private source":"");
         if(job.Renderer!="java" && job.Model.Length>0)Summary.Text+="    ·    "+job.Model;
-        if(job.Renderer=="native" && job.Video)Summary.Text="MP4    ·    Native    ·    "+job.Model;
+        if(job.Renderer=="native" && job.Video)Summary.Text="MP4    ·    Native"+(job.Model.Length==0?"":"    ·    "+job.Model);
         CaptureResult.Visibility=Visible(job.Renderer=="native" && job.Video);
         SaveRecipeButton.Visibility=Visible(job.Renderer=="native");
         Reuse.Visibility=Visible(job.Renderer!="native" || !job.Video);
@@ -652,6 +653,7 @@ public partial class MainWindow:Window
         ResultActions.Visibility=Commands.Visibility=Visibility.Visible;Restyle.Visibility=Visible(job.Video);
         Refine.Visibility=Animate.Visibility=Visible(!job.Video);
         Variation.Visibility=Visible(job.Mode=="text-to-image" && !job.PrivateSource && job.Prompt.Length>0);
+        ArrangeActions();
         UpdateButtons();
     }
     async Task ShowResult(Job job,CancellationToken token,BitmapSource? source=null){
@@ -706,6 +708,7 @@ public partial class MainWindow:Window
         if(mode==target)Message(Direct && target>=2?"Choose an effect and preview it before rendering.":"Source ready. Review the prompt and renderer. Generating makes a new result.");
     }
     async void Vary(object sender,RoutedEventArgs e){
+        CloseActions();
         if(busy || displayed is not {Mode:"text-to-image",PrivateSource:false} item)return;
         StoreDraft();
         var draft=drafts[0];
@@ -738,6 +741,7 @@ public partial class MainWindow:Window
         if(mode==0)Message("Variation ready. Review the current model and settings, then generate a new result.");
     }
     void ReusePrompt(object sender,RoutedEventArgs e){
+        CloseActions();
         if(busy || displayed==null)return;
         if(Direct && mode>=2){Message("Switch to an image workflow to reuse a prompt.");return;}
         if((Prompt.Text!="" || Seed.Text!="") && !Confirm("Reuse prompt and seed?","Replace the draft prompt and seed? This keeps the selected source and renderer."))return;
@@ -799,6 +803,11 @@ public partial class MainWindow:Window
     }
     async void Keys(object sender,KeyEventArgs e){
         if(closing)return;
+        if(ActionsOverlay.Visibility==Visibility.Visible){
+            if(e.Key==Key.Escape){CloseActions();e.Handled=true;return;}
+            if(Keyboard.Modifiers.HasFlag(ModifierKeys.Control) || e.Key==Key.F5)CloseActions();
+            else return;
+        }
         if(ClosePrompt.Visibility==Visibility.Visible){
             if(e.Key==Key.Escape){DismissExit(this,e);e.Handled=true;}
             else if(Keyboard.Modifiers.HasFlag(ModifierKeys.Control) || e.Key==Key.F5)e.Handled=true;

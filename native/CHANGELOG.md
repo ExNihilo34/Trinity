@@ -75,3 +75,8 @@
 - A live status card replaces the welcome prompt while Trinity works. It shows the current task, elapsed time, and submitted settings. A smaller card appears over pictures.
 - Native batches now distinguish the running image and seed from edits for the next draft. The progress indicator uses reported stages and real counts. The time display stays separate from screen reader alerts.
 - Once the last result has been saved, stopping its preview leaves the file intact. Cancelling a camera preview and dismissing an open dropdown are distinct from stopping a render.
+
+## v3.1.2
+
+- Result actions fit on one row. On narrower windows, More keeps the original variation, recipe and prompt controls together. The menu closes on Escape, resize or a change of result.
+- Recent jobs show the seed or video size first. The expanded list has more room for the description.

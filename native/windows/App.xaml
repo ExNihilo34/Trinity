@@ -104,7 +104,7 @@
                 <Path Data="M0 0 L5 5 L10 0" Stroke="{StaticResource Ice}" StrokeThickness="1.5" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" IsHitTestVisible="False"/>
                 <Border x:Name="ComboFocus" BorderBrush="Transparent" BorderThickness="2" CornerRadius="8" IsHitTestVisible="False"/>
                 <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False">
-                    <Border Background="{StaticResource Side}" CornerRadius="8" BorderBrush="{StaticResource Edge}" BorderThickness="1" Padding="4"
+                    <Border x:Name="DropSurface" Background="{StaticResource Side}" CornerRadius="8" BorderBrush="{StaticResource Edge}" BorderThickness="1" Padding="4"
                         Width="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
                         <ScrollViewer MaxHeight="282" VerticalScrollBarVisibility="Auto"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
                     </Border>
@@ -112,6 +112,7 @@
             </Grid>
             <ControlTemplate.Triggers>
                 <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="ComboFocus" Property="BorderBrush" Value="{StaticResource Ice}"/></Trigger>
+                <Trigger Property="Tag" Value="RecentJobs"><Setter TargetName="DropSurface" Property="MinWidth" Value="388"/></Trigger>
                 <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.58"/></Trigger>
             </ControlTemplate.Triggers>
         </ControlTemplate></Setter.Value></Setter>

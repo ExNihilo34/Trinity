@@ -9,6 +9,7 @@ public partial class MainWindow
 {
     const string RecipeFilter="Trinity recipe|*.trinity.json";
     void SaveRecipe(object? sender,RoutedEventArgs? e){
+        CloseActions();
         if(busy || closing || offscreen || displayed?.Renderer!="native")return;
         try{
             var recipe=Recipe.From(FindNative(displayed).Plan);

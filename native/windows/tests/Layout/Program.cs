@@ -286,6 +286,7 @@ internal static partial class Layout
         TestComposition(client,output);
         TestNavigation(client,output);
         InspectProgress(client,output);
+        CheckResultBar(client,output);
         CycleDrafts(client);
         TestReplacement(client,output);
         CheckSound(client,output);

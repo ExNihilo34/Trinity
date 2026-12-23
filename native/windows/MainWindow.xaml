@@ -1,5 +1,5 @@
 <Window xmlns:local="clr-namespace:TrinityNative" x:Class="TrinityNative.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Trinity   ·   Windows v3.1.1" Icon="{StaticResource Brand}" Width="1400" Height="910" MinWidth="895" MinHeight="625"
+    Title="Trinity   ·   Windows v3.1.2" Icon="{StaticResource Brand}" Width="1400" Height="910" MinWidth="895" MinHeight="625"
     Background="{StaticResource Bg}" Foreground="{StaticResource Fg}" FontFamily="{StaticResource StudioText}" FontSize="14" TextOptions.TextFormattingMode="Display"
     WindowStartupLocation="CenterScreen" UseLayoutRounding="True" Loaded="OnOpen" PreviewKeyDown="Keys" Closing="OnClose">
     <Window.Resources>
@@ -63,7 +63,7 @@
                     <Image Source="{StaticResource Brand}" Width="33" Height="29"/>
                     <TextBlock Text="T R I N I T Y" AutomationProperties.Name="Trinity" FontFamily="Consolas" FontSize="21" FontWeight="Bold" Margin="10,0,12,0" VerticalAlignment="Center"/>
                     <Border x:Name="Badge" Background="#162B46" Padding="7,3" CornerRadius="4" VerticalAlignment="Center">
-                        <TextBlock x:Name="ReleaseBadge" Text="v3.1.1" Foreground="{StaticResource Ice}" FontSize="11" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="ReleaseBadge" Text="v3.1.2" Foreground="{StaticResource Ice}" FontSize="11" FontWeight="SemiBold"/>
                     </Border>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
@@ -316,7 +316,7 @@
                     <DockPanel Margin="0,0,0,10">
                         <Button x:Name="StripToggle" Visibility="Collapsed" DockPanel.Dock="Right" Style="{StaticResource Bare}" Content="Previews" Click="ToggleStrip" ToolTip="Show previews   ·   Ctrl+T"/>
                         <Button x:Name="ReloadJobs" DockPanel.Dock="Right" Style="{StaticResource Bare}" Content="Recent jobs" Click="Recent" ToolTip="Reload this engine session’s jobs   ·   Ctrl+H"/>
-                        <ComboBox x:Name="History" Visibility="Collapsed" DockPanel.Dock="Right" MinWidth="132" MaxWidth="250" SelectionChanged="SelectJob" AutomationProperties.Name="Recent jobs"/>
+                        <ComboBox x:Name="History" Tag="RecentJobs" Visibility="Collapsed" DockPanel.Dock="Right" MinWidth="132" MaxWidth="250" SelectionChanged="SelectJob" AutomationProperties.Name="Recent jobs"/>
                         <Button x:Name="DraftButton" Click="ShowDraft" DockPanel.Dock="Right" Content="Back to draft" Margin="0,0,8,0"
                                 ToolTip="Show your source and draft   ·   Ctrl+D" Visibility="Collapsed" Foreground="{StaticResource Ice}" Style="{StaticResource Bare}"/>
                         <TextBlock x:Name="Heading" Text="Canvas" FontFamily="{StaticResource StudioDisplay}" VerticalAlignment="Center" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,9,0"/>
@@ -440,23 +440,65 @@
                         <TextBlock x:Name="Summary" Text="Trinity Studio" FontWeight="SemiBold" Foreground="{StaticResource Ice}" TextTrimming="CharacterEllipsis"/>
                         <TextBlock x:Name="Caption" Style="{StaticResource Hint}" Margin="0,4,0,0" Text="Renders use Trinity 2.81. Press Ctrl+M to choose or download an image model." MaxHeight="38" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
-                    <DockPanel Grid.Row="3" x:Name="ResultActions" Visibility="Collapsed">
+                    <DockPanel Grid.Row="3" x:Name="ResultActions" Visibility="Collapsed" SizeChanged="ResultBarResized">
                         <Button DockPanel.Dock="Right" x:Name="Save" Content="Save as…" Style="{StaticResource Primary}" Margin="7,3,0,3" VerticalAlignment="Center" Click="SaveResult" IsEnabled="False" ToolTip="Save a separate copy   ·   Ctrl+S"/>
                         <WrapPanel x:Name="Commands" Visibility="Collapsed">
                             <Button x:Name="UpscaleResult" Click="OpenUpscale" Content="Upscale" Margin="0,3,6,3" Foreground="{StaticResource Ice}" ToolTip="Enlarge this result and save a new copy"/>
                             <Button x:Name="Refine" Click="UseOutput" Tag="1" Content="Refine image" Foreground="{StaticResource Ice}" Margin="0,3,6,3"/>
-                            <Button x:Name="Variation" Click="Vary" Content="Variation" Margin="0,3,6,3" ToolTip="Set up a new image with the same description and a fresh seed"/>
                             <Button x:Name="Animate" Click="UseOutput" Tag="2" Content="Animate" Margin="0,3,6,3"/>
                             <Button x:Name="Restyle" Click="UseOutput" Tag="3" Content="Restyle" Margin="0,3,6,3"/>
                             <Button x:Name="CaptureResult" Content="Extract frame" Margin="0,3,6,3" Click="OpenCapture" Visibility="Collapsed" ToolTip="Choose a frame from this clip"/>
-                            <Button x:Name="SaveRecipeButton" Content="Save recipe…" Margin="0,3,6,3" Click="SaveRecipe" ToolTip="Save the prompt and settings without the source   ·   Ctrl+Shift+S"/>
-                            <Button x:Name="Reuse" Click="ReusePrompt" Content="Prompt + seed" Margin="0,3,6,3"/>
+                            <StackPanel x:Name="ExtraCommands" Orientation="Horizontal">
+                                <Button x:Name="Variation" Click="Vary" Tag="&#xE8B1;" Content="Variation" Margin="0,3,6,3" ToolTip="Set up a new image with the same description and a fresh seed"/>
+                                <Button x:Name="SaveRecipeButton" Tag="&#xE74E;" Content="Save recipe…" Margin="0,3,6,3" Click="SaveRecipe" ToolTip="Save the prompt and settings without the source   ·   Ctrl+Shift+S"/>
+                                <Button x:Name="Reuse" Tag="&#xE8C8;" Click="ReusePrompt" Content="Prompt + seed" Margin="0,3,6,3" ToolTip="Copy the prompt and seed into your current draft"/>
+                            </StackPanel>
+                            <Button x:Name="MoreActions" Click="ShowActions" Visibility="Collapsed" Margin="0,3,0,3" Background="{StaticResource Selected}"
+                                    Foreground="{StaticResource Ice}" ToolTip="More actions for this result" AutomationProperties.Name="More result actions">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="More"/><TextBlock Style="{StaticResource Symbol}" Margin="7,0,0,0" FontSize="12" Width="14" Text="&#xE70E;"/>
+                                </StackPanel>
+                            </Button>
                         </WrapPanel>
                     </DockPanel>
                 </Grid>
             </Border>
         </Grid>
     </Grid>
+        <Grid x:Name="ActionsOverlay" Visibility="Collapsed" MouseDown="DismissActionsOutside" Background="#72010A19"
+              KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Cycle">
+            <Border x:Name="ActionsCard" Style="{StaticResource Panel}" VerticalAlignment="Bottom" HorizontalAlignment="Right"
+                    Width="238" Padding="12" BorderBrush="#4780BC" Margin="0,0,106,80">
+                <StackPanel>
+                    <DockPanel Margin="4,0,0,7">
+                        <Button DockPanel.Dock="Right" x:Name="DismissActions" Style="{StaticResource Bare}" Click="DismissResultActions"
+                                ToolTip="Close   ·   Esc" AutomationProperties.Name="Close more actions" MinHeight="26" Padding="6,4">
+                            <TextBlock Style="{StaticResource Symbol}" Text="&#xE711;" Width="14" FontSize="12" Margin="0"/>
+                        </Button>
+                        <TextBlock Text="More actions" VerticalAlignment="Center" FontFamily="{StaticResource StudioDisplay}"
+                                   FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Ice}"/>
+                    </DockPanel>
+                    <Border x:Name="ActionsHost">
+                        <Border.Resources>
+                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                <Setter Property="HorizontalContentAlignment" Value="Left"/>
+                                <Setter Property="Padding" Value="12,9"/>
+                                <Setter Property="ContentTemplate">
+                                    <Setter.Value>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}" Style="{StaticResource Symbol}" Foreground="{StaticResource Ice}" Margin="0,0,12,0"/>
+                                                <TextBlock Text="{Binding}" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </Border.Resources>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </Grid>
         <Border x:Name="ClosePrompt" Visibility="Collapsed" Background="#CB020913"
                 KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Cycle"
                 FocusManager.IsFocusScope="True" AutomationProperties.Name="Work in progress">

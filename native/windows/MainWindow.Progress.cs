@@ -11,6 +11,7 @@ public partial class MainWindow
 
     internal void Busy(bool value,bool job=false,string cancel="Cancel render")
     {
+        if(value)CloseActions(false);
         busy=value;
         rendering=value && job;
         cancelAction=cancel;
