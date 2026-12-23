@@ -302,30 +302,8 @@ public partial class UpscaleWindow : Window
         await SaveNew(source,path,token).ConfigureAwait(false);
         return path;
     }
-    internal static async Task SaveNew(string source,string destination,CancellationToken token){
-        if(!Path.IsPathFullyQualified(destination) || destination.StartsWith(@"\\",StringComparison.Ordinal) ||
-            destination.StartsWith("//",StringComparison.Ordinal) || destination.AsSpan(2).Contains(':') ||
-            new DriveInfo(Path.GetPathRoot(destination)!).DriveType==DriveType.Network)
-            throw new TrinityException("Save to a local folder on this computer.");
-        if(File.Exists(destination) || Directory.Exists(destination))
-            throw new TrinityException("That name is already in use. Choose another name to keep both files.");
-        var stage=Path.Combine(Path.GetDirectoryName(destination)!,".trinity-upscale-"+Guid.NewGuid().ToString("N")+".tmp");
-        bool owned=false;
-        try{
-            await using(var inputStream=new FileStream(source,FileMode.Open,FileAccess.Read,FileShare.Read,131072,true))
-            await using(var outputStream=new FileStream(stage,FileMode.CreateNew,FileAccess.Write,FileShare.None,131072,true)){
-                owned=true;
-                await inputStream.CopyToAsync(outputStream,131072,token).ConfigureAwait(false);
-            }
-            token.ThrowIfCancellationRequested();
-            File.Move(stage,destination,overwrite:false);
-            owned=false;
-        }finally{
-            if(owned){
-                try{File.Delete(stage);}catch(IOException){}catch(UnauthorizedAccessException){}
-            }
-        }
-    }
+    internal static Task SaveNew(string source,string destination,CancellationToken token) =>
+        MediaCopy.Save(source,destination,token);
 
     void DrawPictures(){
         if(info==null || View.ActualWidth<=0 || View.ActualHeight<=0)return;

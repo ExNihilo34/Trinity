@@ -264,8 +264,10 @@
                     CornerRadius="8" Padding="9,6" Margin="0,0,10,0" Visibility="Collapsed">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Style="{StaticResource Symbol}" Text="&#xE74E;" Foreground="{StaticResource Ice}" Width="16" Margin="0,0,8,0"/>
-                    <ProgressBar x:Name="SaveActivity" Height="4" Width="64" Foreground="{StaticResource Ice}" Background="{StaticResource Edge}"
+                    <ProgressBar x:Name="SaveActivity" Height="4" Width="74" Foreground="{StaticResource Ice}" Background="{StaticResource Edge}"
                                  BorderThickness="0" VerticalAlignment="Center" AutomationProperties.Name="Saving changes"/>
+                    <TextBlock x:Name="CopyPercent" Foreground="{StaticResource Ice}" FontFamily="Consolas" FontWeight="Bold"
+                               VerticalAlignment="Center" TextAlignment="Right" MinWidth="36" Margin="6,0,0,0" Visibility="Collapsed"/>
                 </StackPanel>
             </Border>
             <TextBlock x:Name="Notice" Style="{StaticResource Hint}" AutomationProperties.LiveSetting="Polite" VerticalAlignment="Center"/>

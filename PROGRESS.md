@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current tested candidate is v3.1.5 after 17 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
+The current tested candidate is v3.1.6 after 18 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
 
 ## Review before the first design
 
@@ -22,7 +22,7 @@ Preserve existing workflows and file formats, local labels, favorites, models an
 
 ## Next ideas
 
-Protect copies from file replacement, improve transfer feedback and review large-library filtering.
+Reduce search latency and avoid displaying stale results or messages after a window closes.
 
 ## Preflight and short plan
 
@@ -136,3 +136,9 @@ Used [FFmpeg seeking behavior](https://ffmpeg.org/ffmpeg.html#Main-options) and 
 A controlled delay let the test exercise Enter, refresh, repeat clicks and close while a real note writer was paused. Tested successful deferred close, retry after a failed write, saving a star with a draft, withdrawing a close request and existing conflict paths. A broad busy guard initially suppressed automatic preview loading. Removed it from the preview path. The small-window test also caught the selected card partially outside the gallery. Adjusting scroll offsets before the new tile width was measured failed. Waiting for the card's own size change passed. Inspected the progress strip, deferred close, selected image and unsaved review. Passed the full desktop build, startup and active cancellation, client, native media, Java service and companion checks.
 
 Used [WPF threading guidance](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/threading-model) and [cancelable window close](https://learn.microsoft.com/en-us/dotnet/api/system.windows.window.closing?view=windowsdesktop-10.0). Tests covered a stalled worker with a small synthetic catalog. A real 8 MB personal catalog was not used.
+
+## v3.1.6 · See real copy progress and protect the selected file
+
+Tested byte-for-byte imports and export with a non-aligned final chunk. A paused transfer at 131,072 of 307,200 bytes showed 42% and refused a competing writer. Verified Cancel copy, deferred close, cleanup, duplicate names, existing destinations and replacement by a different file of equal length and date. Inspected both 840 and 1220 pixel gallery captures. Tested the actions below the Windows pickers. Did not automate those dialogs or simulate power failure. Passed desktop release and launch, active cancellation, service, companion, media and WPF checks.
+
+Used Microsoft's [file sharing rules](https://learn.microsoft.com/en-us/dotnet/api/system.io.fileshare?view=net-10.0) and [non-overwriting move](https://learn.microsoft.com/en-us/dotnet/api/system.io.file.move?view=net-10.0). Reran the disposable media and model tests with hard links available. Symbolic links were unavailable.

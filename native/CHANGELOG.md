@@ -96,3 +96,9 @@
 - Files saves labels and stars in the background. A blue saving indicator appears while the catalog is locked. Repeated actions cannot submit another save.
 - Closing during a save waits for the result. Stay open or Esc withdraws that close request. If the write fails, the draft remains editable. Saving a favorite still protects an unsaved label.
 - The gallery keeps the selected thumbnail fully visible as rows change. Its disabled state now retains the dark Matrix background.
+
+## v3.1.6
+
+- Files shows the actual percentage and size transferred. Escape cancels. Closing during a copy waits for cleanup and still protects unsaved labels.
+- Copies keep the source open through validation and final publication. No existing file gets overwritten. Upscale and frame exports share this background writer.
+- Recheck a thumbnail's file identity after decoding before adding it to the cache.

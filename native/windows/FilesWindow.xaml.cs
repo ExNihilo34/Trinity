@@ -258,6 +258,7 @@ public partial class FilesWindow : Window
                 }finally{loaders.Release();}
             }
             if(ct.IsCancellationRequested || image==null)return;
+            library.Validate(tile.File);
             if(thumbnails.Count>=PageSize*2)thumbnails.Remove(thumbnailOrder.Dequeue());
             var key=ImageKey(tile.File);
             thumbnailOrder.Enqueue(key);
@@ -389,16 +390,46 @@ public partial class FilesWindow : Window
             Process.Start(new ProcessStartInfo(explorer,"/select,\""+item.FullPath+"\""){UseShellExecute=false})?.Dispose();
         }catch(Exception ex){Failure(ex);}
     }
-    async Task CopyLocal(string source,string destination){
-        copy=new();
+    bool closeAfterCopy;
+    internal Action<long,long>? CopyCheckpoint { get; set; }
+    internal async Task<string> CopyLocal(string source,string? destination,LibraryFile? selected=null){
+        if(SavingNote || copy!=null || scanning)throw new TrinityException("Wait for Files to finish first.");
+        using var owner=new CancellationTokenSource();
+        copy=owner;
+        closeAfterCopy=false;
         Interactive(false);
+        SaveIndicator.Visibility=CopyPercent.Visibility=Visibility.Visible;
+        CopyPercent.Text="0%";
+        SaveActivity.Value=0;
         DoneButton.Content="Cancel copy";DoneButton.ToolTip="Cancel this copy   ·   Esc";
-        Message("Saving a new copy…   Press Esc to cancel.");
-        try{await UpscaleWindow.SaveNew(source,destination,copy.Token);}
-        finally{
-            copy.Dispose();copy=null;Interactive(true);
+        Message("Checking the file…");
+        bool canClose=false;
+        var progress=new Progress<(long Bytes,long Total)>(p=>{
+            if(copy!=owner || owner.IsCancellationRequested)return;
+            double percent=100d*p.Bytes/p.Total;
+            SaveActivity.Value=percent;
+            CopyPercent.Text=$"{Math.Floor(percent)}%";
+            Message(p.Bytes==p.Total?"Finishing your copy…":$"Copying   {p.Bytes/1048576d:N1} of {p.Total/1048576d:N1} MiB   ·   Esc to cancel");
+        });
+        try{
+            var path=await MediaCopy.Save(source,destination,owner.Token,library,selected,progress,CopyCheckpoint);
+            canClose=true;
+            return path;
+        }catch(OperationCanceledException){
+            canClose=true;
+            throw;
+        }finally{
+            copy=null;
+            SaveIndicator.Visibility=CopyPercent.Visibility=Visibility.Collapsed;
+            SaveActivity.Value=0;
+            Interactive(true);
             DoneButton.Content="Done";DoneButton.ToolTip="Return to the studio   ·   Esc";
+            if(closeAfterCopy && canClose)Close();
         }
+    }
+    void CancelCopy(){
+        copy?.Cancel();
+        Message("Cancelling the copy…");
     }
     async void AddCopy(object sender,RoutedEventArgs e){
         if(SavingNote || copy!=null || scanning)return;
@@ -412,8 +443,8 @@ public partial class FilesWindow : Window
                     Message("This file is already in Files. Selected the existing copy.");
                 return;
             }
-            string path=library.CopyDestination(open.FileName);
-            await CopyLocal(open.FileName,path);
+            string path=await CopyLocal(open.FileName,null);
+            if(closeAfterCopy)return;
             await Reload(path,true);
             if(Selected?.FullPath==path)Message("Added a copy. Your original is still in its folder.");
         }catch(OperationCanceledException){Message("Copy cancelled.");}
@@ -429,8 +460,8 @@ public partial class FilesWindow : Window
             if(save.ShowDialog(this)!=true)return;
             if(!string.Equals(Path.GetExtension(save.FileName),ext,StringComparison.OrdinalIgnoreCase))
                 throw new TrinityException("Choose an unused name ending in "+ext+".");
-            library.Validate(item);
-            await CopyLocal(item.FullPath,save.FileName);
+            await CopyLocal(item.FullPath,save.FileName,item);
+            if(closeAfterCopy)return;
             if(files.Any(f=>string.Equals(Path.GetDirectoryName(f.FullPath),Path.GetDirectoryName(save.FileName),StringComparison.OrdinalIgnoreCase)))
                 await Reload(save.FileName,true);
             Message("Saved a separate copy as "+Path.GetFileName(save.FileName)+".");
@@ -452,7 +483,7 @@ public partial class FilesWindow : Window
             return;
         }
         if(copy!=null){
-            if(e.Key==Key.Escape){copy.Cancel();e.Handled=true;}
+            if(e.Key==Key.Escape){CancelCopy();e.Handled=true;}
             return;
         }
         if(scanning)return;
@@ -482,11 +513,11 @@ public partial class FilesWindow : Window
     }
     void Done(object sender,RoutedEventArgs e){
         if(SavingNote){DeferClose(!closeAfterNote);return;}
-        if(copy!=null)copy.Cancel();else Close();
+        if(copy!=null)CancelCopy();else Close();
     }
     internal void ClosingFiles(object? sender,CancelEventArgs e){
         if(SavingNote){e.Cancel=true;DeferClose(true);return;}
-        if(copy!=null){e.Cancel=true;copy.Cancel();return;}
+        if(copy!=null){e.Cancel=true;closeAfterCopy=true;CancelCopy();return;}
         if(HasDraft){e.Cancel=true;AskAboutLabel(Decision.Close);}
     }
     void ClosedFiles(object? sender,EventArgs e){
