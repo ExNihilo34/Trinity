@@ -1,4 +1,4 @@
-# Trinity Native v3.3.1
+# Trinity Native v3.3.2
 
 You need Windows 11 and the **.NET 10 Desktop Runtime for x64**. If you have a ZIP, extract it to a new local folder first. Keep the old version and its files in place.
 
@@ -6,7 +6,7 @@ You need Windows 11 and the **.NET 10 Desktop Runtime for x64**. If you have a Z
 
 **New PC?** Follow **Set up rendering** in `native/README.md` in the full GitHub checkout before opening **Models**. The app and source ZIPs leave out the rendering tools and models. The full checkout contains the setup scripts. You can start with video and basic enlargement using just the media tools.
 
-**To open Trinity**, open the **Trinity-Windows-v3.3.1** folder and double-click **Trinity-Windows-v3.3.1.exe**. Keep its files together.
+**To open Trinity**, open the **Trinity-Windows-v3.3.2** folder and double-click **Trinity-Windows-v3.3.2.exe**. Keep its files together.
 
 ## First picture
 
@@ -32,4 +32,4 @@ Trinity chooses one location at startup for tools, models and **Files**. It firs
 
 For pictures, check that the local image engine is installed, then choose an SD 1.5 model in **Models**. Press **F5** to recheck the current location. Restart Trinity after changing installation folders. The Windows folder's **README.md** has controls, file locations and setup details.
 
-The optional **Trinity-Companion-v3.3.1** shares with one selected device through Tailscale. It needs the separate Trinity 2.81 engine and the x64 ASP.NET Core 10 runtime. Read its **README.md** before starting a remote session. Anyone using that device during the session can operate it.
+The optional **Trinity-Companion-v3.3.2** shares with one selected device through Tailscale. It needs the separate Trinity 2.81 engine and the x64 ASP.NET Core 10 runtime. Read its **README.md** before starting a remote session. Anyone using that device during the session can operate it.

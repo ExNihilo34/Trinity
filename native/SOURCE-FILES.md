@@ -76,6 +76,8 @@ Only these files go into the Native source backup. Review every addition before 
 - windows/Core/Soundtrack.cs
 - windows/Core/TrinityClient.cs
 - windows/Core/Upscaler.cs
+- windows/DetailView.xaml
+- windows/DetailView.xaml.cs
 - windows/FilesWindow.Labels.cs
 - windows/FilesWindow.Search.cs
 - windows/FilesWindow.xaml
@@ -106,6 +108,7 @@ Only these files go into the Native source backup. Review every addition before 
 - windows/tests/Layout/Actions.cs
 - windows/tests/Layout/Composition.cs
 - windows/tests/Layout/CopyChecks.cs
+- windows/tests/Layout/Details.cs
 - windows/tests/Layout/Drafts.cs
 - windows/tests/Layout/Files.cs
 - windows/tests/Layout/Finder.cs

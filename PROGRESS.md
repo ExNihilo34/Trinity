@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current tested candidate is v3.3.1 after 23 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
+The current tested candidate is v3.3.2 after 24 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
 
 ## Review before the first design
 
@@ -22,7 +22,7 @@ Preserve existing workflows and file formats, local labels, favorites, models an
 
 ## Next ideas
 
-Add a closer view for inspecting picture details without changing a draft.
+Use the same viewer in Files and browse adjacent items without losing gallery filters or label drafts.
 
 ## Preflight and short plan
 
@@ -170,3 +170,9 @@ Used Microsoft's [keyboard interaction guidance](https://learn.microsoft.com/en-
 ## v3.3.1 · Protect source backups and locate the active library
 
 Compared earlier source ZIP entries with their Git file lists. No extra files were seen. On synthetic fixtures, five unlisted files stayed out and all 13 invalid file lists were rejected. The initial lazy line reader held a test manifest open on failure. Switched to reading the small list at once, cleaned the fixture and repeated the check. Matched 124 expected files. Confirmed both displayed paths on a synthetic installation and that checking them created nothing. Inspected the compact and regular locations panels. Verified safe setup behavior without opening Explorer. Passed both executable launches, cancellation, offline tests, native media, companion and local Java service. A fresh online download and external file-manager handoff were not exercised.
+
+## v3.3.2 · Inspect a preview up close without changing the draft
+
+Checked the entry control, fit, 100%, keyboard steps, pixel bounds, pan limits, zoom anchor arithmetic, comparison sides, repeated open and close, release of the bitmap, unchanged prompt and divider, and resizing. Reviewed fit, original and zoomed screens at compact size plus standard and ultrawide fits. Automated tests used routed input and control functions. Physical pointer and cross-monitor DPI changes were not tested. Passed Windows build, real executable launch and cancellation, media, companion, client and service checks.
+
+Used [WPF transforms](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/graphics-multimedia/transforms-overview) and [display scale](https://learn.microsoft.com/en-us/dotnet/api/system.windows.media.visualtreehelper.getdpi?view=windowsdesktop-10.0) to move a single image without repeatedly decoding it.

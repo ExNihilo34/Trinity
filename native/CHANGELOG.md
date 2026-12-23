@@ -131,3 +131,8 @@
 - Files → Folders shows the result and model locations used by this session. Selecting paths does not create folders or change installations.
 - Opening a missing models folder no longer creates an empty tools installation that would block first-time setup. The guides distinguish new setup, existing installations and the optional service.
 - Source backups use an explicit file list. Packaging rejects links and invalid paths before creating a release.
+
+## v3.3.2
+
+- Choose Inspect under a picture or use Ctrl+I for a window-filling view. The wheel zooms around the pointer. Drag or use arrows to pan. Press 0 to fit or 1 for one screen pixel per preview pixel.
+- Press C to switch comparison sides and Esc to return. The header identifies the preview and its actual pixel size. Inspect uses only the displayed bitmap, which may be smaller than the saved file.

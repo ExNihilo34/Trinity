@@ -36,6 +36,8 @@ public partial class MainWindow
         yield return Choice("Open recipe","Load a saved prompt and settings.","Ctrl+R","\uE8E5","import reuse json",()=>OpenRecipe(null,null));
         if(mode!=0)
             yield return Choice("Choose source",mode==3?"Pick a video on this PC.":"Pick a picture on this PC.","Ctrl+O","\uE8E5","open input replace file",()=>ChooseSource(null,null));
+        if(Output.Source!=null)
+            yield return Choice("Inspect preview","Zoom in and pan across the picture on the canvas.","Ctrl+I","\uE8A3","view details pixels",()=>InspectPreview(null,null));
         if(displayed!=null || proof)
             yield return Choice("Back to draft","Return to your current settings and source.","Ctrl+D","\uE7A7","editor",()=>ShowDraft(null,null));
         if(displayed is {Completed:true})

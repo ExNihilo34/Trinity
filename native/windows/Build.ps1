@@ -3,7 +3,7 @@ param([switch] $SkipClientTests)
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 if(!$SkipClientTests){& "$PSScriptRoot/../checks/Packaging.ps1"}
-$dist=Join-Path $PSScriptRoot 'dist\Trinity-Windows-v3.3.1'
+$dist=Join-Path $PSScriptRoot 'dist\Trinity-Windows-v3.3.2'
 $qa=Join-Path $PSScriptRoot '.build\qa'
 $buildRoot=Join-Path $PSScriptRoot '.build'
 $old=@{}
@@ -44,7 +44,7 @@ try {
     Invoke-TrinitySdk restore tests/Layout/Layout.csproj --configfile NuGet.Config
     Invoke-TrinitySdk run --project tests/Layout/Layout.csproj -c Release --no-restore -- $qa
     Invoke-TrinitySdk publish Trinity.Windows.csproj -c Release --no-restore --no-self-contained -o $dist
-    $exe=Join-Path $dist 'Trinity-Windows-v3.3.1.exe'
+    $exe=Join-Path $dist 'Trinity-Windows-v3.3.2.exe'
     if(-not (Test-Path -LiteralPath $exe -PathType Leaf)){throw 'Missing published executable.'}
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README.md') -Destination $dist -Force
     Write-Output "Built $exe"

@@ -301,6 +301,7 @@ internal static partial class Layout
         if(output!=null)Icon(app,output);
         if(args.Contains("--files")){TestFiles(client,output);return;}
         TestComposition(client,output);
+        TestDetailView(client,output);
         TestNavigation(client,output);
         TestFinder(client,output);
         InspectProgress(client,output);

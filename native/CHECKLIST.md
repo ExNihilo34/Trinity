@@ -4,6 +4,8 @@ This is the baseline inventory from the v2 application, source and guides. Evide
 
 ## Desktop
 
+- **Inspect** a preview. Check pointer zoom, 100%, fit, keyboard movement, pan limits, resize, comparison and dismissal. Confirm the studio draft and divider remain unchanged.
+
 - **Find a tool** with Ctrl+K, F1 or the magnifier. Search by words or shortcut. Check arrows, Enter, mouse selection, clearing, no matches, Escape and clicking outside. Confirm every workflow restores its own draft and resizing keeps the menu in view.
 
 - **Preview framing** before entering a prompt or installing an image model. Check fit, crop, a size requiring internal padding, cancellation, changed files, return to draft, and no output or history changes. Compare the camera start and end after fitting.

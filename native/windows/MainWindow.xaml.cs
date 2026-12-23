@@ -121,7 +121,7 @@ public partial class MainWindow:Window
         SwapDraftButton.Visibility=Visible(drafts.CanSwap);
         DraftButton.Visibility=Visible(displayed!=null || proof);
         CanvasAction.IsEnabled=ExampleButton.IsEnabled=!busy;
-        FindTools.IsEnabled=Capture.IsEnabled=!busy;
+        Inspect.IsEnabled=FindTools.IsEnabled=Capture.IsEnabled=!busy;
         FilesButton.IsEnabled=UpscaleFile.IsEnabled=!busy;
         Start.Visibility=Visible(!Direct && !connected || client.OwnsEngine);
         Start.Content=client.OwnsEngine?"Stop engine":"Start Trinity 2.81";
@@ -804,8 +804,20 @@ public partial class MainWindow:Window
         catch(Exception ex){Message(Error(ex),true);}
         finally{Busy(false);}
     }
+    void InspectPreview(object? sender,RoutedEventArgs? e){
+        if(busy || closing || Output.Source is not BitmapSource picture)return;
+        CloseActions(false);
+        Detail.Open(picture,Original.Source==null?Heading.Text:AfterLabel.Text,Original.Source as BitmapSource,BeforeLabel.Text);
+    }
     async void Keys(object sender,KeyEventArgs e){
         if(closing)return;
+        if(Detail.Opened){
+            if(e.Key==Key.I && Keyboard.Modifiers==ModifierKeys.Control){
+                if(!e.IsRepeat)Detail.Close();
+                e.Handled=true;
+            }else e.Handled=Detail.HandleKey(e.Key);
+            return;
+        }
         if((e.Key==Key.K && Keyboard.Modifiers==ModifierKeys.Control) || e.Key==Key.F1){
             if(!e.IsRepeat){
                 if(Finding)CloseFinder();
@@ -829,6 +841,7 @@ public partial class MainWindow:Window
         }
         if(Keyboard.Modifiers==ModifierKeys.Control){
             switch(e.Key){
+                case Key.I:if(!e.IsRepeat)InspectPreview(null,null);break;
                 case Key.D:ShowDraft(null,null);break;
                 case Key.Enter:if(!busy)Run(null,null);break;
                 case Key.D1:case Key.D2:case Key.D3:case Key.D4:
