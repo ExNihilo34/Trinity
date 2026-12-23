@@ -94,6 +94,7 @@ Only these files go into the Native source backup. Review every addition before 
 - windows/MainWindow.Native.cs
 - windows/MainWindow.Progress.cs
 - windows/MainWindow.Recipes.cs
+- windows/MainWindow.Setup.cs
 - windows/MainWindow.Workspace.cs
 - windows/MainWindow.xaml
 - windows/MainWindow.xaml.cs
@@ -124,6 +125,7 @@ Only these files go into the Native source backup. Review every addition before 
 - windows/tests/Layout/NoteSaving.cs
 - windows/tests/Layout/Program.cs
 - windows/tests/Layout/Progress.cs
+- windows/tests/Layout/Setup.cs
 - windows/tests/Layout/Sound.cs
 - windows/tests/Layout/SourceChoice.cs
 - windows/tests/Layout/Studio.cs

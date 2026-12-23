@@ -166,6 +166,10 @@ internal sealed partial class DesktopChecks(Process app)
         Click(window, "ClearToolQuery");
         Wait(() => Editor(window, "FindQuery").Current.Value.Length == 0, "cleared tool search");
         Click(window, "ExitFinder");
+        Click(window, "SetupButton");
+        Wait(() => Element(window, "RecheckSetup").Current.IsEnabled, "local setup check");
+        Require(Element(window, "MediaState").Current.Name == "Found", "Expected isolated media tools.");
+        Click(window, "ExitSetup");
         Require(Editor(window, "Prompt").Current.Value == "A lighthouse at sunrise", "Search modified the draft.");
 
         SelectMode(window, 1);

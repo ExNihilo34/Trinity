@@ -48,6 +48,7 @@ public partial class MainWindow
             yield return Choice("Swap drafts","Switch to the previous draft for this workflow.","Ctrl+Shift+D","\uE7A7","undo redo restore previous",()=>SwapDraft(this,new RoutedEventArgs()));
         if(Empty.Visibility==Visibility.Visible && RainButton.Visibility==Visibility.Visible)
             yield return Choice(Rain.Paused?"Resume rain":"Pause rain","Change the motion of the blue letters.","Ctrl+Shift+M","\uE7F4","matrix animation background",()=>ToggleRain(this,new RoutedEventArgs()));
+        yield return Choice("Native setup","Check which tools and models are available on this PC.","F6","\uE713","installation offline missing help",()=>OpenSetup(null,null));
         yield return Choice("Refresh","Check the renderer and reload recent work.","F5","\uE72C","engine connection reconnect",()=>Check(null,null));
     }
 

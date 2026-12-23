@@ -304,6 +304,7 @@ internal static partial class Layout
         TestDetailView(client,output);
         TestNavigation(client,output);
         TestFinder(client,output);
+        TestSetup(client,output);
         InspectProgress(client,output);
         CheckResultBar(client,output);
         TestFraming(client,output,args.Contains("--media"));

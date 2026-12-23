@@ -4,6 +4,8 @@ This is the baseline inventory from the v2 application, source and guides. Evide
 
 ## Desktop
 
+- **Native setup** via F6, engine status and tool search. Check missing tools, video only, missing selection, full setup, failed probes, late replies, recovery and closing without losing edits.
+
 - **Gallery inspection** includes filtered order, crossing page boundaries, rapid changes, missing files, pinned labels, closing while loading and returning to the selected picture.
 
 - **Inspect** a preview. Check pointer zoom, 100%, fit, keyboard movement, pan limits, resize, comparison and dismissal. Confirm the studio draft and divider remain unchanged.

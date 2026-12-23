@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current tested candidate is v3.3.3 after 25 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
+The current tested candidate is v3.3.4 after 26 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
 
 ## Review before the first design
 
@@ -22,7 +22,7 @@ Preserve existing workflows and file formats, local labels, favorites, models an
 
 ## Next ideas
 
-Explain Native setup and give clear recovery actions for missing local components.
+Give beginners a way to preview several ideas before replacing a prompt and update the illustrated release guides.
 
 ## Preflight and short plan
 
@@ -180,3 +180,7 @@ Used [WPF transforms](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/graph
 ## v3.3.3 · Browse filtered Files at a larger size
 
 Created 28 PNG files and filtered to 27. Checked sampled pixels, sorted order, rapid reversals, last and first positions, crossing the 24-card page boundary in both directions, unsaved labels, moved files and same-date replacements. The first missing-file layout check found a zero-sized image still marked visible. Collapsed the empty image and verified recovery text, missing picture, inactive zoom, moving on to another file and dismissal during decoding. Reviewed both states at 840 and 1220 pixels. Desktop launch and active cancellation, service, media, layout, client and companion checks passed. This view uses the existing decoded preview and does not change playback or rendering.
+
+## v3.3.4 · Check local tools from the studio
+
+Tested missing components, video only, no selected model, a full setup, a failed read, retry, F6, search, dismissal during a check and late responses. The initial 877-pixel check caught the Refresh button crossing the right edge. Shortened the start label independently of engine ownership and passed at six widths. Inspected four setup states. Two packaged desktop launches found the isolated media tools and kept the draft. Normal close, active cancellation, offline tests, real video processing, Java, Companion and layout checks passed. Standard sandbox runs skip optional hard-link fixtures.

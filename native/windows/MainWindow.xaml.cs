@@ -121,10 +121,10 @@ public partial class MainWindow:Window
         SwapDraftButton.Visibility=Visible(drafts.CanSwap);
         DraftButton.Visibility=Visible(displayed!=null || proof);
         CanvasAction.IsEnabled=ExampleButton.IsEnabled=!busy;
-        Inspect.IsEnabled=FindTools.IsEnabled=Capture.IsEnabled=!busy;
+        SetupButton.IsEnabled=Inspect.IsEnabled=FindTools.IsEnabled=Capture.IsEnabled=!busy;
         FilesButton.IsEnabled=UpscaleFile.IsEnabled=!busy;
         Start.Visibility=Visible(!Direct && !connected || client.OwnsEngine);
-        Start.Content=client.OwnsEngine?"Stop engine":"Start Trinity 2.81";
+        Start.Content=client.OwnsEngine?"Stop engine":"Start 2.81";
         Start.ToolTip=client.OwnsEngine?"Stop the idle engine started by this window":"Run Trinity 2.81's engine on this PC without opening its window";
         Start.IsEnabled=!busy && !checking && (client.OwnsEngine || client.CanStart);
         Save.IsEnabled=!busy && displayed?.Completed==true;
@@ -811,6 +811,10 @@ public partial class MainWindow:Window
     }
     async void Keys(object sender,KeyEventArgs e){
         if(closing)return;
+        if(ShowingSetup){
+            if(e.Key==Key.Escape || (e.Key==Key.F6 && !e.IsRepeat)){HideSetup(null,null);e.Handled=true;}
+            return;
+        }
         if(Detail.Opened){
             if(e.Key==Key.I && Keyboard.Modifiers==ModifierKeys.Control){
                 if(!e.IsRepeat)Detail.Close();
@@ -862,6 +866,7 @@ public partial class MainWindow:Window
         }else if(Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift) && e.Key==Key.S)SaveRecipe(null,null);
         else if(Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift) && e.Key==Key.D)SwapDraft(this,e);
         else if(Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift) && e.Key==Key.M && RainButton.IsVisible)ToggleRain(this,e);
+        else if(e.Key==Key.F6){if(!e.IsRepeat)OpenSetup(null,null);}
         else if(e.Key==Key.F5)Check(null,null);
         else if(e.Key==Key.Escape && rendering){
             if(e.OriginalSource is ComboBox {IsDropDownOpen:true} ||

@@ -141,3 +141,8 @@
 
 - Open Inspect on a gallery preview or press Ctrl+I. The arrows and Page Up or Page Down follow the filtered list, even between pages. Done returns to the file in view.
 - The viewer clears the last image before trying the next file. If a picture has moved or changed, it offers recovery instructions and leaves the navigation available. Draft labels remain attached to the original item.
+
+## v3.3.4
+
+- Click the engine status, press F6 or search for setup to see which tools are present. Check again after adding files. This check does not download tools, load weights or start a render.
+- The status panel explains missing components and leads to Models. The compact Start 2.81 button keeps Refresh in reach on narrow screens.
