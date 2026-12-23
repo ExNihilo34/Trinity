@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current tested candidate is v3.2.1 after 21 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
+The current tested candidate is v3.3.0 after 22 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
 
 ## Review before the first design
 
@@ -22,7 +22,7 @@ Preserve existing workflows and file formats, local labels, favorites, models an
 
 ## Next ideas
 
-Make existing workflows, tools and shortcuts easy to find by typing a task.
+Restrict release inputs to explicit filenames, explain setup and help locate the selected library.
 
 ## Preflight and short plan
 
@@ -160,3 +160,9 @@ Used the Windows [responsive layout guidance](https://learn.microsoft.com/en-us/
 Used a generated 1824 × 1152 PNG larger than the preview limit. Verified original dimensions, undo, clear, recipe reuse, exact and approximate ratio displays and manual reopening. Replacing the PNG with another file of identical bytes and date blocked submission, worker access, history and export. Confirmed a new review did not invalidate the earlier refusal for the history entry. Inspected source cards across compact and wide layouts plus framing and video views. Passed packaged launches, active cancellation, desktop, service, companion, native media, GPU batch and image edit checks. The identity check protects against file replacement. It is not a content hash of a file edited in place.
 
 Continued using the Windows [file identity API](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-getfileinformationbyhandleex).
+
+## v3.3.0 · Find a tool by name, task or shortcut
+
+Exercised all four workflow routes and draft restoration, prompt and seed retention, filtered, empty and cleared searches, arrow, Enter, Escape, close control, backdrop and routed mouse selection. Checked the compact header including offline Start, plus normal and ultrawide panels. The first short-list review showed excess empty space. Reduced the panel height and inspected again. The packaged desktop check used Windows UI Automation to search and clear the field. Desktop build, active render cancellation, service, companion, media and layout suites passed. Windows file pickers and hardware keystrokes were not automated.
+
+Used Microsoft's [keyboard interaction guidance](https://learn.microsoft.com/en-us/windows/apps/design/input/keyboard-interactions) and [search suggestions](https://learn.microsoft.com/en-us/windows/apps/design/controls/auto-suggest-box). Verified this release's 121 source archive inputs match the tracked list. Packaging by extension alone could include a future untracked file.

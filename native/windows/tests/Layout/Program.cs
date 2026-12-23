@@ -302,6 +302,7 @@ internal static partial class Layout
         if(args.Contains("--files")){TestFiles(client,output);return;}
         TestComposition(client,output);
         TestNavigation(client,output);
+        TestFinder(client,output);
         InspectProgress(client,output);
         CheckResultBar(client,output);
         TestFraming(client,output,args.Contains("--media"));

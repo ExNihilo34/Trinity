@@ -98,6 +98,8 @@ public partial class MainWindow
         Prompt.FontSize = size.Height >= 960 ? 16 : 15;
         Caption.MaxHeight = compact ? 19 : 38;
         CaptureLabel.Visibility = Visibility.Visible;
+        FinderLabel.Visibility = Visible(size.Width>=1160);
+        FinderPanel.Margin = new Thickness(24,Math.Max(24,(size.Height-520)/2),24,24);
         DraftButton.Content = narrow ? "Draft" : "Back to draft";
         History.MaxWidth = narrow ? 136 : size.Width < 1200 ? 178 : 282;
         ReloadJobs.Content = narrow ? "Recent" : "Recent jobs";

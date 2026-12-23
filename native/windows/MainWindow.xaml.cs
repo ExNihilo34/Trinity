@@ -121,7 +121,7 @@ public partial class MainWindow:Window
         SwapDraftButton.Visibility=Visible(drafts.CanSwap);
         DraftButton.Visibility=Visible(displayed!=null || proof);
         CanvasAction.IsEnabled=ExampleButton.IsEnabled=!busy;
-        Capture.IsEnabled=!busy;
+        FindTools.IsEnabled=Capture.IsEnabled=!busy;
         FilesButton.IsEnabled=UpscaleFile.IsEnabled=!busy;
         Start.Visibility=Visible(!Direct && !connected || client.OwnsEngine);
         Start.Content=client.OwnsEngine?"Stop engine":"Start Trinity 2.81";
@@ -806,6 +806,17 @@ public partial class MainWindow:Window
     }
     async void Keys(object sender,KeyEventArgs e){
         if(closing)return;
+        if((e.Key==Key.K && Keyboard.Modifiers==ModifierKeys.Control) || e.Key==Key.F1){
+            if(!e.IsRepeat){
+                if(Finding)CloseFinder();
+                else OpenFinder(null,null);
+            }
+            e.Handled=true;return;
+        }
+        if(Finding){
+            e.Handled=(e.Key==Key.Enter && e.IsRepeat) || FinderKey(e.Key);
+            return;
+        }
         if(ActionsOverlay.Visibility==Visibility.Visible){
             if(e.Key==Key.Escape){CloseActions();e.Handled=true;return;}
             if(Keyboard.Modifiers.HasFlag(ModifierKeys.Control) || e.Key==Key.F5)CloseActions();

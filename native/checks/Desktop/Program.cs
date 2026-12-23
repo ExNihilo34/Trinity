@@ -160,6 +160,14 @@ internal sealed partial class DesktopChecks(Process app)
         Enter(window, "Prompt", "A lighthouse at sunrise");
         Enter(window, "Seed", "1234");
 
+        Click(window, "FindTools");
+        Enter(window, "FindQuery", "animate picture");
+        Wait(() => Element(window, "ToolCount").Current.Name == "1 tool", "single matching tool");
+        Click(window, "ClearToolQuery");
+        Wait(() => Editor(window, "FindQuery").Current.Value.Length == 0, "cleared tool search");
+        Click(window, "ExitFinder");
+        Require(Editor(window, "Prompt").Current.Value == "A lighthouse at sunrise", "Search modified the draft.");
+
         SelectMode(window, 1);
         Require(Editor(window, "Prompt").Current.Value == "", "Image editing inherited the creation prompt.");
         Enter(window, "Prompt", "Turn the sky blue");

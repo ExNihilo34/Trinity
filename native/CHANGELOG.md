@@ -120,3 +120,8 @@
 - Studio shows the original pixel dimensions and byte size for a locally decoded source. The canvas shows its shape and aspect ratio. Unknown dimensions stay hidden.
 - A draft, render batch, history entry, frame extraction and export check which file you reviewed. Replacing the file with another of identical size and timestamp now requires reviewing it again.
 - A saved recipe still carries no file identity or local path. File checks stay in memory.
+
+## v3.3.0
+
+- Use the magnifier, Ctrl+K or F1 for a searchable native menu. Try “animate picture”, “enlarge” or “star”. Results include keyboard shortcuts and actions for the current selection.
+- Type to narrow the list. Choose with arrows and Enter, click a row or dismiss with Escape. Short lists shrink under the search box, which stays put. Clearing the search leaves the draft alone.

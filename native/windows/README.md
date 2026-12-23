@@ -1,8 +1,10 @@
-# Trinity for Windows v3.2.1
+# Trinity for Windows v3.3.0
 
-Launch **Trinity-Windows-v3.2.1.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
+Launch **Trinity-Windows-v3.3.0.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
 
 ## Native studio
+
+Press **Ctrl+K** or **F1**, or choose the magnifier in the top bar. Type a task like **animate picture** or **enlarge**. Click a result or use the arrow keys and **Enter**. **Esc** closes the search. The menu includes actions for the current draft or saved result.
 
 If a result, variation or recipe replaces an edited draft, choose **Switch to previous draft** at the top of the editor. Press it again to switch back. Each workflow remembers one earlier draft until you close Trinity or replace another draft. A video you reused can still be played from the editor. For picture edits, the comparison slider appears only when the exact picture used for the edit is still selected.
 
