@@ -182,10 +182,13 @@ internal static partial class Layout
                 Check(capture.Saved!=null && File.Exists(capture.Saved) && capture.Edit,"capture to library");
             }finally{capture.ReleaseFrame();}
             Click(w.Restyle);
+            Check(!w.Save.IsEnabled && w.ViewMovie.IsEnabled && w.ViewMovie.Content.ToString()=="Play source video",
+                "retained video playback after reuse");
             w.Treatment.SelectedIndex=2; w.OriginalSound.IsChecked=false;
             Check(w.NativeRequest() is {Mode:"video-to-video",Treatment:"Monochrome",KeepAudio:false},"grade plan");
             Pump(w.CompareVideo);
             Check(w.CompareBar.Visibility==Visibility.Visible && w.AfterLabel.Text=="Grade","grade preview. "+w.Status.Text);
+            Check(w.Movie.Visibility==Visibility.Collapsed, "a still proof has no misleading play action");
             Draw(w,1360,860,"grade-proof",output);
             Pump(w.RunNative);
             Check(Directory.GetFiles(library.OutputFolder,"*.mp4").Length==2 && w.Summary.Text.Contains("Monochrome"),"grade. "+w.Status.Text);

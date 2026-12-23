@@ -13,11 +13,13 @@ internal sealed class StudioWorkspace
         ["text-to-image", "image-to-image", "image-to-video", "video-to-video"];
 
     readonly Draft[] editors = Enumerable.Range(0, Workflows.Length).Select(i => new Draft(i)).ToArray();
+    readonly Draft?[] previous = new Draft?[Workflows.Length];
     readonly List<HistoryEntry> history = [];
     internal IReadOnlyList<HistoryEntry> Results => history;
     internal int Mode { get; private set; }
     internal Draft Current => editors[Mode];
     internal Draft this[int index] => editors[index];
+    internal bool CanSwap => previous[Mode] != null;
 
     internal Draft Activate(int index)
     {
@@ -30,28 +32,45 @@ internal sealed class StudioWorkspace
     internal void Replace(int index, Draft draft)
     {
         if (draft.Workflow != index) throw new ArgumentException("Draft belongs to a different workflow.");
+        if (editors[index].HasEdits) previous[index] = editors[index];
         editors[index] = draft;
     }
 
-    internal string? AddResult(NativeResult result, (long Length, DateTime Modified) stamp)
+    internal bool Swap()
     {
-        history.Insert(0, new(result, stamp));
+        if (previous[Mode] is not { } prior) return false;
+        previous[Mode] = Current;
+        editors[Mode] = prior;
+        return true;
+    }
+
+    internal string? AddResult(NativeResult result, (long Length, DateTime Modified) stamp, BitmapSource? original)
+    {
+        history.Insert(0, new(result, stamp, original == null ? null : new(original)));
         if (history.Count <= 40) return null;
         string expired = history[^1].Result.Job.Id;
         history.RemoveAt(history.Count - 1);
         return expired;
     }
 
-    internal NativeResult GetResult(string id)
+    internal HistoryEntry GetResult(string id)
     {
         var item = history.Find(entry => entry.Result.Job.Id == id);
         if (item == null || MainWindow.Stamp(item.Result.File) != item.Stamp)
             throw new TrinityException("This result changed or moved. Find the saved file in Files.");
-        return item.Result;
+        return item;
     }
 }
 
-internal sealed record HistoryEntry(NativeResult Result, (long Length, DateTime Modified) Stamp);
+// History can compare against the exact preview used at submission. It must never substitute
+// another selection at the same path, nor retain 40 full-size private images in memory.
+internal sealed record HistoryEntry(NativeResult Result, (long Length, DateTime Modified) Stamp,
+                                    WeakReference<BitmapSource>? Original)
+{
+    internal BitmapSource? ComparisonFor(Draft current) =>
+        Original != null && Original.TryGetTarget(out var image) &&
+        ReferenceEquals(image, current.SourcePreview) && current.File == Result.Plan.Source ? image : null;
+}
 
 internal sealed class Draft(int workflow)
 {
@@ -69,7 +88,15 @@ internal sealed class Draft(int workflow)
 
     sealed record Tuning(int Size, string Width, string Height, string Steps, string Cfg,
                          string Frames, string Fps, string Segments, double Strength);
-    readonly Dictionary<int, Tuning> settings = [];
+    Dictionary<int, Tuning> settings = [];
+
+    internal Draft Fork()
+    {
+        // All other references are immutable values or frozen previews shared in memory.
+        var draft = (Draft)MemberwiseClone();
+        draft.settings = new(settings);
+        return draft;
+    }
 
     internal void ChangeRenderer(int target)
     {
@@ -107,5 +134,6 @@ internal sealed class Draft(int workflow)
         Seed.Length != 0 || Track.Length != 0 || Steps != "20" || Cfg != "7" || Choice != 0 ||
         Fit || !Keep || Count != 1 || Width != "512" || Height != "512" || Size != (Workflow == 2 ? 1 : 0) ||
         Fps != "12" || Frames != "33" || Segments != "1" || Sound != 0 || Checkpoint.Length > 0 ||
-        Renderer != 3 || settings.Count > 0 || Strength != (Workflow == 1 ? 25 : Workflow == 3 ? 80 : 35);
+        Renderer != 3 || settings.Count > 0 || !Stabilize || !Restricted ||
+        Strength != (Workflow == 1 ? 25 : Workflow == 3 ? 80 : 35);
 }

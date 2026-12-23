@@ -6,6 +6,22 @@ namespace TrinityNative;
 
 public partial class MainWindow
 {
+    async void SwapDraft(object sender, RoutedEventArgs e)
+    {
+        if (busy || closing || !drafts.CanSwap) return;
+        StoreDraft();
+        if (!drafts.Swap()) return;
+        var restored = Current;
+        LoadDraft(mode);
+        ReturnToDraft();
+        if (Direct) SessionJobs("");
+        else if (jobs.Any(job => job.Renderer == "native")) SetJobs([]);
+        FocusSourceEditor();
+        if (!offscreen) await CheckEngine(false);
+        if (!closing && !busy && Current == restored && connected)
+            Message("Previous draft restored. Switch again to go back. Review your settings before generating.");
+    }
+
     void InitializeWorkspace()
     {
         foreach (TextBox field in new[] { CustomWidth, CustomHeight, Frames, Fps, Segments, Steps })

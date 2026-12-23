@@ -116,7 +116,8 @@ public partial class MainWindow:Window
         Strip.IsEnabled=StripToggle.IsEnabled=Refresh.IsEnabled=History.IsEnabled=Commands.IsEnabled=ReloadJobs.IsEnabled=!busy;
         Form.IsEnabled=!busy || nativeBatchActive;
         Modes.IsEnabled=InputPanel.IsEnabled=OpenRecipeButton.IsEnabled=Models.IsEnabled=
-            Renderer.IsEnabled=ProofButton.IsEnabled=DraftButton.IsEnabled=!busy;
+            Renderer.IsEnabled=ProofButton.IsEnabled=DraftButton.IsEnabled=SwapDraftButton.IsEnabled=!busy;
+        SwapDraftButton.Visibility=Visible(drafts.CanSwap);
         DraftButton.Visibility=Visible(displayed!=null || proof);
         CanvasAction.IsEnabled=!busy;
         Capture.IsEnabled=!busy;
@@ -125,7 +126,10 @@ public partial class MainWindow:Window
         Start.Content=client.OwnsEngine?"Stop engine":"Start Trinity 2.81";
         Start.ToolTip=client.OwnsEngine?"Stop the idle engine started by this window":"Run Trinity 2.81's engine on this PC without opening its window";
         Start.IsEnabled=!busy && !checking && (client.OwnsEngine || client.CanStart);
-        Save.IsEnabled=ViewMovie.IsEnabled=!busy && displayed?.Completed==true;
+        Save.IsEnabled=!busy && displayed?.Completed==true;
+        Movie.Visibility=Visible(CanPlayVideo);
+        ViewMovie.IsEnabled=!busy && CanPlayVideo;
+        ViewMovie.Content=displayed==null?"Play source video":"Play in video player";
         bool ready=Direct?connected:reviewed?.CanRender(Engine,modes[mode],Current.Checkpoint)==true;
         Generate.IsEnabled=rendering?!stopping:(!busy && !checking && connected && ready);
         Generate.Background=ColorOf(rendering?"Warn":"Sky");
@@ -201,6 +205,16 @@ public partial class MainWindow:Window
         };
         if(mode==3)ModeHint.Text=MovieGrade?"Try Matrix blue, Noir or Amber.":Engine=="local"?"Use a short, constant-rate clip of 2–24 frames.":"Use a short clip of 5–81 frames.";
         DurationChanged(null,null);
+    }
+    void CanvasInvitation(bool selected){
+        if(selected){
+            Welcome.Text=mode==3?"Video selected":"Picture selected";
+            Invitation.Text="There’s no still preview for this source. Review your settings before generating.";
+            CanvasAction.Content=mode==3?"Choose another video":"Choose another picture";
+            return;
+        }
+        Welcome.Text=mode switch{1=>"Refine a picture",2=>"Set a scene in motion",3=>"Give a clip a new look",_=>"Start with an idea"};
+        CanvasAction.Content=Direct && mode>=2?mode==2?"Choose a picture":"Choose a video":"Try an example";
         Invitation.Text=mode switch{
             1=>"Choose a source picture and describe what should change.",
             2=>Direct?"Choose a picture, then pick a camera move and duration.":"Choose a source picture and describe camera movement or motion.",
@@ -281,7 +295,8 @@ public partial class MainWindow:Window
         Current.Track=pick.FileName;SourceText();
     }
     void Example(object sender,RoutedEventArgs e){
-        if(Direct && mode>=2){ChooseSource(null,null);return;}
+        if(Direct && mode>=2 || ReferenceEquals(sender,CanvasAction) &&
+            (Current.Origin!=null || Current.File.Length>0)){ChooseSource(null,null);return;}
         if(busy || (Prompt.Text.Length>0 && !Confirm("Use an example?","Replace this workflow’s draft prompt with an example?")))return;
         Prompt.Text=examples[mode];Prompt.Focus();Prompt.CaretIndex=Prompt.Text.Length;
     }
@@ -675,19 +690,21 @@ public partial class MainWindow:Window
         if(busy || displayed==null)return;
         int target=int.Parse((string)((Button)sender).Tag);
         if((target==3)!=displayed.Video)return;
-        var next=drafts[target];
-        if((next.File!="" || next.Origin!=null || next.Text!="" || mode==target && Prompt.Text!="") &&
-            !Confirm("Use this result?","Replace the source and prompt in that workflow’s draft? Your original result stays in Trinity’s output folder."))return;
+        StoreDraft();
+        if(drafts[target].HasEdits && !Confirm("Use this result?",
+            $"Replace the source, prompt and settings in {modes[target]}? You can switch back to the previous draft until you replace it again or close Trinity."))return;
         try{await PrepareResult(displayed,target);}catch(Exception ex){Message(Error(ex),true);}
     }
     internal async Task PrepareResult(Job job,int target){
         StoreDraft();
         string local=job.Renderer=="native"?FindNative(job).File:"";
-        var d=drafts[target];d.File=local;d.Origin=local==""?job:null;d.LibrarySource=null;d.SourceStamp=local==""?null:Stamp(local);d.Restricted=true;
+        var d=drafts[target].Fork();
+        d.File=local;d.Origin=local==""?job:null;d.LibrarySource=null;d.SourceStamp=local==""?null:Stamp(local);d.Restricted=true;
         d.SourcePreview=job.Id==displayed?.Id && (local!="" || !job.Video)?Output.Source as BitmapSource:null;
         CompareWith(null);
-        d.Renderer=local!=""?3:target==3?1:job.Renderer=="java"?1:job.Renderer=="comfy" && target==1?2:0;
+        d.ChangeRenderer(local!=""?3:target==3?1:job.Renderer=="java"?1:job.Renderer=="comfy" && target==1?2:0);
         if(d.Renderer==2)d.Checkpoint=job.Model;
+        if(target>=2 && d.Track!=""){d.Track="";d.Sound=0;}
         d.Strength=target==1?25:target==3?80:35;
         d.Text=target==1?(d.Renderer==1?"Cool moonlight, gentle contrast":job.Prompt):target==3?"Matrix blue":"Slow zoom in";
         d.Seed="";d.Avoid="";
@@ -698,7 +715,9 @@ public partial class MainWindow:Window
             string Round(int dim)=>Math.Max(64,(int)(local!=""?Math.Floor(dim*factor/block):Math.Round(dim*factor/block))*block).ToString();
             d.Size=sizes.Length-1;d.Width=Round(job.Width);d.Height=Round(job.Height);
         }
+        drafts.Replace(target,d);
         LoadDraft(target);
+        ReturnToDraft();
         if(Direct && target>=2)Treatment.Focus();else{Prompt.Focus();Prompt.SelectAll();}
         if(!offscreen)await CheckEngine(false);
         if(mode==target)Message(Direct && target>=2?"Choose an effect and preview it before rendering.":"Source ready. Review the prompt and renderer. Generating makes a new result.");
@@ -722,14 +741,16 @@ public partial class MainWindow:Window
             } catch (Exception ex) { Message(Error(ex),true); }
             return;
         }
-        draft.Renderer=Array.IndexOf(engines,item.Renderer);
-        if(draft.Renderer<0)draft.Renderer=0;
+        draft=draft.Fork();
+        draft.ChangeRenderer(Math.Max(0,Array.IndexOf(engines,item.Renderer)));
         draft.Text=item.Prompt;draft.Avoid="";draft.Seed="";
         if(item.Renderer=="comfy")draft.Checkpoint=item.Model;
         if(item.Width>0 && item.Height>0){
             draft.Width=item.Width.ToString();draft.Height=item.Height.ToString();draft.Size=sizes.Length-1;
         }
+        drafts.Replace(0,draft);
         LoadDraft(0);
+        ReturnToDraft();
         if(!offscreen)await CheckEngine(false);
         if(mode==0)Message("Variation ready. Review the current model and settings, then generate a new result.");
     }
@@ -770,14 +791,25 @@ public partial class MainWindow:Window
         }catch(Exception ex){Message(Error(ex),true);}
         finally{Busy(false);}
     }
+    bool CanPlayVideo => displayed is { Video:true, Completed:true } ||
+        displayed==null && !proof && mode==3 &&
+        (Current.Origin is { Video:true, Completed:true } && !Direct ||
+         Current.File.EndsWith(".mp4",StringComparison.OrdinalIgnoreCase));
+
     async void Play(object sender,RoutedEventArgs e){
-        if(busy || displayed?.Video!=true || offscreen)return;
+        if(busy || closing || !CanPlayVideo || offscreen)return;
+        var video=displayed ?? Current.Origin;
         Busy(true);PhaseText("Opening your video player…");
         try{
-            if(displayed.Renderer=="native"){
-                string path=FindNative(displayed).File;
+            if(video==null || video.Renderer=="native"){
+                string path=video==null?Current.File:FindNative(video).File;
+                using var handle=NativeRender.LockSource(path);
+                if(video==null){
+                    if(Current.LibrarySource!=null)library.Validate(Current.LibrarySource);
+                    else if(Current.SourceStamp!=Stamp(path))throw new TrinityException("The video changed. Select it again before playing.");
+                }
                 Process.Start(new ProcessStartInfo(path){UseShellExecute=true})?.Dispose();
-            }else await client.PlayAsync(displayed.Id,operation!.Token);
+            }else await client.PlayAsync(video.Id,operation!.Token);
             Message("Opened the MP4 in your default player.");}
         catch(Exception ex){Message(Error(ex),true);}
         finally{Busy(false);}
@@ -809,6 +841,7 @@ public partial class MainWindow:Window
                 default:return;
             }
         }else if(Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift) && e.Key==Key.S)SaveRecipe(null,null);
+        else if(Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift) && e.Key==Key.D)SwapDraft(this,e);
         else if(Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift) && e.Key==Key.M && RainButton.IsVisible)ToggleRain(this,e);
         else if(e.Key==Key.F5)Check(null,null);
         else if(e.Key==Key.Escape && rendering)Run(null,null);

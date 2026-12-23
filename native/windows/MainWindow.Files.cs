@@ -66,6 +66,7 @@ public partial class MainWindow
     void ShowDraftSource(){
         var file=Current.LibrarySource;
         bool selected=Current.File.Length>0 || Current.Origin!=null;
+        CanvasInvitation(selected);
         Heading.Text=!selected?"Canvas":mode==3?"Source video":"Source image";
         Output.Source=Current.SourcePreview;
         Empty.Visibility=Visible(!selected || Current.SourcePreview==null);

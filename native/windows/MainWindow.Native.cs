@@ -64,7 +64,6 @@ public partial class MainWindow
     void NativeControls(){
         bool movie=Direct && mode>=2;
         ProofButton.Content=mode==2?"Preview start and end":"Compare grade on first frame";
-        Welcome.Text=mode switch{1=>"Refine a picture",2=>"Set a scene in motion",3=>"Give a clip a new look",_=>"Start with an idea"};
         PromptBlock.Visibility=Tips.Visibility=SeedPanel.Visibility=Visible(!movie);
         VideoChoices.Visibility=Visible(movie);
         ChoiceLabel.Text=mode==2?"Camera move":"Color grade";
@@ -72,7 +71,6 @@ public partial class MainWindow
         BatchPanel.Visibility=Visible(Direct && mode<2);
         Fit.Visibility=Visible(Direct && mode is 1 or 2);
         LocalOnly.Visibility=AudioPanel.Visibility=SegmentPanel.Visibility=Visible(!Direct);
-        CanvasAction.Content=movie?mode==2?"Choose a picture":"Choose a video":"Try an example";
         DescribeChoice();
     }
     void TreatmentChanged(object sender,SelectionChangedEventArgs e){
@@ -174,7 +172,7 @@ public partial class MainWindow
         return plan;
     }
     void SessionJobs(string id)=>SetJobs(session.Select(e=>e.Result.Job).ToArray(),id);
-    NativeResult FindNative(Job job) => drafts.GetResult(job.Id);
+    NativeResult FindNative(Job job) => drafts.GetResult(job.Id).Result;
 
     internal async Task RunNative()
     {
@@ -184,6 +182,7 @@ public partial class MainWindow
         try
         {
             var input = NativeRequest();
+            var original = input.Mode == "image-to-image" ? Current.SourcePreview : null;
             var batch = new RenderBatch(input, input.Still ? Batch.SelectedIndex + 1 : 1, nativeModel);
             batch.Validate();
             nativeBatchActive = true;
@@ -210,7 +209,7 @@ public partial class MainWindow
                     {
                         completed++;
                         cleanupPending |= result.CleanupPending;
-                        string? expired = drafts.AddResult(result, stamp);
+                        string? expired = drafts.AddResult(result, stamp, original);
                         if (expired != null) tiles.Remove(expired);
                         // The result has been published. A late cancellation cannot undo it.
                         SessionJobs(displayed?.Id ?? "");
@@ -249,12 +248,12 @@ public partial class MainWindow
 
     async Task ShowNative(NativeResult result,CancellationToken token){
         using var handle=NativeRender.LockSource(result.File);
-        FindNative(result.Job);
+        var entry=drafts.GetResult(result.Job.Id);
         var picture=await LibraryPreview.LoadAsync(result.File,1800,token);
         token.ThrowIfCancellationRequested();
         if(!result.Job.Video && picture==null)
             throw new TrinityException("The picture could not be previewed. Open Files to inspect the saved file.");
-        var original=result.Plan.Mode=="image-to-image" && result.Plan.Source==Current.File?Current.SourcePreview:null;
+        var original=entry.ComparisonFor(Current);
         Present(result.Job,picture,original);
         if(picture!=null && !tiles.ContainsKey(result.Job.Id))Tile(result.Job.Id,picture);
         ArrangeStrip();
@@ -262,7 +261,9 @@ public partial class MainWindow
             Summary.Text+=$"    ·    {result.Info.Seconds:0.##} s    ·    "+(result.Info.Audio==""?"Silent":"With audio");
             Summary.ToolTip=Summary.Text;
         }
-        Message("Saved in Files. Your original stays unchanged.");
+        Message(result.Plan.Mode=="image-to-image" && original==null
+            ? "Saved edit. Comparison needs the original draft that made it."
+            : "Saved in Files. Your original stays unchanged.");
     }
 
     async void OpenCapture(object? sender,RoutedEventArgs? e){

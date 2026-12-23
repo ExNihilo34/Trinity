@@ -1,5 +1,5 @@
 <Window xmlns:local="clr-namespace:TrinityNative" x:Class="TrinityNative.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Trinity   ·   Windows v3.0.1" Icon="{StaticResource Brand}" Width="1400" Height="910" MinWidth="895" MinHeight="625"
+    Title="Trinity   ·   Windows v3.0.2" Icon="{StaticResource Brand}" Width="1400" Height="910" MinWidth="895" MinHeight="625"
     Background="{StaticResource Bg}" Foreground="{StaticResource Fg}" FontFamily="Segoe UI" FontSize="14" TextOptions.TextFormattingMode="Display"
     WindowStartupLocation="CenterScreen" UseLayoutRounding="True" Loaded="OnOpen" PreviewKeyDown="Keys" Closing="OnClose">
     <Grid Background="{StaticResource Bg}">
@@ -16,7 +16,7 @@
                     <Image Source="{StaticResource Brand}" Width="33" Height="29"/>
                     <TextBlock Text="T R I N I T Y" AutomationProperties.Name="Trinity" FontFamily="Consolas" FontSize="21" FontWeight="Bold" Margin="10,0,12,0" VerticalAlignment="Center"/>
                     <Border x:Name="Badge" Background="#162B46" Padding="7,3" CornerRadius="4" VerticalAlignment="Center">
-                        <TextBlock x:Name="ReleaseBadge" Text="v3.0.1" Foreground="{StaticResource Ice}" FontSize="11" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="ReleaseBadge" Text="v3.0.2" Foreground="{StaticResource Ice}" FontSize="11" FontWeight="SemiBold"/>
                     </Border>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
@@ -104,6 +104,14 @@
                     </StackPanel>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" x:Name="Scroll" PanningMode="VerticalOnly">
                         <StackPanel x:Name="Form" Margin="0,0,3,0">
+                            <Button x:Name="SwapDraftButton" Click="SwapDraft" Visibility="Collapsed" Margin="0,0,0,10"
+                                    Foreground="{StaticResource Ice}" ToolTip="Switch between this draft and the last one you replaced   ·   Ctrl+Shift+D"
+                                    AutomationProperties.Name="Switch drafts" AutomationProperties.AcceleratorKey="Ctrl+Shift+D">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Symbol}" Text="&#xE8AB;"/>
+                                    <TextBlock Text="Switch to previous draft"/>
+                                </StackPanel>
+                            </Button>
                             <StackPanel x:Name="InputPanel" Margin="0,2,0,0" Visibility="Collapsed">
                                 <DockPanel Margin="0,-4,0,6">
                                     <Button x:Name="SourceFiles" DockPanel.Dock="Right" Click="OpenFiles" Style="{StaticResource Bare}" Foreground="{StaticResource Ice}" Content="Choose from Files" ToolTip="Browse saved results for this workflow"/>

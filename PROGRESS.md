@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current tested candidate is v3.0.1 after 2 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
+The current tested candidate is v3.0.2 after 3 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
 
 ## Review before the first design
 
@@ -22,7 +22,7 @@ Preserve existing workflows and file formats, local labels, favorites, models an
 
 ## Next ideas
 
-Protect drafts containing only a seed, negative prompt or changed settings. Check source versions before comparison.
+Protect soundtrack selection and local-only audio handling. Test a synthetic soundtrack using the actual service.
 
 ## Preflight and short plan
 
@@ -50,3 +50,7 @@ Repeated checks exposed an interrupted input check, ambiguous dialog detection, 
 After fixes, 20 consecutive Windows process checks passed, alternating normal shutdown with cancellation of an active 80-step render after first declining to close. All ten cancellations verified normal exit and no remaining output or work folder for that job. Real encoder cancellation, five camera moves and five grades passed three rounds. Four layout and video passes included 1,280 rapid workflow selections with edits. Reviewed compact and laptop screenshots. Release, client, local service, companion and previous sample checks passed. Existing OS link gaps remain. Unresponsive external servers during shutdown are unverified.
 
 Reviewed Microsoft guidance on [window closing](https://learn.microsoft.com/en-us/dotnet/api/system.windows.window.closing?view=windowsdesktop-10.0), [focus](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/focus-overview), [non-activating windows](https://learn.microsoft.com/en-us/dotnet/api/system.windows.window.showactivated?view=windowsdesktop-10.0), [process termination](https://learn.microsoft.com/en-us/dotnet/api/system.diagnostics.process.kill?view=net-10.0) and [redirected output](https://learn.microsoft.com/en-us/dotnet/api/system.diagnostics.processstartinfo.redirectstandarderror?view=net-10.0).
+
+## v3.0.2 · Reversible drafts and accurate originals
+
+An existing grade test caught the loss of playback when clearing old result actions. Restored source playback separately and kept the assertion. Confirmed a still proof hides playback. External player launch remains untested. Checked exact source identity, same-name reselection, zero seed, silent draft replacement prevention, swapping across workflows, variation and recipe recovery. Inspected the compact recipe screen, edit and grade views. Passed both running Windows checks, rapid navigation, all offline checks, GPU batch and private edit, native video and cancellation, companion and Java loopback checks. No external library or format changes.

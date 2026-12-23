@@ -1,8 +1,10 @@
-# Trinity for Windows v3.0.1
+# Trinity for Windows v3.0.2
 
-Launch **Trinity-Windows-v3.0.1.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
+Launch **Trinity-Windows-v3.0.2.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
 
 ## Native studio
+
+If a result, variation or recipe replaces an edited draft, choose **Switch to previous draft** at the top of the editor. Press it again to switch back. Each workflow remembers one earlier draft until you close Trinity or replace another draft. A video you reused can still be played from the editor. The comparison slider appears only when the exact picture used for the edit is still selected.
 
 If you close Trinity during a render, choose **Keep working** or **Cancel and close**. Press **Esc** in that question to keep working. After asking to stop, you can choose **Stay open** while cleanup finishes. A save in progress gets time to finish. If a service cannot confirm a stop, the window stays open so you can check Recent jobs. Files that finished before cancellation remain available.
 
@@ -84,4 +86,5 @@ Launch with --no-connect to postpone the first setup check. Use --start-engine t
 | Ctrl+S / Ctrl+Shift+S / Ctrl+R | Save a copy / save a recipe / open a recipe |
 | Ctrl+H / Ctrl+T | Recent jobs / toggle native thumbnails |
 | Ctrl+D / Ctrl+Shift+M | Back to draft / pause or resume the blue rain on the empty canvas |
+| Ctrl+Shift+D | Switch between your two latest drafts after a replacement |
 | F5 | Recheck the renderer and results |

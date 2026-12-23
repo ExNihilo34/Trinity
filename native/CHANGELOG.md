@@ -12,3 +12,9 @@
 
 - Closing during a render offers **Keep working** or **Cancel and close**. A save in progress gets time to finish. If the service cannot confirm a stop, Trinity stays open and explains how to check the job.
 - Cancel a preview without losing the saved file. Old Save actions are cleared. The media worker releases both output streams before removing scratch files.
+
+## v3.0.2
+
+- A replacement result, variation or recipe can now be undone with **Switch to previous draft** or Ctrl+Shift+D. Switch again to return to your edits. The two drafts stay in memory only until the next replacement or exit.
+- Protect drafts containing just a seed or negative prompt. Keep tuning separate by renderer and discard a prior soundtrack when preparing a new video source from a result.
+- Compare only against the same original picture. Reusing a result hides its Save action and keeps video playback available.

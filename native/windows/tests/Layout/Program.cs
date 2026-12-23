@@ -271,6 +271,7 @@ internal static partial class Layout
         if(output!=null)Icon(app,output);
         TestComposition(client,output);
         CycleDrafts(client);
+        TestReplacement(client,output);
         NativeChecks(client,output,args.Contains("--media"),args.Contains("--ai"));
         var w=new MainWindow(client,true);
         Draw(w,895,580,"empty",output);Draw(w,1360,860,"empty",output);Draw(w,3440,1370,"wide",output);
@@ -357,6 +358,10 @@ internal static partial class Layout
         w.SetJobs([clip,still],clip.Id);
         Pump(()=>w.PrepareResult(clip,3));
         Check(w.Request().Mode=="video-to-video" && w.Request().AiRestyle==false && w.ViewMovie.IsEnabled,"full grade");
+        Check(w.Movie.Visibility==Visibility.Visible && w.ViewMovie.Content.ToString()=="Play source video" &&
+            !w.Save.IsEnabled && w.Commands.Visibility==Visibility.Collapsed, "play source without old edit actions");
+        Check(w.Welcome.Text=="Video selected" && w.CanvasAction.Content.ToString()=="Choose another video",
+            "a selected video never asks for a missing source");
         Draw(w,1120,720,"grade",output);
         w.Renderer.SelectedIndex=0;
         Check(w.Request().AiRestyle==true,"AI treatment");
