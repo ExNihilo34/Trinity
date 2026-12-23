@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current tested candidate is v3.0.6 after 7 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
+The current tested candidate is v3.0.7 after 8 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
 
 ## Review before the first design
 
@@ -22,7 +22,7 @@ Preserve existing workflows and file formats, local labels, favorites, models an
 
 ## Next ideas
 
-Protect same-name media across installations and keep label drafts while filtering. Recheck download recovery and the laptop and ultrawide editor.
+Preserve pending label changes when filtering or switching files. Improve model recovery and small-screen navigation.
 
 ## Preflight and short plan
 
@@ -78,3 +78,9 @@ Consulted Microsoft's [slider guidelines](https://learn.microsoft.com/en-us/wind
 Verified bad and duplicate fields, missing and unknown data, invalid text, locked writers, blocked publication, stale windows, clean retry, a read-only catalog and an older v2 note with Unicode. Windows sometimes reports a sharing failure as access denied, so the message covers both. The offscreen recovery test first measured an empty preview after Retry. It now calls the same decoder as a real selection and verifies a frozen picture from disk while the catalog remains invalid. Checked persistent warnings, Retry after restoration with preserved selection and search, and inspected gallery, video, label, no results and recovery screenshots. Checked both older public media examples and both synthetic catalogs for byte-level preservation. Client, desktop, native media, Java and companion checks passed. The OS link fixtures remain unavailable. Same-name files with identical size and timestamps in separate installations need stronger identity checks.
 
 Used Microsoft guidance on [duplicate properties](https://learn.microsoft.com/en-us/dotnet/api/system.text.json.jsonserializeroptions.allowduplicateproperties?view=net-10.0), [unknown fields](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/missing-members), [required parameters](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/required-properties) and [nullable values](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/nullable-annotations).
+
+## v3.0.7 · Keep labels and previews attached to the right file
+
+Tested root collisions, same-size and same-time replacements, restoration, old-format edits, clearing each item's notes, two simulated v2 rewrites, unsupported notes, stale previews, a rotated JPEG, a silent and an AAC three-second MP4, and both original and thumbnail dimensions. The compact screenshot showed the selected thumbnail had moved offscreen. Fixed selection after the gallery reflows and checked all selected tiles at three sizes. Reviewed gallery, video, label and recovery views. Both earlier samples and test catalogs stayed unchanged. Verified 2× and 4× GPU enlargements, a two-frame 8K upscale, 16-bit color, alpha, audio, rotation, direct studio GPU work, native video, both desktop launches, client, companion and Java jobs.
+
+Windows [file information](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/ns-fileapi-by_handle_file_information) and [128-bit identifiers](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_id_info) informed the change. Older unbound rows rely on file size and date until edited. A v2 save can drop the new field. Editing a file in place without changing its identity, size or date remains undetectable. Older disk identifiers and ReFS were not separately tested. Drives without a usable ID allow browsing but refuse new note writes. OS link fixtures remain limited.

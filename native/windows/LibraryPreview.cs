@@ -7,10 +7,15 @@ namespace TrinityNative;
 
 internal static class LibraryPreview
 {
-    internal static Task<BitmapSource?> LoadAsync(string path,int maxSide,CancellationToken ct) =>
+    internal sealed record Decoded(BitmapSource Image,int Width,int Height,MediaInfo? Movie);
+
+    internal static async Task<BitmapSource?> LoadAsync(string path,int maxSide,CancellationToken ct) =>
+        (await WithDetails(path,maxSide,ct).ConfigureAwait(false))?.Image;
+
+    internal static Task<Decoded?> WithDetails(string path,int maxSide,CancellationToken ct) =>
         Task.Run(()=>ReadAsync(path,Math.Min(maxSide,2048),ct),ct);
 
-    static async Task<BitmapSource?> ReadAsync(string path,int limit,CancellationToken ct)
+    static async Task<Decoded?> ReadAsync(string path,int limit,CancellationToken ct)
     {
         try {
             if(limit<1 || !Path.IsPathFullyQualified(path) || path[1]!=':' || path.AsSpan(2).Contains(':') ||
@@ -21,9 +26,9 @@ internal static class LibraryPreview
                 // Reuse Trinity's verified tools and cap the wait for a single video frame.
                 using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
                 timeout.CancelAfter(TimeSpan.FromSeconds(15));
-                var png=await Upscaler.PreviewAsync(path,timeout.Token).ConfigureAwait(false);
+                var (png,info)=await Upscaler.PreviewWithInfo(path,timeout.Token).ConfigureAwait(false);
                 using var frame=new MemoryStream(png,false);
-                return Decode(frame,false,limit,ct);
+                return Decode(frame,false,limit,ct,info);
             }
             if(ext is not (".png" or ".jpg" or ".jpeg"))return null;
             using var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
@@ -36,7 +41,7 @@ internal static class LibraryPreview
         }
     }
 
-    static BitmapSource? Decode(Stream input,bool jpeg,int limit,CancellationToken ct)
+    static Decoded? Decode(Stream input,bool jpeg,int limit,CancellationToken ct,MediaInfo? movie=null)
     {
         ct.ThrowIfCancellationRequested();
         const BitmapCreateOptions options=BitmapCreateOptions.IgnoreColorProfile;
@@ -68,7 +73,9 @@ internal static class LibraryPreview
         BitmapSource thumbnail=new FormatConvertedBitmap(image,PixelFormats.Pbgra32,null,0);
         if(orientation is 2 or 4 or 5 or 7)
             thumbnail=new TransformedBitmap(thumbnail,new ScaleTransform(-1,1));
-        return Detach(thumbnail,ct);
+        // Keep the original display dimensions even when the decoded frame is a small tile.
+        if(orientation is >=5 and <=8) (w,h)=(h,w);
+        return new(Detach(thumbnail,ct),movie?.Width??w,movie?.Height??h,movie);
     }
 
     // Reuse a selected file's decoded preview instead of starting a second decoder for the first tile.

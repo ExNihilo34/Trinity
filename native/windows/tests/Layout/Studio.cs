@@ -169,7 +169,9 @@ internal static partial class Layout
             w.Treatment.SelectedIndex=3;
             Pump(w.RunNative);
             Check(w.Output.Source!=null && w.ViewMovie.IsEnabled && w.Summary.Text.Contains("3 s"),"rendered MP4. "+w.Status.Text);
-            var capture=new FrameWindow(Directory.GetFiles(library.OutputFolder,"*.mp4").Single(),library);
+            string renderedClip=Directory.GetFiles(library.OutputFolder,"*.mp4").Single();
+            CheckMovieInfo(client,library,renderedClip,output);
+            var capture=new FrameWindow(renderedClip,library);
             try{
                 Pump(capture.LoadClip);
                 Check(capture.Preview.Source!=null && capture.SaveButton.IsEnabled,"capture first frame. "+capture.Details.Text);

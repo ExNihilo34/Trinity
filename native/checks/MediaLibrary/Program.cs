@@ -107,6 +107,7 @@ try
     var row = JsonSerializer.Serialize(new { photo.Size, photo.ModifiedUtc, Favorite = true, Label = "Night sky" });
     string WithEntry(string key, string value) => catalog[..^1] + ",\"" + key + "\":" + value + "}";
     string BadRow(string value) => WithEntry("1.0.0/offline.png", value);
+    string BoundRow(string? identity) => row[..^1] + ",\"Identity\":" + JsonSerializer.Serialize(identity) + "}";
     void RejectCatalog(byte[] data, string reason)
     {
         File.WriteAllBytes(metadata, data);
@@ -125,6 +126,19 @@ try
         ("duplicate field", BadRow(row[..^1] + ",\"Label\":\"Other\"}")),
         ("escaped duplicate field", BadRow(row[..^1] + ""","Lab\u0065l":"Other"}""")),
         ("future field", BadRow(row[..^1] + ",\"Rating\":3}")),
+        ("null identity", BadRow(BoundRow(null))), ("empty identity", BadRow(BoundRow(""))),
+        ("truncated identity", BadRow(BoundRow(new string('A', 63)))),
+        ("long identity", BadRow(BoundRow(new string('A', 65)))),
+        ("not hex", BadRow(BoundRow(new string('Z', 64)))),
+        ("noncanonical identity", BadRow(BoundRow(new string('a', 64)))),
+        ("duplicate identity", BadRow(BoundRow(photo.Identity)[..^1] + ",\"Identity\":null}")),
+        ("invalid v2 secondary", WithEntry(photo.Id + "|" + video.Identity[..63], row)),
+        ("nonhex v2 secondary", WithEntry(photo.Id + "|" + new string('Z', 64), row)),
+        ("v2 secondary with explicit null", WithEntry(photo.Id + "|" + video.Identity, BoundRow(null))),
+        ("v2 secondary duplicates primary", WithEntry(photo.Id + "|" + photo.Identity, row)),
+        ("wrong secondary", WithEntry(photo.Id + "|" + video.Identity, BoundRow(photo.Identity))),
+        ("empty suffix", WithEntry(photo.Id + "|", BoundRow(video.Identity))),
+        ("duplicate binding", WithEntry(photo.Id + "|" + photo.Identity, BoundRow(photo.Identity))),
         ("null note", BadRow("null")), ("empty note", BadRow("{}")),
         ("missing size", BadRow(JsonSerializer.Serialize(new { photo.ModifiedUtc, Favorite = true, Label = "" }))),
         ("missing date", BadRow(JsonSerializer.Serialize(new { photo.Size, Favorite = true, Label = "" }))),
@@ -202,6 +216,134 @@ try
     Check(library.ScanWithStatus().SkippedNativeCatalog, "warn about an unreadable native catalog");
     Rejected(() => library.Update(items.Single(f => f.Video), true, "Clip"), "preserve damaged catalog");
     Check(File.ReadAllText(metadata) == "{", "original catalog retained");
+
+    // Same catalog, release, name, size, timestamp and bytes, but separate files.
+    var common = Path.Combine(sandbox.FullName, "collisions");
+    var shared = Path.Combine(common, "notes.json");
+    var leftRoot = Path.Combine(common, "first-install");
+    var rightRoot = Path.Combine(common, "second-install");
+    var left = new MediaLibrary(leftRoot, shared);
+    var right = new MediaLibrary(rightRoot, shared);
+    var leftPath = Fixture(left.OutputFolder, "same.PNG");
+    var rightPath = Fixture(right.OutputFolder, "same.PNG");
+    foreach (var file in new[] { leftPath, rightPath })
+        File.SetLastWriteTimeUtc(file, new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc));
+    var first = left.Scan().Single();
+    var second = right.Scan().Single();
+    Check(first.Id == second.Id && first.Size == second.Size && first.ModifiedUtc == second.ModifiedUtc &&
+          first.Identity.Length == 64 && second.Identity.Length == 64 && first.Identity != second.Identity &&
+          first == left.Scan().Single(), "stable separate file identities");
+    Rejected(() => left.Validate(first with { Identity = "" }), "missing identity cannot bypass validation");
+    Rejected(() => left.Update(second with { FullPath = first.FullPath }, true, "Not mine"), "reject swapped identity");
+    var firstNote = left.Update(first, true, "First");
+    Check(right.Scan().Single() == second, "matching filename and stamp cannot inherit a bound note");
+    var secondNote = right.Update(second, false, "Second");
+    Check(left.Scan().Single() == firstNote && right.Scan().Single() == secondNote, "independent notes for two installations");
+    var sharedText = File.ReadAllText(shared);
+    Check(!sharedText.Contains("first-install") && !sharedText.Contains("second-install") &&
+          !sharedText.Contains(common), "identity metadata contains no installation path");
+    using (var document = JsonDocument.Parse(sharedText))
+    {
+        var entries = document.RootElement;
+        Check(entries.EnumerateObject().Count() == 2 &&
+              entries.GetProperty(first.Id).GetProperty("Identity").GetString() == first.Identity &&
+              entries.GetProperty(second.Id + "|" + second.Identity).GetProperty("Identity").GetString() == second.Identity,
+              "ordinary primary key and bound collision key");
+    }
+    var oldReader = JsonSerializer.Deserialize<Dictionary<string, V2Note>>(sharedText)!;
+    Check(oldReader[first.Id] == new V2Note(first.Size, first.ModifiedUtc, true, "First"),
+          "v2 readers still understand the primary note");
+    // A save by v2 removes fields it does not understand but keeps dictionary keys.
+    var roundTrip = Path.Combine(common, "saved-again-by-v2.json");
+    var rewritten = JsonSerializer.SerializeToUtf8Bytes(oldReader);
+    File.WriteAllBytes(roundTrip, rewritten);
+    var reopenedLeft = new MediaLibrary(leftRoot, roundTrip);
+    var reopenedRight = new MediaLibrary(rightRoot, roundTrip);
+    Check(!reopenedRight.ScanWithStatus().SkippedNativeCatalog && reopenedLeft.Scan().Single() == firstNote &&
+          reopenedRight.Scan().Single() == secondNote && rewritten.SequenceEqual(File.ReadAllBytes(roundTrip)),
+          "after v2 save use a valid secondary key before a matching legacy stamp");
+    var rebound = reopenedRight.Update(secondNote, true, "After v2");
+    using (var document = JsonDocument.Parse(File.ReadAllBytes(roundTrip)))
+    {
+        var entries = document.RootElement;
+        Check(!entries.GetProperty(first.Id).TryGetProperty("Identity", out _) &&
+              entries.GetProperty(second.Id + "|" + second.Identity).GetProperty("Identity").GetString() == second.Identity &&
+              reopenedRight.Scan().Single() == rebound && reopenedLeft.Scan().Single() == firstNote,
+              "editing a v2-rewritten secondary binds just the matching row");
+    }
+    reopenedRight.Update(rebound, false, "");
+    Check(reopenedRight.Scan().Single() == second && reopenedLeft.Scan().Single() == firstNote,
+          "clearing the secondary after v2 save never reveals the other file's label");
+    var savedByV2 = JsonSerializer.Deserialize<Dictionary<string, V2Note>>(File.ReadAllBytes(roundTrip))!;
+    Check(savedByV2[second.Id + "|" + second.Identity] is { Favorite:false, Label:"" },
+          "explicit blank protects only a same-stamp unbound primary");
+    File.WriteAllBytes(roundTrip, JsonSerializer.SerializeToUtf8Bytes(savedByV2));
+    Check(reopenedRight.Scan().Single() == second && reopenedLeft.Scan().Single() == firstNote,
+          "a second v2 rewrite preserves the explicit blank");
+    reopenedLeft.Update(firstNote, true, "Bound again");
+    var afterRewrite = reopenedRight.Update(second, true, "New label");
+    reopenedRight.Update(afterRewrite, false, "");
+    using (var document = JsonDocument.Parse(File.ReadAllBytes(roundTrip)))
+        Check(document.RootElement.EnumerateObject().Single().Name == first.Id,
+              "clearing a secondary removes its row once the primary has an identity");
+    Rejected(() => right.Update(second, true, "Too late"), "stale secondary edit rejected");
+    right.Update(secondNote, false, "");
+    Check(right.Scan().Single() == second && left.Scan().Single() == firstNote, "clear only the secondary note");
+    using (var document = JsonDocument.Parse(File.ReadAllBytes(shared)))
+        Check(document.RootElement.EnumerateObject().Single().Name == first.Id, "ordinary secondary clear removes the row");
+    secondNote = right.Update(second, true, "Another edit");
+    left.Update(firstNote, false, "");
+    Check(left.Scan().Single() == first && right.Scan().Single() == secondNote, "clear only the primary note");
+    secondNote = right.Update(secondNote, false, "Still separate");
+    using (var document = JsonDocument.Parse(File.ReadAllBytes(shared)))
+        Check(document.RootElement.EnumerateObject().Single().Name == second.Id + "|" + second.Identity,
+              "reuse existing secondary after primary removed");
+    firstNote = left.Update(first, true, "Restored");
+
+    // Keep the old file alive so the replacement has a distinct ID even on file systems that recycle them.
+    File.Move(leftPath, leftPath + ".original");
+    File.WriteAllText(leftPath, new string('x', (int)first.Size));
+    File.SetLastWriteTimeUtc(leftPath, first.ModifiedUtc);
+    var replacement = left.Scan().Single();
+    Check(replacement.Size == first.Size && replacement.ModifiedUtc == first.ModifiedUtc && replacement.Identity != first.Identity &&
+          !replacement.Favorite && replacement.Label == "", "same-size, same-time replacement has no old label");
+    Rejected(() => left.Validate(firstNote), "stale source cannot be reused after file replacement");
+    Rejected(() => left.Update(firstNote, false, ""), "stale source cannot erase the original note");
+    var replacementNote = left.Update(replacement, true, "Replacement");
+    Check(left.Scan().Single() == replacementNote && right.Scan().Single() == secondNote, "third colliding file remains independent");
+    File.Move(leftPath, leftPath + ".replacement");
+    File.Move(leftPath + ".original", leftPath);
+    Check(left.Scan().Single() == firstNote && right.Scan().Single() == secondNote, "returning original gets its own label back");
+
+    // Open a synthetic copy with the exact four-field v2 format. Browsing and
+    // unrelated saves must never bind the old note to the wrong installation.
+    var legacySource = Path.Combine(common, "old-v2.json");
+    var legacyCopy = Path.Combine(common, "v2-copy.json");
+    var oldNote = new V2Note(first.Size, first.ModifiedUtc, true, "From v2");
+    var oldBytes = JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, V2Note> { [first.Id] = oldNote });
+    File.WriteAllBytes(legacySource, oldBytes);
+    File.Copy(legacySource, legacyCopy);
+    var leftV2 = new MediaLibrary(leftRoot, legacyCopy);
+    var rightV2 = new MediaLibrary(rightRoot, legacyCopy);
+    var legacyItem = leftV2.Scan().Single();
+    Check(legacyItem is { Favorite:true, Label:"From v2" } && rightV2.Scan().Single().Label == "From v2" &&
+          oldBytes.SequenceEqual(File.ReadAllBytes(legacyCopy)), "unbound v2 note uses its stamp and browsing writes nothing");
+    File.SetLastWriteTimeUtc(rightPath, second.ModifiedUtc.AddMinutes(1));
+    var different = rightV2.Scan().Single();
+    Check(!different.Favorite && different.Label == "", "legacy stamp mismatch");
+    rightV2.Update(different, false, "");
+    Check(oldBytes.SequenceEqual(File.ReadAllBytes(legacyCopy)), "clearing a nonmatching note changes nothing");
+    var differentNote = rightV2.Update(different, false, "New copy");
+    using (var document = JsonDocument.Parse(File.ReadAllBytes(legacyCopy)))
+        Check(!document.RootElement.GetProperty(first.Id).TryGetProperty("Identity", out _) &&
+              document.RootElement.GetProperty(second.Id + "|" + second.Identity).GetProperty("Label").GetString() == "New copy",
+              "preserve old stamp and unbound fields when another file needs a note");
+    var bound = leftV2.Update(legacyItem, true, "Edited v2");
+    rightV2.Update(differentNote, false, "");
+    File.SetLastWriteTimeUtc(rightPath, second.ModifiedUtc);
+    Check(leftV2.Scan().Single() == bound && rightV2.Scan().Single() == second &&
+          oldBytes.SequenceEqual(File.ReadAllBytes(legacySource)), "first explicit edit binds only the matching file and leaves v2 original intact");
+    Console.WriteLine("Passed file identity, same-stamp replacement, independent notes, selective clearing and v2 compatibility.");
 
     // Java catalogs belong to one release and never become writable Native metadata.
     var archive = Path.Combine(sandbox.FullName, "legacy-fixture");
@@ -293,3 +435,5 @@ finally
     if (sandbox.Parent?.FullName == Path.TrimEndingDirectorySeparator(Path.GetTempPath()) &&
         sandbox.Name.StartsWith("Trinity-library-test-", StringComparison.Ordinal)) sandbox.Delete(true);
 }
+
+sealed record V2Note(long Size, DateTime ModifiedUtc, bool Favorite, string Label);

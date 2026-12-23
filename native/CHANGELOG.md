@@ -40,3 +40,9 @@
 - Files now keeps a visible warning and Retry button when the catalog cannot be opened. Browsing and safe copies stay available. Problems reading older Java stars leave the Native labels and stars editable.
 - Damaged, ambiguous or newer notes block edits before any rewrite. A save keeps the selected file open while publishing. Separate messages cover busy files and write permissions. The v2 note format is unchanged.
 - Rounded image tiles show a clear selection mark. The full-width blue Matrix empty view offers Add a copy or Clear filters as appropriate. The Files guide explains recovery.
+
+## v3.0.7
+
+- Newly saved favorites and labels use the Windows file identifier, recorded as a local fingerprint. Two installations can keep different notes for the same filename. The original pictures, earlier catalogs and Java stars are never moved for this.
+- Files shows original display dimensions, file size, original filename under a label, video duration and audio presence when available. It reuses the preview read and rechecks the selection before showing it.
+- A selected tile stays in view when the window changes size. The gallery no longer reuses previews from an equally sized replacement with the same date.

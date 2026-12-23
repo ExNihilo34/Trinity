@@ -184,7 +184,7 @@
                         <DockPanel Grid.Row="1" Margin="0,9,0,2">
                             <Button x:Name="Star" DockPanel.Dock="Right" Click="ToggleStar" Style="{StaticResource Bare}" FontSize="21" Padding="5,0" MinWidth="32" AutomationProperties.Name="Toggle favorite"/>
                             <Button x:Name="LabelButton" DockPanel.Dock="Right" Click="EditLabel" Content="Label" Style="{StaticResource Bare}" Foreground="{StaticResource Ice}" ToolTip="Give this file a display name   ·   F2"/>
-                            <TextBlock x:Name="FileTitle" TextTrimming="CharacterEllipsis" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="FileTitle" TextTrimming="CharacterEllipsis" FontFamily="{StaticResource StudioDisplay}" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
                         </DockPanel>
                         <StackPanel Grid.Row="2">
                             <DockPanel x:Name="LabelEditor" Visibility="Collapsed" Margin="0,3,0,7">
@@ -194,10 +194,20 @@
                             </DockPanel>
                             <TextBlock x:Name="JavaNote" Text="★  Java favorite   ·   Read-only" Style="{StaticResource Hint}" Margin="0,0,0,3"
                                        Foreground="#FFD881" Visibility="Collapsed" ToolTip="The star button changes your Native favorites only."/>
-                            <TextBlock x:Name="PropertiesText" Style="{StaticResource Hint}"/>
-                            <TextBlock x:Name="LocationText" Style="{StaticResource Hint}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                            <TextBlock x:Name="ActualName" Style="{StaticResource Hint}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,0,0,4" Visibility="Collapsed"/>
+                            <DockPanel Margin="0,3,0,5">
+                                <Border Background="{StaticResource Selected}" BorderBrush="#365A7F" BorderThickness="1" CornerRadius="5" Padding="7,2" Margin="0,0,9,0">
+                                    <TextBlock x:Name="FormatName" FontWeight="Bold" FontSize="11" Foreground="{StaticResource Ice}"/>
+                                </Border>
+                                <TextBlock x:Name="PropertiesText" VerticalAlignment="Center" FontFamily="{StaticResource StudioMono}"
+                                           FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" x:Name="AudioDetails" Foreground="{StaticResource Ice}" FontSize="12" Margin="8,0,0,0" Visibility="Collapsed"/>
+                                <TextBlock x:Name="LocationText" Style="{StaticResource Hint}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
                         </StackPanel>
-                        <UniformGrid x:Name="Actions" Grid.Row="3" Rows="1" Margin="-3,14,-3,0">
+                        <UniformGrid x:Name="Actions" Grid.Row="3" Rows="1" Margin="-3,11,-3,0">
                             <Button x:Name="Edit" Style="{StaticResource Primary}" Click="Send" Tag="1" Content="Edit image" Padding="4,6" Margin="3,0" ToolTip="Use in Image to image"/>
                             <Button x:Name="Animate" Click="Send" Tag="2" Content="Animate" Padding="4,6" Margin="3,0" ToolTip="Use in Image to video"/>
                             <Button x:Name="Restyle" Style="{StaticResource Primary}" Click="Send" Tag="3" Content="Restyle video" Padding="4,6" Margin="3,0" ToolTip="Use in Video to video"/>

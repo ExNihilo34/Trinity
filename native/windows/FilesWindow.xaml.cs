@@ -42,13 +42,14 @@ public partial class FilesWindow : Window
     readonly CancellationTokenSource lifetime=new();
     readonly SemaphoreSlim loaders=new(2);
     // Keep only the current and previous page's worth of small images in this window.
-    readonly Dictionary<(string,long,DateTime),BitmapSource> thumbnails=new();
-    readonly Queue<(string,long,DateTime)> thumbnailOrder=new();
-    static (string,long,DateTime) ImageKey(LibraryFile item)=>(item.FullPath,item.Size,item.ModifiedUtc);
-    (string,long,DateTime) lastKey;
-    BitmapSource? lastImage;
+    internal readonly record struct PreviewKey(string Path,string Identity,long Size,DateTime ModifiedUtc);
+    readonly Dictionary<PreviewKey,BitmapSource> thumbnails=new();
+    readonly Queue<PreviewKey> thumbnailOrder=new();
+    internal static PreviewKey ImageKey(LibraryFile item)=>new(item.FullPath,item.Identity,item.Size,item.ModifiedUtc);
+    PreviewKey lastKey;
+    LibraryPreview.Decoded? lastImage;
     CancellationTokenSource? thumbs,preview,copy;
-    Task<BitmapSource?>? selectedPreview;
+    Task<LibraryPreview.Decoded?>? selectedPreview;
     IReadOnlyList<LibraryFile> files=[];
     List<LibraryFile> matches=[];
     int page;
@@ -175,6 +176,17 @@ public partial class FilesWindow : Window
     void ResizeTiles(object sender,SizeChangedEventArgs e){
         double width=Math.Max(140,Gallery.ActualWidth-Math.Max(20,SystemParameters.VerticalScrollBarWidth)-5);
         Gallery.Tag=Math.Floor(width/Math.Max(1,Math.Floor(width/168)))-10;
+        RevealSelectionAfterLayout();
+    }
+    void RevealSelectionAfterLayout(){
+        // WrapPanel may move the selected card to another row when its columns change.
+        // Wait for that layout once. Do not keep scrolling as the user browses.
+        Gallery.LayoutUpdated-=RevealTile;
+        if(Gallery.SelectedItem!=null)Gallery.LayoutUpdated+=RevealTile;
+    }
+    void RevealTile(object? sender,EventArgs e){
+        Gallery.LayoutUpdated-=RevealTile;
+        if(Gallery.SelectedItem!=null)Gallery.ScrollIntoView(Gallery.SelectedItem);
     }
     void ShowPage(int index){
         Cancel(ref thumbs);
@@ -204,7 +216,7 @@ public partial class FilesWindow : Window
         Message(tiles.Length==0?"Your pictures and videos stay on this PC.":"Browse saved results from this PC. Choose a file to continue in another tool.");
         if(tiles.Length==0)return;
         Gallery.SelectedIndex=index;
-        Gallery.ScrollIntoView(tiles[index]);
+        RevealSelectionAfterLayout();
         if(OfflineTest)return;
         thumbs=new();
         foreach(var tile in tiles)
@@ -214,7 +226,7 @@ public partial class FilesWindow : Window
     static void Cancel(ref CancellationTokenSource? source){
         source?.Cancel();source?.Dispose();source=null;
     }
-    async Task LoadTile(Tile tile,Task<BitmapSource?>? shared,CancellationToken ct){
+    async Task LoadTile(Tile tile,Task<LibraryPreview.Decoded?>? shared,CancellationToken ct){
         try{
             // A quick series of keystrokes should not launch media tools on each intermediate result.
             await Task.Delay(140,ct);
@@ -223,7 +235,7 @@ public partial class FilesWindow : Window
                 try{
                     var full=await shared;
                     if(full==null)return;
-                    image=await Task.Run(()=>LibraryPreview.Thumbnail(full,360,ct),ct);
+                    image=await Task.Run(()=>LibraryPreview.Thumbnail(full.Image,360,ct),ct);
                 }catch(OperationCanceledException) when(!ct.IsCancellationRequested){
                     // A different item was selected. This tile remains on the same page.
                 }
@@ -261,9 +273,7 @@ public partial class FilesWindow : Window
         JavaNote.Visibility=Show(item.JavaFavorite);
         PlayButton.Visibility=Restyle.Visibility=Show(item.Video);
         Animate.Visibility=Edit.Visibility=Show(!item.Video);
-        PropertiesText.Text=$"{Path.GetExtension(item.Name)[1..].ToUpperInvariant()}   ·   {Bytes(item.Size)}   ·   {item.ModifiedUtc.ToLocalTime():MMM d, yyyy  h:mm tt}";
-        LocationText.Text=$"Trinity {item.Version}   /   {item.Name}";
-        LocationText.ToolTip=item.FullPath;
+        ShowProperties(item,null);
         Message(item.Video?"Restyle the video, or enlarge a copy. The preview shows the first frame.":
             "Edit or animate this image, or enlarge a copy. Your original stays in place.");
         PreviewHint.Text="Loading preview…";
@@ -279,20 +289,49 @@ public partial class FilesWindow : Window
             library.Validate(item);
             Picture.Source=(Gallery.SelectedItem as Tile)?.Thumbnail;
             selectedPreview=lastImage!=null && lastKey==ImageKey(item)
-                ?Task.FromResult<BitmapSource?>(lastImage)
-                :LibraryPreview.LoadAsync(item.FullPath,1280,ct);
+                ?Task.FromResult<LibraryPreview.Decoded?>(lastImage)
+                :LibraryPreview.WithDetails(item.FullPath,1280,ct);
             var image=await selectedPreview;
             if(ct.IsCancellationRequested)return;
+            library.Validate(item);
             lastImage=image;lastKey=ImageKey(item);
-            Picture.Source=image;
+            Picture.Source=image?.Image;
+            ShowProperties(item,image);
             PreviewHint.Text=image==null?"Preview unavailable":"";
         }catch(OperationCanceledException){}
-        catch(Exception ex){if(!ct.IsCancellationRequested){PreviewHint.Text="Preview unavailable";Failure(ex);}}
+        catch(Exception ex){if(!ct.IsCancellationRequested){Picture.Source=null;PreviewHint.Text="Preview unavailable";Failure(ex);}}
+    }
+    void ShowProperties(LibraryFile item,LibraryPreview.Decoded? preview)
+    {
+        FormatName.Text=Path.GetExtension(item.Name)[1..].ToUpperInvariant();
+        string date=item.ModifiedUtc.ToLocalTime().ToString("MMM d, yyyy  ·  h:mm tt");
+        LocationText.Text=$"{date}    ·    Trinity {item.Version}";
+        LocationText.ToolTip=item.FullPath;
+        ActualName.Text=item.Name;
+        ActualName.ToolTip=item.FullPath;
+        ActualName.Visibility=Show(item.Label.Length>0);
+        AudioDetails.Visibility=Show(preview?.Movie!=null);
+        string description=Bytes(item.Size);
+        if(preview!=null)description=$"{preview.Width} × {preview.Height}   ·   {description}";
+        if(preview?.Movie is { } video)
+        {
+            AudioDetails.Text=video.Audio.Length==0?"No audio":video.Audio.ToUpperInvariant()+" audio";
+            if(video.Seconds is >0 and <864000)
+            {
+                var time=TimeSpan.FromSeconds(video.Seconds);
+                string duration=time.TotalSeconds<1?$"{time.TotalMilliseconds:0} ms":
+                    time.TotalHours>=1?$"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}":
+                    $"{time.Minutes}:{time.Seconds:00}";
+                description+="   ·   "+duration;
+            }
+        }
+        PropertiesText.ToolTip=PropertiesText.Text=description;
     }
     static string Bytes(long size)=>size switch {
-        >=1073741824=>$"{size/1073741824d:N1} GB",
-        >=1048576=>$"{size/1048576d:N1} MB",
-        _=>$"{Math.Max(1,size/1024d):N0} KB"
+        >=1073741824=>$"{size/1073741824d:N1} GiB",
+        >=1048576=>$"{size/1048576d:N1} MiB",
+        >=1024=>$"{size/1024d:N0} KiB",
+        _=>$"{size} B"
     };
 
     void ToggleStar(object? sender,RoutedEventArgs? e){
@@ -339,7 +378,7 @@ public partial class FilesWindow : Window
             int mode=int.Parse((string)((Button)sender).Tag);
             var requested=selectedPreview;
             if(requested is {IsCompleted:false})Message("Preparing the source preview…");
-            var image=requested==null?null:await requested;
+            var image=requested==null?null:(await requested)?.Image;
             if(!IsVisible || item!=Selected || requested!=selectedPreview || scanning || copy!=null)return;
             if(studio.UseLibraryFile(library,item,mode,image,this))DialogResult=true;
         }catch(OperationCanceledException){
@@ -457,6 +496,7 @@ public partial class FilesWindow : Window
         if(copy!=null){e.Cancel=true;copy.Cancel();}
     }
     void ClosedFiles(object? sender,EventArgs e){
+        Gallery.LayoutUpdated-=RevealTile;
         lifetime.Cancel();lifetime.Dispose();
         Cancel(ref thumbs);Cancel(ref preview);
     }

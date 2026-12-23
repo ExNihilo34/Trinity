@@ -3,7 +3,7 @@
 param([switch]$UseBuilt, [string]$Destination=(Split-Path $PSScriptRoot -Parent))
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
-$version='3.0.6'
+$version='3.0.7'
 $name="Trinity-Native-v$version"
 $release=Join-Path $Destination "releases\$name"
 $backup=Join-Path $Destination "Backups\$name"

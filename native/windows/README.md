@@ -1,6 +1,6 @@
-# Trinity for Windows v3.0.6
+# Trinity for Windows v3.0.7
 
-Launch **Trinity-Windows-v3.0.6.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
+Launch **Trinity-Windows-v3.0.7.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
 
 ## Native studio
 
@@ -47,7 +47,10 @@ If Retry still fails, keep `%LOCALAPPDATA%\Trinity\media-library.json` in place.
 
 - Click the **star** to keep a favorite. Click **Label** or press **F2** for a friendly name and press Enter to apply. An empty label restores the filename. These changes only affect the local catalog in `%LOCALAPPDATA%\Trinity\media-library.json`. They leave the original filename and bytes alone.
 - **Add a copy** brings an existing local PNG, JPEG or MP4 into the current output folder. **Save a copy** exports the selected file under a new name. **Show in folder** selects the original in File Explorer. Copies never overwrite existing files. Files has no delete command.
-- Files reads PNG, JPEG and MP4 files directly under neighboring `Trinity-vX.Y.Z\output` folders. A local label or favorite follows that release and filename while size and modification time are unchanged. Moving, changing or deleting a file outside Trinity can break that association. Refresh and choose it again if the file changed.
+- Files reads PNG, JPEG and MP4 files directly under neighboring `Trinity-vX.Y.Z\output` folders. The preview shows the original display dimensions, file size and, for supported videos, duration and audio details. A label leaves the original filename visible beneath it. The gallery brings the selected tile back into view when the window changes size.
+- Saving a label or star also records a local fingerprint of the Windows file identifier. This helps distinguish two different files with the same filename, size and date. Replacing, moving or changing a file can break the association. Refresh and choose the file again. A change made inside the same file that preserves its size and time can still go undetected.
+- Older labels still use the original filename, version, size and date until you edit them. If multiple installations contain identical names, sizes and dates, confirm the preview before editing an older label. A drive that cannot supply a file identifier can still be browsed.
+- If you return to v2, its catalog writer can remove the newer file identifiers. A label for a second file of the same name may be invisible in v2. Use the current version for edits to keep these labels separate.
 - Files does not restore a previous session's prompt or seed. **Recent jobs** still handles those for the current session. The engine accepts image inputs up to 128 MiB and video inputs up to 1 GiB. Upscaling has separate limits.
 
 ## Upscale a picture or video

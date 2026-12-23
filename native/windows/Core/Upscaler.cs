@@ -140,7 +140,13 @@ public static class Upscaler
 
     public static Task<byte[]> PreviewAsync(string source,CancellationToken ct=default)=>Preview(Installed,source,ct);
 
-    internal static async Task<byte[]> Preview(MediaTools tools,string source,CancellationToken ct)
+    internal static Task<(byte[] Png, MediaInfo Info)> PreviewWithInfo(string source,CancellationToken ct) =>
+        PreviewWithInfo(Installed,source,ct);
+
+    internal static async Task<byte[]> Preview(MediaTools tools,string source,CancellationToken ct) =>
+        (await PreviewWithInfo(tools,source,ct).ConfigureAwait(false)).Png;
+
+    static async Task<(byte[] Png, MediaInfo Info)> PreviewWithInfo(MediaTools tools,string source,CancellationToken ct)
     {
         source=PathOnDisk(source);
         var info=await Inspect(tools,source,ct).ConfigureAwait(false);
@@ -149,7 +155,7 @@ public static class Upscaler
         try{
             await Still(tools,source,file,info,Math.Max(1,(int)Math.Round(info.Width*ratio)),
                 Math.Max(1,(int)Math.Round(info.Height*ratio)),ct,true).ConfigureAwait(false);
-            return await File.ReadAllBytesAsync(file,ct).ConfigureAwait(false);
+            return (await File.ReadAllBytesAsync(file,ct).ConfigureAwait(false),info);
         }finally{Discard(file);}
     }
 

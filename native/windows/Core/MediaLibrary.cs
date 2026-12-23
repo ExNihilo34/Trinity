@@ -1,5 +1,6 @@
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
@@ -17,6 +18,7 @@ public sealed record LibraryFile(string FullPath, string Version, long Size, Dat
     public bool JavaFavorite { get; init; }
     public bool AnyFavorite => Favorite || JavaFavorite;
     internal string Id => Version + "/" + Name;
+    internal string Identity { get; init; } = "";
 }
 
 internal sealed class LibrarySearch(string query)
@@ -101,11 +103,45 @@ public sealed class MediaLibrary
     [DllImport("kernel32.dll", SetLastError = true)]
     static extern bool GetFileInformationByHandle(SafeFileHandle handle, out FileInfoWindows info);
 
-    internal static void CheckHandle(SafeFileHandle handle)
+    // FILE_ID_INFO is the volume serial number followed by 16 opaque bytes.
+    // ReFS uses all 128 bits, so the legacy file index alone is insufficient.
+    [StructLayout(LayoutKind.Sequential)]
+    struct FileIdentifier
     {
-        if (OperatingSystem.IsWindows() && (!GetFileInformationByHandle(handle, out var info) ||
-            info.Links != 1 || ((FileAttributes)info.Attributes & FileAttributes.ReparsePoint) != 0))
+        public ulong Volume, Low, High;
+    }
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool GetFileInformationByHandleEx(SafeFileHandle handle, int kind, out FileIdentifier id, int size);
+
+    internal static void CheckHandle(SafeFileHandle handle) => CheckedInfo(handle);
+
+    static FileInfoWindows CheckedInfo(SafeFileHandle handle)
+    {
+        if (!OperatingSystem.IsWindows()) return default;
+        if (!GetFileInformationByHandle(handle, out var info) ||
+            info.Links != 1 || ((FileAttributes)info.Attributes & FileAttributes.ReparsePoint) != 0)
             throw new TrinityException("Choose a local file without links.");
+        return info;
+    }
+
+    static string CheckedIdentity(SafeFileHandle handle)
+    {
+        var basic = CheckedInfo(handle);
+        if (!OperatingSystem.IsWindows()) return "";
+        const int FileIdInfo = 18;
+        bool extended = GetFileInformationByHandleEx(handle, FileIdInfo, out var id, Marshal.SizeOf<FileIdentifier>());
+        // Don't silently switch identity formats on a transient error. Use the
+        // older call only for unsupported requests or a missing extended ID.
+        if (!extended && Marshal.GetLastWin32Error() is not (1 or 50 or 87 or 120)) return "";
+        if (!extended || (id.Low | id.High) == 0)
+        {
+            // Some local file systems provide only the earlier 64-bit file index.
+            id = new() { Volume = basic.Volume, Low = ((ulong)basic.IndexHigh << 32) | basic.IndexLow };
+            if (id.Low == 0) return "";
+        }
+        // Hash only the fixed-size identifier. Never store a path or raw disk ID.
+        var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref id, 1));
+        return Convert.ToHexString(SHA256.HashData(bytes));
     }
 
     static bool VersionNumber(string value) => Regex.IsMatch(value, @"\A[0-9]+\.[0-9]+\.[0-9]+\z");
@@ -142,8 +178,8 @@ public sealed class MediaLibrary
     static LibraryFile Inspect(string path, string version)
     {
         using var file = File.OpenHandle(path);
-        CheckHandle(file);
-        return new(path, version, RandomAccess.GetLength(file), File.GetLastWriteTimeUtc(file), false, "");
+        var identity = CheckedIdentity(file);
+        return new(path, version, RandomAccess.GetLength(file), File.GetLastWriteTimeUtc(file), false, "") { Identity = identity };
     }
 
     // Java RenderLibrary stores IDs per release, not paths. Match only its exact
@@ -225,7 +261,7 @@ public sealed class MediaLibrary
                         var item = Inspect(file, version);
                         if (item.Size == 0) continue;
                         if (JavaStarred(item.Name, stars)) item = item with { JavaFavorite = true };
-                        if (notes.TryGetValue(item.Id, out var note) && note.Matches(item))
+                        if (notes.Count != 0 && notes.TryGetValue(NoteKey(notes, item), out var note) && note.Matches(item))
                             item = item with { Favorite = note.Favorite, Label = note.Label };
                         results.Add(item);
                     }
@@ -255,8 +291,8 @@ public sealed class MediaLibrary
             {
                 CheckPath(item.FullPath);
                 source = File.OpenHandle(item.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-                CheckHandle(source);
-                if (RandomAccess.GetLength(source) == item.Size && File.GetLastWriteTimeUtc(source) == item.ModifiedUtc)
+                if (CheckedIdentity(source) == item.Identity &&
+                    RandomAccess.GetLength(source) == item.Size && File.GetLastWriteTimeUtc(source) == item.ModifiedUtc)
                 {
                     var verified = source;
                     source = null; // The caller owns the same checked handle until the operation finishes.
@@ -277,9 +313,31 @@ public sealed class MediaLibrary
         throw new TrinityException("This file changed or is unavailable. Refresh Files and choose it again.");
     }
 
+    static bool ValidIdentity(string? value) => value is { Length: 64 } &&
+        !value.AsSpan().ContainsAnyExcept("0123456789ABCDEF");
+
     sealed record Note(long Size, DateTime ModifiedUtc, bool Favorite, string Label)
     {
-        public bool Matches(LibraryFile file) => file.Size == Size && file.ModifiedUtc == ModifiedUtc;
+        // A v2 row omits Identity. Only an explicit edit binds it to a file.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Identity
+        {
+            get;
+            init => field = ValidIdentity(value) ? value : throw new JsonException();
+        }
+        public bool BelongsTo(LibraryFile file) => Identity == null ? SameStamp(file) : Identity == file.Identity;
+        public bool Matches(LibraryFile file) => SameStamp(file) && (Identity == null || Identity == file.Identity);
+        bool SameStamp(LibraryFile file) => file.Size == Size && file.ModifiedUtc == ModifiedUtc;
+    }
+
+    static string NoteKey(Dictionary<string, Note> notes, LibraryFile item)
+    {
+        // A cleared primary must not hide or duplicate another installation's
+        // existing note. The separator cannot occur in a Windows filename.
+        string key = item.Id;
+        string other = key + "|" + item.Identity;
+        if (notes.ContainsKey(other)) return other;
+        return notes.TryGetValue(key, out var primary) && !primary.BelongsTo(item) ? other : key;
     }
     static bool ValidLabel(string label)
     {
@@ -327,10 +385,23 @@ public sealed class MediaLibrary
             CheckHandle(file.SafeFileHandle);
             if (file.Length > MaxCatalogBytes) throw new TrinityException("The library catalog is too large to open.");
             var notes = JsonSerializer.Deserialize<Dictionary<string, Note>>(file, CatalogOptions) ?? throw new JsonException();
-            foreach (var (id, note) in notes)
+            foreach (var (key, note) in notes)
+            {
+                int split = key.IndexOf('|');
+                string id = split < 0 ? key : key[..split];
                 if (!ValidNoteId(id) || note == null || note.Size <= 0 ||
                     note.ModifiedUtc.Kind != DateTimeKind.Utc || !ValidLabel(note.Label))
                     throw new JsonException();
+                if (split >= 0)
+                {
+                    // A v2 rewrite keeps the secondary key but omits the extra field.
+                    // NoteKey only selects a secondary with this exact file identity.
+                    var suffix = key[(split + 1)..];
+                    if (!ValidIdentity(suffix) || (note.Identity != null && suffix != note.Identity) ||
+                        notes.GetValueOrDefault(id)?.Identity == suffix)
+                        throw new JsonException();
+                }
+            }
             return notes;
         }
     }
@@ -338,6 +409,8 @@ public sealed class MediaLibrary
     public LibraryFile Update(LibraryFile item, bool favorite, string label)
     {
         using var source = OpenValidated(item);
+        if (item.Identity.Length == 0)
+            throw new TrinityException("This drive cannot identify the file reliably. Save a copy on a different local drive before labeling it.");
         var normalized = label?.Trim();
         if (normalized == null || !ValidLabel(normalized))
             throw new TrinityException("Use a single line of up to 120 characters without private credentials.");
@@ -367,12 +440,20 @@ public sealed class MediaLibrary
         CheckHandle(held.SafeFileHandle);
         var notes = ReadNotes();
         // A second open window may have changed the label while this one was editing a favorite, or vice versa.
-        var current = notes.GetValueOrDefault(item.Id);
+        var key = NoteKey(notes, item);
+        var current = notes.GetValueOrDefault(key);
         if (current != null && !current.Matches(item)) current = null;
         if (item.Favorite != (current?.Favorite ?? false) || item.Label != (current?.Label ?? ""))
             throw new TrinityException("The label or favorite changed in another window. Refresh Files, then try again.");
-        if (favorite || label.Length != 0) notes[item.Id] = new(item.Size, item.ModifiedUtc, favorite, label);
-        else notes.Remove(item.Id);
+        // A v2 save can strip the identity from a different file's primary
+        // note. If the stamps coincide, removing this secondary would reveal
+        // that unrelated label. Preserve the user's explicit blank in that case.
+        bool masksLegacy = current != null && key != item.Id &&
+            notes.GetValueOrDefault(item.Id) is { Identity: null } legacy && legacy.Matches(item);
+        if (favorite || label.Length != 0 || masksLegacy)
+            notes[key] = new(item.Size, item.ModifiedUtc, favorite, label) { Identity = item.Identity };
+        else if (current != null) notes.Remove(key);
+        else return item;
 
         var temp = metadata + "." + Guid.NewGuid().ToString("N") + ".tmp";
         bool created = false;

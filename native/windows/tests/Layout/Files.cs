@@ -14,7 +14,7 @@ internal static partial class Layout
             Check(!w.IsLoaded && !w.IsVisible,"Files check remains offscreen");
             foreach(var element in new FrameworkElement[]{w.Query,w.Kind,w.Release,w.Sort,w.Favorites,w.Gallery,w.Refresh,w.Add,w.DoneButton,
                 w.Picture,w.Edit,w.Animate,w.Restyle,w.Upscale,w.Export,w.RevealButton,w.Star,w.JavaNote,w.LabelButton,w.LabelText,w.Notice,
-                w.CatalogWarning,w.Empty,w.FirstCopy}){
+                w.CatalogWarning,w.Empty,w.FirstCopy,w.PropertiesText,w.LocationText,w.ActualName,w.AudioDetails}){
                 if(element.Visibility==Visibility.Collapsed ||
                     element==w.LabelText && w.LabelEditor.Visibility==Visibility.Collapsed ||
                     w.Details.Visibility==Visibility.Collapsed && element.IsDescendantOf(w.Details))continue;
@@ -24,6 +24,13 @@ internal static partial class Layout
                     $"Files {state} {element.Name} at {width}x{height}, {p} {element.RenderSize}");
             }
             Check(w.Query.ActualWidth>160 && w.Gallery.ActualHeight>200,"usable file search and tiles");
+            if(w.Gallery.SelectedIndex>=0)
+            {
+                var card=(ListBoxItem)w.Gallery.ItemContainerGenerator.ContainerFromIndex(w.Gallery.SelectedIndex);
+                double top=card.TranslatePoint(new Point(),w.Gallery).Y;
+                Check(top>=-1 && top+card.ActualHeight<=w.Gallery.ActualHeight+1,
+                    $"Files {state} selected tile visible at {width}, y={top} height={card.ActualHeight} of {w.Gallery.ActualHeight}");
+            }
             if(w.Gallery.Items.Count>=2){
                 var left=(ListBoxItem)w.Gallery.ItemContainerGenerator.ContainerFromIndex(0);
                 var right=(ListBoxItem)w.Gallery.ItemContainerGenerator.ContainerFromIndex(1);
@@ -61,7 +68,8 @@ internal static partial class Layout
         Check(window.CatalogReason.Text.Contains("media-library.json") && File.ReadAllText(metadata)=="{",
             "persistent issue shows recovery guidance without rewriting metadata");
         Pump(window.LoadSelectedPreview);
-        Check(window.Picture.Source is BitmapSource {IsFrozen:true} && window.PreviewHint.Text=="",
+        Check(window.Picture.Source is BitmapSource {IsFrozen:true} && window.PreviewHint.Text=="" &&
+            window.PropertiesText.Text.Contains("912 × 576") && window.AudioDetails.Visibility==Visibility.Collapsed,
             "decode the selected PNG from disk while notes remain unavailable");
         foreach(FilesWindow.Tile tile in window.Gallery.Items)tile.Thumbnail=image;
         DrawFiles(window,"recovery",output);
@@ -81,6 +89,53 @@ internal static partial class Layout
         Click(window.Reset);
         window.DisplayScan(scan,photo,true);
     }
+    static void CheckMovieInfo(TrinityClient client,MediaLibrary library,string clip,string? output)
+    {
+        var files=new FilesWindow(client,library);
+        files.DisplayScan(library.ScanWithStatus(),clip);
+        files.Kind.SelectedIndex=2;
+        Pump(files.LoadSelectedPreview);
+        Check(files.Picture.Source!=null && files.FormatName.Text=="MP4" && files.PropertiesText.Text.Contains("512 × 320")
+            && files.PropertiesText.Text.EndsWith("0:03") && files.AudioDetails.Text=="No audio",
+            "actual dimensions, duration and absence of audio on rendered movie");
+        ((FilesWindow.Tile)files.Gallery.SelectedItem).Thumbnail=(BitmapSource)files.Picture.Source!;
+        DrawFiles(files,"clip-info",output);
+
+        string audio=Path.Combine(library.OutputFolder,"Morning.mp4");
+        try
+        {
+            var tools=new MediaTools(MediaTools.Installed);
+            Pump(()=>tools.Encode(["-i",clip,"-f","lavfi","-i","sine=frequency=440:duration=3",
+                "-c:v","copy","-c:a","aac","-shortest",audio],default));
+            files.DisplayScan(library.ScanWithStatus(),audio);
+            Pump(files.LoadSelectedPreview);
+            Check(files.Picture.Source is BitmapSource && files.AudioDetails.Text=="AAC audio" &&
+                files.PropertiesText.Text.Contains("0:03"),"selected clip audio details");
+            ((FilesWindow.Tile)files.Gallery.SelectedItem).Thumbnail=(BitmapSource)files.Picture.Source!;
+            DrawFiles(files,"audio-info",output);
+            files.Gallery.SelectedIndex=files.Gallery.SelectedIndex==0?1:0;
+            Check(files.AudioDetails.Visibility==Visibility.Collapsed && !files.PropertiesText.Text.Contains("0:03"),
+                "selection never shows details belonging to the last video");
+        }
+        finally{File.Delete(audio);}
+    }
+
+    static void CheckOrientation(string folder,BitmapSource picture)
+    {
+        var rotated=Path.Combine(folder,"Portrait.jpg");
+        try
+        {
+            var metadata=new BitmapMetadata("jpg");
+            metadata.SetQuery("/app1/ifd/{ushort=274}",(ushort)6);
+            var encoder=new JpegBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(picture,null,metadata,null));
+            using(var file=File.Create(rotated))encoder.Save(file);
+            var result=LibraryPreview.WithDetails(rotated,152,default).GetAwaiter().GetResult();
+            Check(result is { Width:576, Height:912, Image.PixelWidth:96, Image.PixelHeight:152 },
+                "report the rotated image at original display dimensions");
+        }
+        finally{File.Delete(rotated);}
+    }
     static void TestFiles(TrinityClient client,string? output){
         var root=Directory.CreateTempSubdirectory("trinity-files-");
         try{
@@ -98,6 +153,7 @@ internal static partial class Layout
             string folder=library.EnsureOutputFolder();
             string previous=Directory.CreateDirectory(Path.Combine(root.FullName,"Trinity-v1.0.0","output")).FullName;
             var picture=Fixture();var other=Fixture(true);
+            CheckOrientation(folder,picture);
             string original=Path.Combine(folder,"Trinity-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-1.png");
             string jpeg=Path.Combine(previous,"Lights.jpg");
             foreach(var path in new[]{original,jpeg}){
@@ -106,6 +162,9 @@ internal static partial class Layout
                 using(var stream=File.Create(path))enc.Save(stream);
                 var image=LibraryPreview.LoadAsync(path,152,CancellationToken.None).GetAwaiter().GetResult();
                 Check(image is {PixelWidth:152,PixelHeight:96,IsFrozen:true},"bounded preview for "+Path.GetExtension(path));
+                var details=LibraryPreview.WithDetails(path,152,default).GetAwaiter().GetResult();
+                Check(details is {Width:912,Height:576,Movie:null,Image.PixelWidth:152},
+                    "show original dimensions independently from preview size");
                 var tile=Task.Run(()=>LibraryPreview.Thumbnail(image!,76,default)).GetAwaiter().GetResult();
                 Check(tile is {PixelWidth:76,PixelHeight:48,IsFrozen:true},"reuse selected preview for thumbnail");
                 using var exclusive=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.None);
@@ -169,7 +228,12 @@ internal static partial class Layout
             Check(windows.Gallery.Items.Count==1 && windows.Selected?.FullPath==jpeg,"filter by prior version");
             windows.Display(library.Scan(),original,true);
             foreach(FilesWindow.Tile tile in windows.Gallery.Items)tile.Thumbnail=tile.File.Video?other:picture;
-            windows.Picture.Source=picture;windows.PreviewHint.Text="";
+            Pump(windows.LoadSelectedPreview);
+            Check(windows.FormatName.Text=="PNG" && windows.PropertiesText.Text.Contains("912 × 576")
+                && windows.ActualName.Text==photo.Name && windows.ActualName.Visibility==Visibility.Visible,
+                "labels retain an identifiable filename and image details");
+            Check(FilesWindow.ImageKey(photo)!=FilesWindow.ImageKey(photo with {Identity="changed"}),
+                "replaced file cannot use an earlier cached preview");
             DrawFiles(windows,"gallery",output);
             TestCatalogWarning(windows,library,Path.Combine(root.FullName,"test.json"),original,picture,output);
             var javaStars=Path.Combine(Path.GetDirectoryName(folder)!,"library-stars.json");
