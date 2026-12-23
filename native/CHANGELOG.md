@@ -80,3 +80,8 @@
 
 - Result actions fit on one row. On narrower windows, More keeps the original variation, recipe and prompt controls together. The menu closes on Escape, resize or a change of result.
 - Recent jobs show the seed or video size first. The expanded list has more room for the description.
+
+## v3.1.3
+
+- Image to image has a Preview framing button and Ctrl+P shortcut. Check the exact source area, fit, and bars at the requested size before writing a prompt or installing an AI model. A fine frame and size badge identify the preview. Nothing is saved to your gallery.
+- Camera controls explain that zoom and pan can trim a fitted picture. Changing fit or dimensions returns to the source.

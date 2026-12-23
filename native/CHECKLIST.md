@@ -4,6 +4,8 @@ This is the baseline inventory from the v2 application, source and guides. Evide
 
 ## Desktop
 
+- **Preview framing** before entering a prompt or installing an image model. Check fit, crop, a size requiring internal padding, cancellation, changed files, return to draft, and no output or history changes. Compare the camera start and end after fitting.
+
 - **Model checks** cover a damaged choice, locked neighbors, malformed descriptions, stale and replaced files, recovery from an interrupted install and a selectable repair filename. For the full offline exercise, run `dotnet run --project checks/ModelLibrary -c Release -- --synthetic` and `dotnet run --project windows/tests/Layout -c Release -- windows/.build/qa --large` from this folder after building. Allow 5 GB free for the temporary checkpoints.
 
 - **Model confirmations** include paused progress, changed or duplicate copies, unsafe links, discard, decline, cancellation, stale close requests and tasks ending before a decision.

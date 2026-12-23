@@ -287,6 +287,7 @@ internal static partial class Layout
         TestNavigation(client,output);
         InspectProgress(client,output);
         CheckResultBar(client,output);
+        TestFraming(client,output,args.Contains("--media"));
         CycleDrafts(client);
         TestReplacement(client,output);
         CheckSound(client,output);

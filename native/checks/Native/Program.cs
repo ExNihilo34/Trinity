@@ -21,6 +21,12 @@ foreach(var invalid in new[]{baseline with{Prompt="-flag"},baseline with{Prompt=
     await Reject(()=>Render(invalid));
 try{await engine.Run(baseline,folder.FullName,progress,new CancellationToken(true));throw new Exception("Not cancelled");}
 catch(OperationCanceledException){}
+NativePlan.ValidateSize(1536,64,false);
+NativePlan.ValidateSize(1920,1080,true);
+await Reject(()=>{NativePlan.ValidateSize(1920,1088,true);return Task.CompletedTask;});
+await Reject(()=>{NativePlan.ValidateSize(1920,1080,false);return Task.CompletedTask;});
+try{await engine.FramingPreview(F("missing.png"),912,576,true,new CancellationToken(true));throw new Exception("Preview ignored cancellation.");}
+catch(OperationCanceledException){}
 Check(!folder.EnumerateFileSystemInfos().Any(),"early work");
 var recipeFile=F("recipe.trinity.json");
 foreach(var sample in new[]{
@@ -107,6 +113,69 @@ foreach(bool fit in new[]{true,false}){
 Console.WriteLine("PASS Fit and Fill on landscape, portrait, square and unpadded model frames.");
 await tools.Encode(["-f","lavfi","-i","testsrc2=s=240x160:r=12:d=1","-f","lavfi","-i","sine=frequency=440:duration=1",
     "-c:v","libx264","-threads","2","-pix_fmt","yuv420p","-c:a","aac","-shortest",F("clip.mp4")],ct);
+{
+    var prior=Directory.GetDirectories(Path.GetTempPath(),"Trinity-proof-*");
+    var source=F("square.png");
+    await tools.Encode(["-f","lavfi","-i","color=white:s=288x288,drawbox=color=red:t=12",
+        "-frames:v","1","-c:v","png",source],ct);
+    // A valid synthetic PNG tEXt comment, including its length and CRC, inserted after IHDR.
+    byte[] picture=File.ReadAllBytes(source);
+    byte[] original=[..picture[..33],0,0,0,26,.."tEXtComment\0Fixture annotation"u8,0x30,0xB3,0xE0,0x31,..picture[33..]];
+    File.WriteAllBytes(source,original);
+    async Task<byte[]> Rgb(string path,string filter){
+        var raw=F("proof.rgb");
+        await tools.Encode([..Upscaler.Input(path),"-vf",filter,"-frames:v","1","-pix_fmt","rgb24","-f","rawvideo",raw],ct);
+        var pixels=File.ReadAllBytes(raw);
+        File.Delete(raw);
+        return pixels;
+    }
+    foreach(bool fit in new[]{true,false}){
+        const int width=912,height=576;
+        byte[] png=await engine.FramingPreview(source,width,height,fit,ct);
+        Check(png.AsSpan().IndexOf("Fixture annotation"u8)<0,"framing strips PNG metadata");
+        var preview=F("framed.png");
+        File.WriteAllBytes(preview,png);
+        var info=await Upscaler.Inspect(tools,preview,ct);
+        Check(info is {Width:width, Height:height, Video:false},"exact requested framing size");
+        var rgb=await Rgb(preview,"null");
+        File.Delete(preview);
+        var edit=baseline with{Mode="image-to-image",Source=source,Width=width,Height=height,Fit=fit};
+        var rendered=await Rgb(source,NativeRender.StillFilter(edit,960,576)+",crop=912:576");
+        Check(rgb.Length==width*height*3 && rgb.SequenceEqual(rendered),"framing matches padded edit after center crop");
+        bool Red(int x,int y){
+            int i=3*(y*width+x);
+            return rgb[i]>200 && rgb[i+1]<50 && rgb[i+2]<50;
+        }
+        if(fit){
+            Check(rgb[0]<10 && rgb[3*(width-1)]<10 && Red(172,288) && Red(740,288) &&
+                Red(456,4) && Red(456,572),"fit keeps all four edges between black bars");
+        }else{
+            Check(Red(4,288) && Red(908,288) && !Red(456,4) && !Red(456,572),"fill crops top and bottom without bars");
+        }
+    }
+    foreach(var (width,height) in new[]{(56,512),(512,0),(913,576),(512,1544),(int.MaxValue,512)})
+        await Reject(()=>engine.FramingPreview(source,width,height,true,ct));
+    File.WriteAllText(F("damaged.png"),"Incomplete");
+    foreach(var name in new[]{"damaged.png","missing.png","clip.mp4","unsupported.webp"})
+        await Reject(()=>engine.FramingPreview(F(name),912,576,false,ct));
+    File.Delete(F("damaged.png"));
+    using(var cancel=new CancellationTokenSource()){
+        var preview=engine.FramingPreview(source,912,576,false,cancel.Token);
+        cancel.Cancel();
+        try{await preview;throw new Exception("Framing did not stop.");}
+        catch(OperationCanceledException) when(cancel.IsCancellationRequested){}
+        using var unlocked=File.Open(source,FileMode.Open,FileAccess.Read,FileShare.None);
+    }
+    var camera=await engine.Proof(new NativePlan("image-to-video",Source:source,Width:512,Height:320,
+        Treatment:"Pan right",Fit:true),ct);
+    Check(!camera.Before.SequenceEqual(camera.After),"moving camera has distinct endpoints");
+    var grade=await engine.Proof(new NativePlan("video-to-video",Source:F("clip.mp4"),Treatment:"Monochrome"),ct);
+    Check(!grade.Before.SequenceEqual(grade.After),"grade changes the first frame");
+    Check(original.SequenceEqual(File.ReadAllBytes(source)),"framing preserves source and metadata");
+    File.Delete(source);
+    Check(!Directory.GetDirectories(Path.GetTempPath(),"Trinity-proof-*").Except(prior).Any(),"proof cleanup");
+    Console.WriteLine("PASS exact 912 × 576 Fit and Fill proofs, metadata, invalid files, cancellation, camera and grading.");
+}
 {
     var prior=Directory.GetDirectories(Path.GetTempPath(),"Trinity-preview-*");
     await tools.Encode(["-f","lavfi","-i","color=red:s=1920x1080:d=1","-frames:v","1","-c:v","libwebp",F("still.webp")],ct);

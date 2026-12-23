@@ -15,6 +15,14 @@ internal sealed record NativePlan(
     internal bool Motion => Mode=="image-to-video";
     internal static readonly string[] Moves=["Push in","Pull back","Pan left","Pan right","Hold"];
     internal static readonly string[] Grades=["Cool shadows","Warm film","Monochrome","High contrast","Soft fade"];
+    internal static void ValidateSize(int width,int height,bool motion)
+    {
+        int max=motion?1920:1536;
+        if(width<64 || height<64 || width>max || height>max || width%8!=0 || height%8!=0)
+            throw new TrinityException($"Use multiples of 8 from 64 to {max} pixels per side.");
+        if(motion && width*height>2073600)
+            throw new TrinityException("Choose at most 2,073,600 pixels per video frame.");
+    }
     internal void Validate()
     {
         if(!Protocol.IsMode(Mode) || (Mode=="text-to-image") != (Source==null))
@@ -32,12 +40,7 @@ internal sealed record NativePlan(
                 !double.IsFinite(Strength) || Strength is <.01 or >.85)
                 throw new TrinityException("Check the seed, steps, guidance and refinement settings.");
         }
-        if(Still || Motion){
-            int max=Motion?1920:1536;
-            if(Width<64 || Height<64 || Width>max || Height>max || Width%8!=0 || Height%8!=0 ||
-                (Motion && Width*Height>2073600))
-                throw new TrinityException($"Use multiples of 8 from 64 to {max} pixels. Motion supports up to 1920 × 1080 pixels per frame.");
-        }
+        if(Still || Motion)ValidateSize(Width,Height,Motion);
         if(Motion && (!Moves.Contains(Treatment) || Frames is <2 or >600 || Fps is <1 or >60))
             throw new TrinityException("Choose a camera move, 2–600 frames and 1–60 FPS.");
         if(Mode=="video-to-video" && !Grades.Contains(Treatment))
@@ -170,9 +173,11 @@ internal sealed partial class NativeRender
             $"scale={dim}:force_original_aspect_ratio=increase:flags=lanczos,crop={dim},setsar=1";
     }
 
-    // Compose at the requested size. The final crop removes only the model's extra padding.
+    // A source preview and an edit share the exact output frame. The temporary
+    // padding required by the model is removed after editing, so never preview it.
+    static string StillFrame(int width,int height,bool fit)=>Frame(width,height,fit)+",format=rgb24";
     internal static string StillFilter(NativePlan plan,int modelWidth,int modelHeight){
-        string filter=Frame(plan.Width,plan.Height,plan.Fit)+",format=rgb24";
+        string filter=StillFrame(plan.Width,plan.Height,plan.Fit);
         return plan.Width==modelWidth && plan.Height==modelHeight ? filter :
             filter+$",pad={modelWidth}:{modelHeight}:(ow-iw)/2:(oh-ih)/2:black";
     }

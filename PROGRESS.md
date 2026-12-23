@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current tested candidate is v3.1.2 after 14 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
+The current tested candidate is v3.1.3 after 15 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
 
 ## Review before the first design
 
@@ -22,7 +22,7 @@ Preserve existing workflows and file formats, local labels, favorites, models an
 
 ## Next ideas
 
-Preview actual image framing before entering a prompt. Clarify how camera movement fits a picture, then refine the remaining dialogs.
+Improve selecting and saving video frames. Recheck closing and recovery across the media tools.
 
 ## Preflight and short plan
 
@@ -118,3 +118,9 @@ Used [Windows progress controls](https://learn.microsoft.com/en-us/windows/apps/
 Tested 17 width changes, the open menu, Escape, dismiss button, reuse, resize while open, private result protection and video actions for three renderers. Inspected the compact, menu, full-width, image and video states. A real two-image GPU batch showed about 40 more vertical pixels of the result at 895 × 580. Checked layout and width of the history list template. Did not interact with the physical popup. Passed AI editing, video, desktop launch and cancel, service, companion and client tests.
 
 Used [Windows command bar guidance](https://learn.microsoft.com/en-us/windows/apps/design/controls/command-bar) and [WPF keyboard navigation](https://learn.microsoft.com/en-us/dotnet/api/system.windows.input.keyboardnavigationmode?view=windowsdesktop-10.0).
+
+## v3.1.3 · Check the crop before an AI edit
+
+The FFmpeg tests compared a square image at 912 × 576 against the actual preparation filter with model padding followed by cropping. Fit and Crop matched pixel for pixel. Verified source preservation, cancellation, invalid size, missing and changed input, no metadata carryover and no new gallery items. Inspected 512 × 320 and custom size behavior, both laptop and wide layouts, camera and grade proofs. Native and service video, AI, client, companion and both packaged desktop launches passed. AI edits can change the framed content.
+
+Consulted FFmpeg's [scaling](https://ffmpeg.org/ffmpeg-filters.html#scale) and [camera filters](https://ffmpeg.org/ffmpeg-filters.html#zoompan) for sizing and motion.

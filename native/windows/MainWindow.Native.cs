@@ -63,7 +63,13 @@ public partial class MainWindow
 
     void NativeControls(){
         bool movie=Direct && mode>=2;
-        ProofButton.Content=mode==2?"Preview start and end":"Compare grade on first frame";
+        FrameBox.Visibility=Visible(Direct && mode>0);
+        ProofLabel.Text=mode switch{1=>"Preview framing",2=>"Preview start and end",_=>"Compare grade on first frame"};
+        ProofButton.ToolTip=ProofLabel.Text+"   ·   Ctrl+P";
+        AutomationProperties.SetName(ProofButton,ProofLabel.Text);
+        Fit.Content=mode==2?"Fit before camera move":"Fit whole picture";
+        FramingHint.Visibility=Visible(mode!=3);
+        DescribeFraming();
         PromptBlock.Visibility=Tips.Visibility=SeedPanel.Visibility=Visible(!movie);
         Grid.SetColumnSpan(SizeChoicePanel,movie?3:1);
         SegmentWidth.Width=Direct?new GridLength(0):new GridLength(1,GridUnitType.Star);
@@ -77,15 +83,19 @@ public partial class MainWindow
         DescribeChoice();
     }
     void TreatmentChanged(object sender,SelectionChangedEventArgs e){
-        DescribeChoice();DiscardProof();
+        DescribeChoice();DescribeFraming();DiscardProof();
     }
     bool proof;
     void DiscardProof(){
         if(!proof || updating)return;
         proof=false;
         ClearView();
+        if(!busy)Message("Settings changed. Press Ctrl+P for a new preview.");
     }
-    async void PreviewVideo(object? sender,RoutedEventArgs? e)=>await CompareVideo();
+    async void PreviewVideo(object? sender,RoutedEventArgs? e){
+        if(mode==1)await PreviewFraming();
+        else await CompareVideo();
+    }
     internal async Task CompareVideo(){
         if(!Direct || mode<2 || busy || closing || checking)return;
         try{
@@ -154,13 +164,16 @@ public partial class MainWindow
         UpdateButtons();
     }
 
-    internal NativePlan NativeRequest(){
+    void CheckNativeSource(){
         if(!Direct)throw new TrinityException("Choose Native as the renderer.");
         if(Current.Origin!=null)throw new TrinityException("Choose this result from Files to use it with Native.");
         if(Current.LibrarySource!=null)library.Validate(Current.LibrarySource);
         if(Current.SourceStamp is {} stamp && Stamp(Current.File)!=stamp)
             throw new TrinityException("The source changed. Choose the file again to review it.");
         if(mode>0 && Current.File!="")Upscaler.Input(Current.File);
+    }
+    internal NativePlan NativeRequest(){
+        CheckNativeSource();
         var r=Request();
         int count=mode<2?Batch.SelectedIndex+1:1;
         if(count is <1 or >4 || r.Seed>int.MaxValue-count+1)

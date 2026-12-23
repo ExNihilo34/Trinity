@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO;
 
 namespace TrinityNative.Core;
@@ -45,6 +46,58 @@ internal sealed partial class NativeRender
             });
     }
 
+    // Framing is independent of prompts, model availability and the editing strength.
+    internal async Task<byte[]> FramingPreview(string source,int width,int height,bool fit,CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        NativePlan.ValidateSize(width,height,false);
+        if(string.IsNullOrWhiteSpace(source) || Path.GetExtension(source).ToLowerInvariant() is not (".png" or ".jpg" or ".jpeg"))
+            throw new TrinityException("Choose a PNG or JPEG picture to preview the framing.");
+        if(!HasMedia)throw new TrinityException("Restore Trinity’s FFmpeg and FFprobe tools to preview the framing.");
+        using var limit=CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(30));
+        try{
+            using var held=LockSource(source);
+            var media=await Upscaler.Inspect(tools,source,limit.Token).ConfigureAwait(false);
+            if(media.Video)throw new TrinityException("Choose a still picture to preview the framing.");
+            return await PreviewPng(source,media.Track,StillFrame(width,height,fit),limit.Token,(width,height))
+                .ConfigureAwait(false);
+        }catch(OperationCanceledException) when(!ct.IsCancellationRequested){
+            throw new TrinityException("Framing took too long. Try a smaller source picture.");
+        }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){
+            ct.ThrowIfCancellationRequested();
+            throw new TrinityException("Can’t preview this picture. Check the file and free disk space, then try again.");
+        }
+    }
+
+    async Task<byte[]> PreviewPng(string source,int track,string filter,CancellationToken ct,
+        (int Width,int Height)? expected=null)
+    {
+        ct.ThrowIfCancellationRequested();
+        var scratch=Directory.CreateTempSubdirectory("Trinity-proof-");
+        string path=Path.Combine(scratch.FullName,"frame.png");
+        try{
+            await tools.Encode([..Upscaler.Input(source),"-map",$"0:{track}","-vf",filter,..Png(path)],ct)
+                .ConfigureAwait(false);
+            using var output=LockSource(path);
+            if(output.Length is <45 or >16777216)throw new TrinityException("This frame cannot be previewed.");
+            byte[] png=new byte[output.Length];
+            await output.ReadExactlyAsync(png,ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if(BinaryPrimitives.ReadUInt64BigEndian(png)!=0x89504E470D0A1A0AUL ||
+                !png.AsSpan(12,4).SequenceEqual("IHDR"u8) || !png.AsSpan(png.Length-8,4).SequenceEqual("IEND"u8))
+                throw new TrinityException("The preview is incomplete. Try opening the source again.");
+            int width=BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16));
+            int height=BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20));
+            if(width is <1 or >1536 || height is <1 or >1536 || expected.HasValue && expected.Value!=(width,height))
+                throw new TrinityException("The preview has an unexpected size. Check your output dimensions.");
+            return png;
+        }finally{
+            File.Delete(path);
+            scratch.Delete();
+        }
+    }
+
     // Reuse the export filters at both ends of a two-frame move. Work does not depend on clip length.
     internal async Task<(byte[] Before,byte[] After)> Proof(NativePlan plan,CancellationToken ct)
     {
@@ -53,19 +106,11 @@ internal sealed partial class NativeRender
         using var locked=LockSource(plan.Source!);
         var media=await Upscaler.Inspect(tools,plan.Source!,ct);
         if(media.Video==plan.Motion)throw new TrinityException("Check the source type.");
-        string id=Guid.NewGuid().ToString("N");
-        async Task<byte[]> RenderFrame(bool after){
-            var path=Path.Combine(Path.GetTempPath(),$"Trinity-proof-{id}-{after}.png");
-            try{
-                string filter=plan.Motion?MotionFilter(plan with{Frames=2})+(after?@",select=eq(n\,1)":""):
-                    after?Grade(plan.Treatment):"null";
-                filter+=",format=yuv420p,scale='min(1440,iw)':'min(1440,ih)':force_original_aspect_ratio=decrease:flags=lanczos";
-                await tools.Encode([..Upscaler.Input(plan.Source!),"-map",$"0:{media.Track}","-vf",filter,..Png(path)],ct);
-                var size=new FileInfo(path);
-                if(!size.Exists || size.Length is <16 or >16777216)
-                    throw new TrinityException("This frame cannot be previewed.");
-                return await File.ReadAllBytesAsync(path,ct);
-            }finally{if(File.Exists(path))File.Delete(path);}
+        Task<byte[]> RenderFrame(bool after){
+            string filter=plan.Motion?MotionFilter(plan with{Frames=2})+(after?@",select=eq(n\,1)":""):
+                after?Grade(plan.Treatment):"null";
+            filter+=",format=yuv420p,scale='min(1440,iw)':'min(1440,ih)':force_original_aspect_ratio=decrease:flags=lanczos";
+            return PreviewPng(plan.Source!,media.Track,filter,ct);
         }
         return (await RenderFrame(false),await RenderFrame(true));
     }

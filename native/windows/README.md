@@ -1,6 +1,6 @@
-# Trinity for Windows v3.1.2
+# Trinity for Windows v3.1.3
 
-Launch **Trinity-Windows-v3.1.2.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
+Launch **Trinity-Windows-v3.1.3.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
 
 ## Native studio
 
@@ -21,7 +21,7 @@ The source card shows a small preview, the file type and file size. Choose the c
 | Workflow | Try this | Result |
 | --- | --- | --- |
 | Text to image | Describe a blue glass teapot in window light. Try 20 steps at 512 × 512. | A PNG for each variation |
-| Image to image | Choose a picture. Describe the desired result. Start at 25%, then raise strength for larger changes. | A new PNG and a comparison slider |
+| Image to image | Choose a picture and a size. Press Ctrl+P to preview framing. Try Fit whole picture to keep all the edges. Describe the result and start at 25% refinement. | A new PNG and a comparison slider |
 | Image to video | Choose a camera move. Try 72 frames at 24 FPS. Preview start and end before exporting. | A silent three-second MP4 |
 | Video to video | Choose a color grade and compare the first frame. Keep or mute the first audio track. | A full-length H.264 MP4 |
 
@@ -105,7 +105,7 @@ Launch with --no-connect to postpone the first setup check. Use --start-engine t
 | Ctrl+1 through Ctrl+4 | Change workflow |
 | Ctrl+L / Ctrl+O | Focus the description or effect / select a source |
 | Ctrl+Enter / Esc | Render / cancel |
-| Ctrl+P / Ctrl+F | Compare a video effect / extract a frame |
+| Ctrl+P / Ctrl+F | Preview image framing or a video effect / extract a frame |
 | Ctrl+G / Ctrl+M / Ctrl+U | Files / Models / Upscale |
 | Ctrl+S / Ctrl+Shift+S / Ctrl+R | Save a copy / save a recipe / open a recipe |
 | Ctrl+H / Ctrl+T | Recent jobs / toggle native thumbnails |

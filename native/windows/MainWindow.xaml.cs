@@ -64,7 +64,7 @@ public partial class MainWindow:Window
         Height=Math.Min(1130,Math.Min(SystemParameters.WorkArea.Height,Math.Max(725,SystemParameters.WorkArea.Height*.89)));
         SetRainPaused(!offscreen && MotionPreference.IsPaused());
         InitializeWorkspace();
-        Fit.Checked+=(_,_)=>DiscardProof();Fit.Unchecked+=(_,_)=>DiscardProof();
+        Fit.Checked+=(_,_)=>FramingChanged();Fit.Unchecked+=(_,_)=>FramingChanged();
         CustomWidth.TextChanged+=(_,_)=>DiscardProof();CustomHeight.TextChanged+=(_,_)=>DiscardProof();
         Pixels.ItemsSource=sizes;
         Batch.ItemsSource=new[]{"One image","Two variations","Three variations","Four variations"};
@@ -435,12 +435,7 @@ public partial class MainWindow:Window
         if(mode>0 && Current.Origin==null && Current.File.Length==0)throw new TrinityException("Choose the source file first.");
         var r=new RenderRequest{Mode=modes[mode],Renderer=Engine,Prompt=text,NegativePrompt=MovieGrade?"":Negative.Text.Trim()};
         if(mode<3){
-            if(Pixels.SelectedIndex==sizes.Length-1){
-                r.Width=Integer(CustomWidth.Text,"width",64,4096);r.Height=Integer(CustomHeight.Text,"height",64,4096);
-            }else{
-                string[] pair=sizes[Math.Max(0,Pixels.SelectedIndex)].Split('×');
-                r.Width=int.Parse(pair[0]);r.Height=int.Parse(pair[1]);
-            }
+            (r.Width,r.Height)=RequestedSize();
             if((!Direct || mode<2) && !string.IsNullOrWhiteSpace(Seed.Text))r.Seed=Integer(Seed.Text,"seed",0,int.MaxValue);
             bool wan=mode==2 && Engine=="comfy";
             int step=wan?32:8;
@@ -621,6 +616,7 @@ public partial class MainWindow:Window
         Message("Your draft is ready. Earlier results are in Recent jobs.");
     }
     void ClearView(){
+        FramingBadge.Visibility=Visibility.Collapsed;
         CloseActions(false);
         proof=false;displayed=null;Output.Source=null;ResultActions.Visibility=Visibility.Collapsed;Movie.Visibility=Commands.Visibility=Visibility.Collapsed;
         CompareWith(null);
@@ -634,6 +630,7 @@ public partial class MainWindow:Window
         img.EndInit();img.Freeze();return img;
     }
     internal void Present(Job job,BitmapSource? picture,BitmapSource? source=null){
+        FramingBadge.Visibility=Visibility.Collapsed;
         CloseActions(false);
         proof=false;displayed=job;
         Heading.Text=job.Width>0 && job.Height>0?$"{job.Width} × {job.Height}":job.Video?"Video":"Image";
