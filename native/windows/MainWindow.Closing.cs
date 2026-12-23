@@ -26,14 +26,17 @@ public partial class MainWindow
         if (!busy || ClosePrompt.Visibility == Visibility.Visible) return;
         focusBeforeExit = Keyboard.FocusedElement;
         bool cancel = rendering && !stopping;
-        CloseQuestion.Text = cancel ? "Cancel and close Trinity?" : "Close when finished?";
-        CloseExplanation.Text = readingSource
+        CloseQuestion.Text = cancel && finalPreview ? "Stop preview and close Trinity?" :
+            cancel ? "Cancel and close Trinity?" : "Close when finished?";
+        CloseExplanation.Text = cancel && finalPreview
+            ? "The result is already saved. Closing stops its preview and clears your drafts."
+            : readingSource
             ? "Stop checking this file and close Trinity? Files on disk stay unchanged. Closing clears your drafts."
             : cancel
             ? "Trinity will ask the renderer to stop. Completed files stay in Files. Closing clears your drafts."
             : "Trinity will finish the current operation before closing. Saved files stay on disk. Closing clears your drafts.";
         ContinueWork.Content = cancel ? "Keep working" : "Stay open";
-        CancelAndClose.Content = cancel ? "Cancel and close" : "Finish and close";
+        CancelAndClose.Content = cancel && finalPreview ? "Stop preview and close" : cancel ? "Cancel and close" : "Finish and close";
         CancelAndClose.Visibility = Visibility.Visible;
         ClosePrompt.Visibility = Visibility.Visible;
         StudioRoot.IsEnabled = false;

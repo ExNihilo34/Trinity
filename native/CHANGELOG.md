@@ -69,3 +69,9 @@
 - The four workflows stay together on an ultrawide display. The active workflow has a blue underline, keyboard focus gets a separate outline and shortcut hints appear only with room to spare.
 - The prompt expands on tall displays. The opening canvas has a scalable Trinity mark with a fine blue ring, one example action and a direct file choice in source workflows. You can refresh recent jobs before you have any.
 - Adjusted the comparison divider to follow how Windows rounds image sizes on the display.
+
+## v3.1.1
+
+- A live status card replaces the welcome prompt while Trinity works. It shows the current task, elapsed time, and submitted settings. A smaller card appears over pictures.
+- Native batches now distinguish the running image and seed from edits for the next draft. The progress indicator uses reported stages and real counts. The time display stays separate from screen reader alerts.
+- Once the last result has been saved, stopping its preview leaves the file intact. Cancelling a camera preview and dismissing an open dropdown are distinct from stopping a render.

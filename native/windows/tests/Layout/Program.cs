@@ -285,6 +285,7 @@ internal static partial class Layout
         if(output!=null)Icon(app,output);
         TestComposition(client,output);
         TestNavigation(client,output);
+        InspectProgress(client,output);
         CycleDrafts(client);
         TestReplacement(client,output);
         CheckSound(client,output);

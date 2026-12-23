@@ -63,6 +63,18 @@ internal static partial class Layout
         var library=new MediaLibrary(root.FullName,Path.Combine(root.FullName,"notes.json"));
         Directory.CreateDirectory(Path.GetDirectoryName(library.OutputFolder)!);
         var w=new MainWindow(client,true,library);
+        void CheckRunning()
+        {
+            Check(w.BusyScreen.Visibility==Visibility.Visible && w.WelcomePanel.Visibility==Visibility.Collapsed &&
+                w.NextDraft.Visibility==Visibility.Visible && w.ActionText.Text=="Cancel render",
+                "native work replaces the welcome panel and identifies the editable next draft");
+        }
+        void CheckRestored()
+        {
+            Check(w.BusyScreen.Visibility==Visibility.Collapsed && w.WelcomePanel.Visibility==Visibility.Visible &&
+                w.NextDraft.Visibility==Visibility.Collapsed && w.Renderer.IsEnabled && w.Generate.IsEnabled &&
+                w.ActionText.Text!="Cancel render","native render controls restored. "+w.Status.Text);
+        }
         var model=new InstalledModel("Stable Diffusion 1.5","test.safetensors","",1,true,"","");
         var modes=w.Modes.Children.OfType<Button>().ToList();
         w.NativeHealth(true,true,null);
@@ -101,12 +113,28 @@ internal static partial class Layout
             {
                 string original=w.Prompt.Text;
                 var pending=w.RunNative();
+                CheckRunning();
+                string plan=w.RunningPlan.Text;
+                Check(plan.Contains("512 × 320") && plan.Contains("10 steps") && w.RenderCount.Text=="Image 1 of 2",
+                    "the live image plan shows the submitted size, steps and batch count");
                 Check(w.Prompt.IsEnabled && !w.Renderer.IsEnabled, "draft stays editable without changing the active route");
+                Check(w.Batch.IsEnabled && w.Steps.IsEnabled && w.Seed.IsEnabled,"next image settings stay editable");
                 w.Prompt.Text="The next picture";
+                w.Batch.SelectedIndex=0;
+                w.Steps.Text="23";
+                w.Seed.Text="808";
+                Check(w.RunningPlan.Text==plan && w.RenderCount.Text=="Image 1 of 2",
+                    "typing the next draft cannot change the submitted render plan");
                 Draw(w,1366,728,"working",output);
                 await pending;
+                CheckRestored();
                 Check(w.Prompt.Text=="The next picture" && w.Caption.Text==original, "result matches submitted snapshot while edits survive");
+                Check(w.Batch.SelectedIndex==0 && w.Steps.Text=="23" && w.Seed.Text=="808",
+                    "next image settings survive completion of both submitted images");
                 w.Prompt.Text=original;
+                w.Batch.SelectedIndex=1;
+                w.Steps.Text="10";
+                w.Seed.Text="240";
             });
             Check(w.Save.IsEnabled && w.History.Items.Count==3 && w.Output.Source!=null &&
                 w.Summary.Text.Contains("241") && Directory.GetFiles(library.OutputFolder,"*.png").Length==2,
@@ -123,6 +151,7 @@ internal static partial class Layout
                 "reuse output from native studio");
             w.Steps.Text="10";w.Strength.Value=47;
             Pump(w.RunNative);
+            CheckRestored();
             Check(w.CompareBar.Visibility==Visibility.Visible && w.History.Items.Count==4,"real comparison. "+w.Status.Text);
             w.Comparison.Value=40;
             Draw(w,1440,930,"ai-edit",output);
@@ -168,6 +197,7 @@ internal static partial class Layout
             Check(w.CompareBar.Visibility==Visibility.Collapsed,"changed preview clears");
             w.Treatment.SelectedIndex=3;
             Pump(w.RunNative);
+            CheckRestored();
             Check(w.Output.Source!=null && w.ViewMovie.IsEnabled && w.Summary.Text.Contains("3 s"),"rendered MP4. "+w.Status.Text);
             string renderedClip=Directory.GetFiles(library.OutputFolder,"*.mp4").Single();
             CheckMovieInfo(client,library,renderedClip,output);
@@ -203,6 +233,7 @@ internal static partial class Layout
             Check(w.Comparison.Value==100,"compare the full original frame");
             ResetSplit(w.Comparison);
             Pump(w.RunNative);
+            CheckRestored();
             Check(Directory.GetFiles(library.OutputFolder,"*.mp4").Length==2 && w.Summary.Text.Contains("Monochrome"),"grade. "+w.Status.Text);
             Draw(w,1360,860,"native-grade",output);
             Click(modes[2]);
@@ -210,6 +241,7 @@ internal static partial class Layout
             w.Pixels.SelectedIndex=6;
             Pump(async ()=>{
                 var run=w.RunNative();
+                CheckRunning();
                 await Task.Delay(350);
                 w.AskToClose();
                 Check(w.ClosePrompt.Visibility==Visibility.Visible && !w.StudioRoot.IsEnabled &&
@@ -219,19 +251,23 @@ internal static partial class Layout
                 Click(w.ContinueWork);
                 Check(w.StudioRoot.IsEnabled && w.ClosePrompt.Visibility==Visibility.Collapsed &&
                     w.ActionText.Text=="Cancel render","declining close leaves work running");
+                CheckRunning();
                 Click(w.Generate);
                 await run;
+                CheckRestored();
             });
             Check(w.Status.Text.StartsWith("Cancelled") && !Directory.GetDirectories(library.OutputFolder).Any() &&
                 Directory.GetFiles(library.OutputFolder,"*.mp4").Length==2,"cancel actual render. "+w.Status.Text);
             Pump(async ()=>{
                 var run=w.RunNative();
+                CheckRunning();
                 await Task.Delay(350);
                 w.AskToClose();
                 Click(w.CancelAndClose);
                 Check(w.CancelAndClose.Visibility==Visibility.Collapsed && w.ContinueWork.Content.ToString()=="Stay open",
                     "confirming close requests one cancellation");
                 await run;
+                CheckRestored();
             });
             Check(w.Status.Text.StartsWith("Cancelled") && w.ClosePrompt.Visibility==Visibility.Collapsed &&
                 w.StudioRoot.IsEnabled && !Directory.GetDirectories(library.OutputFolder).Any() &&

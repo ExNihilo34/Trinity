@@ -136,9 +136,10 @@ public partial class MainWindow:Window
         Generate.Background=ColorOf(rendering?"Warn":"Sky");
         Generate.ToolTip=rendering?"Cancel   ·   Esc":"Generate   ·   Ctrl+Enter";
         ActionIcon.Text=rendering?"\uE711":"\uE734";
-        ActionText.Text=rendering?(stopping?"Cancelling…":readingSource?"Cancel check":"Cancel render"):mode switch{
+        ActionText.Text=rendering?(stopping?"Cancelling…":readingSource?"Cancel check":finalPreview?"Stop preview":cancelAction):mode switch{
             0=>"Generate image",1=>"Apply changes",2=>"Generate video",_=>AI?"Restyle video":"Grade full video"
         };
+        System.Windows.Automation.AutomationProperties.SetName(Generate,ActionText.Text);
     }
     void StoreDraft(bool includeRenderer=true){
         var d=Current;
@@ -473,23 +474,6 @@ public partial class MainWindow:Window
         }
         return r;
     }
-    void PhaseText(string text,string description=""){
-        Phase.Text=text;PhaseDetail.Text=Short(description,175);
-    }
-    void Busy(bool value,bool job=false){
-        busy=value;rendering=value && job;
-        BusyScreen.Visibility=Visible(value);Bar.Visibility=Visible(value);Bar.IsIndeterminate=value;
-        if(value){
-            ++epoch;inspect?.Cancel();checking=false;inspect=null;
-            watch.Restart();Elapsed.Text="00:00:00";clock.Start();
-            operation=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-        }else{
-            clock.Stop();watch.Stop();stopping=false;activeId=null;
-            operation?.Dispose();operation=null;
-            FinishExitRequest();
-        }
-        UpdateButtons();
-    }
     async void Run(object? sender,RoutedEventArgs? e){
         if(rendering){RequestStop();return;}
         if(checking || busy || !connected || closing || offscreen)return;
@@ -501,6 +485,7 @@ public partial class MainWindow:Window
         catch(Exception ex){Message(Error(ex),true);return;}
         Busy(true,true);
         var ct=operation!.Token;
+        ShowSubmission(request);
         PhaseText("Checking renderer…");Message("Checking this workflow before sending media.");
         bool submissionPending=false;
         try{
@@ -564,7 +549,7 @@ public partial class MainWindow:Window
             return;
         }
         try{
-            PhaseText("Opening result…");
+            PreviewSaved(true);
             token.ThrowIfCancellationRequested();
             await ShowResult(job,token,mode==1?Current.SourcePreview:null);
         }catch(OperationCanceledException) when(token.IsCancellationRequested){
@@ -842,7 +827,12 @@ public partial class MainWindow:Window
         else if(Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift) && e.Key==Key.D)SwapDraft(this,e);
         else if(Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift) && e.Key==Key.M && RainButton.IsVisible)ToggleRain(this,e);
         else if(e.Key==Key.F5)Check(null,null);
-        else if(e.Key==Key.Escape && rendering)Run(null,null);
+        else if(e.Key==Key.Escape && rendering){
+            if(e.OriginalSource is ComboBox {IsDropDownOpen:true} ||
+                Keyboard.FocusedElement is ComboBoxItem ||
+                new[]{Batch,Pixels,Treatment,Sound}.Any(b=>b.IsDropDownOpen))return;
+            Run(null,null);
+        }
         else return;
         e.Handled=true;
     }

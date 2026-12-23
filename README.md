@@ -1,6 +1,6 @@
 # Trinity
 
-## Trinity Native v3.1.0 for Windows
+## Trinity Native v3.1.1 for Windows
 
 The [new native studio](native/README.md) runs generation, editing, camera moves and color grades directly on Windows. Its WPF desktop uses the local GPU and media tools without an embedded browser. Choose a batch of variations, compare edits, capture a video frame and save a reusable recipe.
 

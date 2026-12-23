@@ -90,7 +90,7 @@ public partial class MainWindow
         if(!Direct || mode<2 || busy || closing || checking)return;
         try{
             var plan=NativeRequest();
-            Busy(true,true);
+            Busy(true,true,"Cancel preview");
             var ct=operation!.Token;
             PhaseText("Previewing "+plan.Treatment,"Your source stays unchanged.");
             var frames=await Task.Run(async ()=>{
@@ -188,14 +188,14 @@ public partial class MainWindow
             batch.Validate();
             nativeBatchActive = true;
             Busy(true, true);
+            ShowBatch(batch,0);
             var ct = operation!.Token;
             var output = library.EnsureOutputFolder();
             var report = new Progress<string>(stage =>
             {
                 if(stage == NativeRender.CleanupWarning) cleanupPending = true;
-                if (!rendering || stopping || operation?.Token != ct) return;
-                string title = batch.Count == 1 ? "Rendering on this PC" : $"Image {Math.Min(completed + 1, batch.Count)} of {batch.Count}";
-                PhaseText(title, stage);
+                if (!rendering || stopping || finalPreview || operation?.Token != ct) return;
+                PhaseText(batch.Plan.Still?"Rendering image":"Rendering video",stage);
             });
             PhaseText("Preparing your render…", "Checking the source and model");
             Message("You can edit the next draft. Esc cancels this render.");
@@ -217,8 +217,14 @@ public partial class MainWindow
                         if (ct.IsCancellationRequested) return;
                         try
                         {
+                            PreviewSaved(completed==batch.Count);
                             await ShowNative(result, ct);
                             SessionJobs(result.Job.Id);
+                            if(!stopping && completed<batch.Count)
+                            {
+                                ShowBatch(batch,completed);
+                                PhaseText("Preparing the next image…",$"{completed} saved in Files.");
+                            }
                         }
                         catch
                         {
@@ -262,7 +268,7 @@ public partial class MainWindow
             Summary.Text+=$"    ·    {result.Info.Seconds:0.##} s    ·    "+(result.Info.Audio==""?"Silent":"With audio");
             Summary.ToolTip=Summary.Text;
         }
-        Message(result.Plan.Mode=="image-to-image" && original==null
+        if(!nativeBatchActive)Message(result.Plan.Mode=="image-to-image" && original==null
             ? "Saved edit. Comparison needs the original draft that made it."
             : "Saved in Files. Your original stays unchanged.");
     }

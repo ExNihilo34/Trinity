@@ -52,6 +52,7 @@ public partial class MainWindow
         }
         CanvasHost.SizeChanged += (_, e) =>
         {
+            FitProgress();
             bool shortView = e.NewSize.Height < 365;
             bool tallView = e.NewSize.Height >= 720 && e.NewSize.Width >= 800;
             WelcomeMark.Visibility = Visible(e.NewSize.Height >= 270);

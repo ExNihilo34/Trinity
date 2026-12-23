@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current tested candidate is v3.1.0 after 12 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
+The current tested candidate is v3.1.1 after 13 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
 
 ## Review before the first design
 
@@ -22,7 +22,7 @@ Preserve existing workflows and file formats, local labels, favorites, models an
 
 ## Next ideas
 
-Make live progress and the next draft clear. Recover usable canvas space in laptop result views.
+Recover space in compact result views and make history entries recognizable. Then address camera previews and the remaining dialogs.
 
 ## Preflight and short plan
 
@@ -106,3 +106,9 @@ Used [Microsoft's inline warning guidance](https://learn.microsoft.com/en-us/win
 The compact comparison test detected a two-pixel divider error after the layout changed. Fixed the rounding in the program and preserved the test tolerance. Checked the four workflow indicators and shortcuts, labels, examples, action bounds, prompt height and navigation width through 13 resizes from 877 × 578 to 3440 × 1440. Inspected laptop, mid-size and ultrawide canvas, source, camera and comparison views. Passed 320 rapid switches, video, local GPU, normal launch and close during an active render, client, Java and companion tests. WPF screenshot tests used 96 dpi. Other physical display scaling and a screen reader were not tested.
 
 Used Microsoft's [responsive design guidance](https://learn.microsoft.com/en-us/windows/apps/design/layout/screen-sizes-and-breakpoints-for-responsive-design), [Windows typography](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/typography), [WPF keyboard focus](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/focus-overview), [layout rounding](https://learn.microsoft.com/en-us/dotnet/api/system.windows.frameworkelement.uselayoutrounding?view=windowsdesktop-10.0) and [DPI lookup](https://learn.microsoft.com/en-us/dotnet/api/system.windows.media.visualtreehelper.getdpi?view=windowsdesktop-10.0).
+
+## v3.1.1 · Separate the active render from your next draft
+
+Fixed the initial build's padding arguments. Ran local GPU creation and refinement, editing the prompt, step count, batch size and seed during a two-image job. Verified the originals rendered, both files survived and the new draft stayed editable. Tested real video, cancel, cancel on close, retained previews, application launch, companion and Java checks. Inspected the running desktop interface in offscreen WPF captures, including an intentionally long queue message, laptop overlay and saved-preview close dialog. Queue and published-preview UI tests used known inputs. Actual screen readers, physical Escape with a dropdown open and remote engines remain untested.
+
+Used [Windows progress controls](https://learn.microsoft.com/en-us/windows/apps/design/controls/progress-controls) and [WPF live settings](https://learn.microsoft.com/en-us/dotnet/api/system.windows.automation.automationproperties.livesettingproperty?view=windowsdesktop-10.0).
