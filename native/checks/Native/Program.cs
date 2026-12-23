@@ -46,6 +46,28 @@ foreach(string broken in new[]{body.Replace("{","{\"Source\":\"invalid\","),body
 File.Delete(recipeFile);
 Console.WriteLine("PASS offline validation, portable recipes, no-overwrite and cancellation.");
 if(!args.Contains("--media")){folder.Delete();return;}
+foreach(var ext in new[]{"wav","mp3","m4a"}){
+    string file=F("sample."+ext);
+    await tools.Encode(["-f","lavfi","-i","sine=f=522:duration=1",file],ct);
+    var selected=await Soundtrack.SelectAsync(file,tools,ct);
+    Check(selected.Seconds is >.9 and <1.2,"audio duration "+ext);
+    using(var locked=await selected.OpenVerifiedAsync(ct)){
+        Check(locked.Position==0,"verification leaves audio ready for reading");
+        if(OperatingSystem.IsWindows()){
+            try{using var writer=File.OpenWrite(file);throw new Exception("Audio could be replaced during upload.");}
+            catch(IOException){}
+        }
+    }
+    var stamp=File.GetLastWriteTimeUtc(file);
+    byte[] changed=await File.ReadAllBytesAsync(file,ct);
+    changed[^1]^=1;
+    await File.WriteAllBytesAsync(file,changed,ct);
+    File.SetLastWriteTimeUtc(file,stamp);
+    await Reject(()=>selected.OpenVerifiedAsync(ct));
+    File.Delete(file);
+    await Reject(()=>selected.OpenVerifiedAsync(ct));
+    Console.WriteLine("PASS soundtrack "+ext+" timing, lock, same-size change and missing file.");
+}
 // The child can spend seconds between progress writes. Cancellation must not have to
 // wait for the next line, and a cancelled producer must not be reported as a tool failure.
 using(var stop=new CancellationTokenSource()){
@@ -114,6 +136,9 @@ foreach(string outcome in new[]{"success","cancel","failure"}){
     Directory.Delete(Path.GetDirectoryName(extra!)!);
 }
 Console.WriteLine("PASS incomplete cleanup preserves success, cancellation and failure.");
+File.Copy(F("clip.mp4"),F("disguised.m4a"));
+await Reject(()=>Soundtrack.SelectAsync(F("disguised.m4a"),tools,ct));
+Console.WriteLine("PASS refused a movie renamed as audio.");
 foreach(var move in NativePlan.Moves){
     var clip=await Render(new NativePlan("image-to-video",Source:F("shot.png"),Width:320,Height:192,Frames:18,Fps:12,Treatment:move,Fit:move=="Hold"));
     Check(clip.Info.Frames==18 && Math.Abs(clip.Info.Seconds-1.5)<.06 && clip.Job.PrivateSource,"motion");

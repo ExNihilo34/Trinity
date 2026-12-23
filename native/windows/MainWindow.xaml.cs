@@ -228,7 +228,7 @@ public partial class MainWindow:Window
         PickedFile.ToolTip=d.File.Length>0?d.File:null;
         ClearSource.Visibility=Visible(d.Origin!=null || d.File.Length>0);
         LocalOnly.IsEnabled=d.Origin?.PrivateSource!=true;
-        ChooseTrack.Content=d.Track.Length==0?"Choose audio":Short(Path.GetFileName(d.Track),31);
+        UpdateTrack();
     }
     async Task Switch(int i){
         if(i==mode || busy || closing)return;
@@ -269,7 +269,11 @@ public partial class MainWindow:Window
         }else Duration.Text="Set frames, FPS and segments to estimate the duration.";
     }
     void SizeChoice(object sender,SelectionChangedEventArgs e){DiscardProof();if(CustomSize!=null)CustomSize.Visibility=Visible(Pixels.SelectedIndex==sizes.Length-1);}
-    void AudioChanged(object sender,SelectionChangedEventArgs e){if(ChooseTrack!=null)ChooseTrack.Visibility=Visible(Sound.SelectedIndex==3);}
+    void AudioChanged(object sender,SelectionChangedEventArgs e){
+        if(TrackPanel==null)return;
+        UpdateTrack();
+        RevealTrack();
+    }
     void Adjust(object sender,RoutedPropertyChangedEventArgs<double> e){if(Percent!=null)Percent.Text=$"{e.NewValue:0}%";}
     void ShowSettings(object sender,RoutedEventArgs e){
         bool open=Advanced.Visibility!=Visibility.Visible;
@@ -288,11 +292,11 @@ public partial class MainWindow:Window
         Current.File="";Current.Origin=null;Current.LibrarySource=null;Current.SourcePreview=null;Current.SourceStamp=null;
         LocalOnly.IsChecked=true;SourceText();if(displayed==null)ClearView();
     }
-    void PickAudio(object sender,RoutedEventArgs e){
-        if(offscreen)return;
+    async void PickAudio(object sender,RoutedEventArgs e){
+        if(offscreen || busy || closing)return;
         var pick=new OpenFileDialog{Title="Choose a soundtrack – Trinity",Filter="Local audio|*.wav;*.mp3;*.m4a",AddToRecent=false};
         if(pick.ShowDialog(this)!=true)return;
-        Current.Track=pick.FileName;SourceText();
+        await ChooseAudio(pick.FileName);
     }
     void Example(object sender,RoutedEventArgs e){
         if(Direct && mode>=2 || ReferenceEquals(sender,CanvasAction) &&
@@ -460,7 +464,7 @@ public partial class MainWindow:Window
         }
         if(Amount.Visibility==Visibility.Visible)r.Strength=Strength.Value/100d;
         if(mode>=2 && !Direct){
-            if(Sound.SelectedIndex==3 && Current.Track=="")throw new TrinityException("Choose a soundtrack file or another sound option.");
+            if(Sound.SelectedIndex==3 && Current.Track==null)throw new TrinityException("Choose a soundtrack file or another sound option.");
             r.Sound=Sound.SelectedIndex switch{1=>"score",2=>"silent",4=>"original",_=>"auto"};
             r.Stabilize=Stabilize.IsChecked==true;
             if(mode==3)r.AiRestyle=AI;
@@ -511,18 +515,7 @@ public partial class MainWindow:Window
                 Message("Kept your draft. No render submitted.");return;
             }
             ct.ThrowIfCancellationRequested();
-            if(mode>0){
-                PhaseText("Preparing source…");
-                if(Current.LibrarySource!=null)library.Validate(Current.LibrarySource);
-                if(Current.SourceStamp is {} stamp && Stamp(Current.File)!=stamp)
-                    throw new TrinityException("The source changed on disk. Select it again to review the new version.");
-                request.InputId=Current.Origin!=null?await client.ReuseAsync(Current.Origin.Id,restricted,ct):
-                    await client.UploadAsync(Current.File,restricted,ct);
-            }
-            if(mode>=2 && Sound.SelectedIndex==3){
-                PhaseText("Preparing soundtrack…");
-                request.AudioId=await client.UploadAsync(Current.Track,false,ct);
-            }
+            if(mode>0)await PrepareInputs(request,restricted,ct);
             ct.ThrowIfCancellationRequested();
             PhaseText("Submitting render…");
             submitting=true;
@@ -704,7 +697,7 @@ public partial class MainWindow:Window
         CompareWith(null);
         d.ChangeRenderer(local!=""?3:target==3?1:job.Renderer=="java"?1:job.Renderer=="comfy" && target==1?2:0);
         if(d.Renderer==2)d.Checkpoint=job.Model;
-        if(target>=2 && d.Track!=""){d.Track="";d.Sound=0;}
+        if(target>=2 && d.Track!=null){d.Track=null;d.Sound=0;}
         d.Strength=target==1?25:target==3?80:35;
         d.Text=target==1?(d.Renderer==1?"Cool moonlight, gentle contrast":job.Prompt):target==3?"Matrix blue":"Slow zoom in";
         d.Seed="";d.Avoid="";

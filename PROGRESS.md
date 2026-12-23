@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current tested candidate is v3.0.2 after 3 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
+The current tested candidate is v3.0.3 after 4 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
 
 ## Review before the first design
 
@@ -22,7 +22,7 @@ Preserve existing workflows and file formats, local labels, favorites, models an
 
 ## Next ideas
 
-Protect soundtrack selection and local-only audio handling. Test a synthetic soundtrack using the actual service.
+Validate new source media before replacing a draft and guard against overlapping previews.
 
 ## Preflight and short plan
 
@@ -54,3 +54,9 @@ Reviewed Microsoft guidance on [window closing](https://learn.microsoft.com/en-u
 ## v3.0.2 · Reversible drafts and accurate originals
 
 An existing grade test caught the loss of playback when clearing old result actions. Restored source playback separately and kept the assertion. Confirmed a still proof hides playback. External player launch remains untested. Checked exact source identity, same-name reselection, zero seed, silent draft replacement prevention, swapping across workflows, variation and recipe recovery. Inspected the compact recipe screen, edit and grade views. Passed both running Windows checks, rapid navigation, all offline checks, GPU batch and private edit, native video and cancellation, companion and Java loopback checks. No external library or format changes.
+
+## v3.0.3 · Private soundtrack checks
+
+The isolated Java 2.81 service confirmed a private WAV upload. Checked the actual tone sequence after looping, trimming, and grading including a generated-score control. Six Java jobs, local AI creation and refinement, companion API checks and 68 client requests passed. WAV, MP3 and M4A tests caught deleted files and same-size replacements with unchanged timestamps. Rejected video disguised as audio. Examined compact and standard layouts, fixed the scroll test to check the top first and the audio controls after scrolling. Both real Windows runs passed. Only WAV was verified through a full custom soundtrack render. Remote helpers and hardware audio playback were not used.
+
+Used [FFprobe](https://ffmpeg.org/ffprobe.html) and [format options](https://ffmpeg.org/ffmpeg-formats.html) to validate local streams, and Microsoft guidance on [sharing files for reading](https://learn.microsoft.com/en-us/dotnet/api/system.io.fileshare?view=net-10.0) and [asynchronous file checks](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.sha256.hashdataasync?view=net-10.0).

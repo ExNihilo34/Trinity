@@ -41,6 +41,55 @@ internal static class Smoke
             return streams.Any(s=>s.GetProperty("codec_type").GetString()=="audio");
         }finally{if(!p.HasExited)p.Kill();}
     }
+    const int Rate=48000, LowTone=960, HighTone=1640;
+    static void WriteTestTrack(string path){
+        // Two 200 ms notes. A nine-frame clip at 12 fps must repeat this pair
+        // and trim the last note, so padding or dropping a short upload fails.
+        const int count=Rate*2/5;
+        using var wave=new BinaryWriter(new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None));
+        wave.Write("RIFF"u8);wave.Write(36+count*2);wave.Write("WAVEfmt "u8);
+        wave.Write(16);wave.Write((short)1);wave.Write((short)1); // PCM, mono
+        wave.Write(Rate);wave.Write(Rate*2);wave.Write((short)2);wave.Write((short)16);
+        wave.Write("data"u8);wave.Write(count*2);
+        for(int i=0;i<count;i++){
+            int hz=i<count/2?LowTone:HighTone;
+            wave.Write((short)Math.Round(12000*Math.Sin(Math.Tau*hz*i/Rate)));
+        }
+    }
+    static bool HasNote(ReadOnlySpan<byte> pcm,int startMs,int hz){
+        // Project a 100 ms window onto the expected frequency. Both frequencies
+        // have whole cycles in this interval, and AAC can shift the phase.
+        const int n=Rate/10;
+        int start=startMs*Rate/1000;
+        if(pcm.Length<2*(start+n))return false;
+        double sine=0,cosine=0,energy=0;
+        for(int i=0;i<n;i++){
+            double sample=BinaryPrimitives.ReadInt16LittleEndian(pcm.Slice(2*(start+i),2));
+            double phase=Math.Tau*hz*i/Rate;
+            sine+=sample*Math.Sin(phase);
+            cosine+=sample*Math.Cos(phase);
+            energy+=sample*sample;
+        }
+        return energy>n*1000d*1000 && 2*(sine*sine+cosine*cosine)>.85*n*energy;
+    }
+    static async Task<bool> HasTestTrack(string movie,string bin,string dir,CancellationToken ct){
+        var args=Silent(Path.Combine(bin,"ffmpeg.exe"),dir);
+        foreach(string value in new[]{"-nostdin","-v","error","-xerror","-protocol_whitelist","file","-f","mov","-i",movie,
+            "-map","0:a:0","-t","1","-ac","1","-ar","48000","-f","s16le","pipe:1"})
+            args.ArgumentList.Add(value);
+        using var pcm=new MemoryStream();
+        using var process=Process.Start(args)!;
+        try{
+            await Task.WhenAll(process.StandardOutput.BaseStream.CopyToAsync(pcm,ct),
+                process.StandardError.BaseStream.CopyToAsync(Stream.Null,ct),process.WaitForExitAsync(ct));
+            Assert(process.ExitCode==0,"Could not decode the MP4 soundtrack.");
+        }finally{if(!process.HasExited)process.Kill();}
+        // Permit AAC packet padding while rejecting an untrimmed 800 ms pair.
+        var samples=pcm.ToArray();
+        return Math.Abs(samples.Length/2-Rate*Frames/Fps)<=2048 &&
+            HasNote(samples,50,LowTone) && HasNote(samples,250,HighTone) &&
+            HasNote(samples,450,LowTone) && HasNote(samples,625,HighTone);
+    }
     static async Task<Job> Complete(TrinityClient client,RenderRequest request,CancellationToken ct,string? selectedModel=null){
         EngineInfo? reviewed=null;
         if(selectedModel==null)Assert(request.Renderer=="java","Only Java rendering is permitted without --ai.");
@@ -151,6 +200,33 @@ internal static class Smoke
         var jobs=await client.JobsAsync(ct);
         Assert(jobs.Count==4 && jobs.All(j=>j.Completed),"Unexpected final job count.");
         Console.WriteLine($"Verified four jobs with {Frames}-frame {Width}x{Height} animation and grade, both with audio.");
+
+        Assert(!await HasTestTrack(path,bin,dir,ct),"The generated score matched the custom track unexpectedly.");
+        string track=Path.Combine(dir,"two-notes.wav");
+        WriteTestTrack(track);
+        string audio=await client.UploadAsync(track,true,ct); // Must receive private_source from the service.
+        string picture=await client.ReuseAsync(edit.Id,true,ct);
+        var custom=await Complete(client,basic with{
+            Mode="image-to-video",InputId=picture,Prompt="Slow zoom in",Frames=Frames,Fps=Fps,Segments=1,
+            Stabilize=true,AudioId=audio,Sound="auto"
+        },ct);
+        async Task VerifyTrack(Job result,string name){
+            Assert(result.Video && result.PrivateSource,"Custom soundtrack job lost its private source.");
+            string file=Path.Combine(dir,name);
+            await client.SaveAsync(result.Id,file,ct);
+            Assert(await CheckMovie(file,bin,dir,ct),"Custom soundtrack missing.");
+            Assert(await HasTestTrack(file,bin,dir,ct),"Custom notes, repetition or duration changed.");
+        }
+        await VerifyTrack(custom,"custom.mp4");
+        string privateMovie=await client.ReuseAsync(custom.Id,true,ct);
+        var kept=await Complete(client,new RenderRequest{
+            Mode="video-to-video",InputId=privateMovie,Renderer="java",Prompt="Matrix blue",
+            Sound="original",AiRestyle=false,Strength=.8,Stabilize=true
+        },ct);
+        await VerifyTrack(kept,"custom-grade.mp4");
+        var allJobs=await client.JobsAsync(ct);
+        Assert(allJobs.Count==6 && allJobs.All(j=>j.Completed),"Unexpected soundtrack job count.");
+        Console.WriteLine("Passed private WAV upload, short track repeat and trim, private PNG and MP4 reuse, and tone preservation after grading.");
     }
     static async Task<int> Main(string[] args){
         if(args is not (["--run"] or ["--run","--ai"])){

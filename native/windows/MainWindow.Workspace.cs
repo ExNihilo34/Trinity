@@ -24,6 +24,8 @@ public partial class MainWindow
 
     void InitializeWorkspace()
     {
+        LocalOnly.Checked += (_, _) => UpdateTrack();
+        LocalOnly.Unchecked += (_, _) => UpdateTrack();
         foreach (TextBox field in new[] { CustomWidth, CustomHeight, Frames, Fps, Segments, Steps })
             field.TextChanged += (_, _) => RefreshSummary();
         foreach (ComboBox option in new[] { Pixels, Sound, Batch, Treatment })
@@ -90,6 +92,7 @@ public partial class MainWindow
         string dimensions = Pixels.SelectedIndex == sizes.Length - 1
             ? $"{CustomWidth.Text} × {CustomHeight.Text}" : sizes[Pixels.SelectedIndex];
         string sound = Sound.SelectedItem as string ?? "";
+        if (Sound.SelectedIndex == 3) sound = Current.Track == null ? "Choose audio" : "Custom audio";
         string text;
         if (mode < 2)
         {

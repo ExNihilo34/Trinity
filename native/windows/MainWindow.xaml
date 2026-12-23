@@ -1,5 +1,5 @@
 <Window xmlns:local="clr-namespace:TrinityNative" x:Class="TrinityNative.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Trinity   ·   Windows v3.0.2" Icon="{StaticResource Brand}" Width="1400" Height="910" MinWidth="895" MinHeight="625"
+    Title="Trinity   ·   Windows v3.0.3" Icon="{StaticResource Brand}" Width="1400" Height="910" MinWidth="895" MinHeight="625"
     Background="{StaticResource Bg}" Foreground="{StaticResource Fg}" FontFamily="Segoe UI" FontSize="14" TextOptions.TextFormattingMode="Display"
     WindowStartupLocation="CenterScreen" UseLayoutRounding="True" Loaded="OnOpen" PreviewKeyDown="Keys" Closing="OnClose">
     <Grid Background="{StaticResource Bg}">
@@ -16,7 +16,7 @@
                     <Image Source="{StaticResource Brand}" Width="33" Height="29"/>
                     <TextBlock Text="T R I N I T Y" AutomationProperties.Name="Trinity" FontFamily="Consolas" FontSize="21" FontWeight="Bold" Margin="10,0,12,0" VerticalAlignment="Center"/>
                     <Border x:Name="Badge" Background="#162B46" Padding="7,3" CornerRadius="4" VerticalAlignment="Center">
-                        <TextBlock x:Name="ReleaseBadge" Text="v3.0.2" Foreground="{StaticResource Ice}" FontSize="11" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="ReleaseBadge" Text="v3.0.3" Foreground="{StaticResource Ice}" FontSize="11" FontWeight="SemiBold"/>
                     </Border>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
@@ -184,7 +184,15 @@
                                 <StackPanel x:Name="AudioPanel">
                                 <TextBlock Style="{StaticResource Tag}" Text="Soundtrack" Margin="0,12,0,7"/>
                                 <ComboBox x:Name="Sound" AutomationProperties.Name="Soundtrack" SelectionChanged="AudioChanged"/>
-                                <Button x:Name="ChooseTrack" Click="PickAudio" Visibility="Collapsed" Margin="0,8,0,0" Content="Choose audio"/>
+                                <StackPanel x:Name="TrackPanel" Visibility="Collapsed" Margin="0,8,0,0">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" x:Name="ClearTrack" Click="RemoveTrack" Content="×" Width="34"
+                                                Padding="1" Margin="7,0,0,0" ToolTip="Remove soundtrack" AutomationProperties.Name="Remove soundtrack"/>
+                                        <Button x:Name="ChooseTrack" Click="PickAudio" Content="Choose audio"
+                                                ToolTip="Choose a WAV, MP3 or M4A file up to 128 MiB"/>
+                                    </DockPanel>
+                                    <TextBlock x:Name="TrackNote" Style="{StaticResource Hint}" Margin="0,6,0,0" AutomationProperties.LiveSetting="Polite"/>
+                                </StackPanel>
                                 <CheckBox x:Name="Stabilize" Content="Reduce flicker" FontSize="13" IsChecked="True" Margin="0,11,0,0"/>
                                 </StackPanel>
                             </StackPanel>

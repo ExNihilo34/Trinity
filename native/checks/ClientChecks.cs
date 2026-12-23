@@ -10,6 +10,7 @@ static class ClientChecks
     static readonly string[] Modes=["text-to-image","image-to-image","image-to-video","video-to-video"];
     static readonly byte[] Png=Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD0sAAAAASUVORK5CYII=");
     static readonly byte[] Movie="\0\0\0\u0018ftypisom0000isomiso2"u8.ToArray();
+    static readonly byte[] Sound="RIFF0000WAVEfmt 0000000000000000"u8.ToArray();
     static readonly byte[] Project="{\"format\":\"mnemosyne-project\",\"version\":1,\"layers\":[]}"u8.ToArray();
     static string mode=Modes[0], renderer="local", state="queued", upload="image";
     static bool redirect, unconfirmed, badMedia, wrongVersion, unmarked;
@@ -53,8 +54,8 @@ static class ClientChecks
                 } else if(route=="/api/uploads" || route==$"/api/jobs/{Id}/source"){
                     if(route=="/api/uploads"){
                         Check(fields["X-Trinity-Local-Only"]=="1","Privacy opt in");
-                        Check(body.SequenceEqual(upload=="image"?Png:Movie),"File bytes changed");
-                        Check(fields["Content-Type"]==(upload=="image"?"image/png":"video/mp4"),"Incorrect source type");
+                        Check(body.SequenceEqual(upload switch{"image"=>Png,"audio"=>Sound,_=>Movie}),"File bytes changed");
+                        Check(fields["Content-Type"]==(upload switch{"image"=>"image/png","audio"=>"audio/wav",_=>"video/mp4"}),"Incorrect source type");
                     }else Check(Encoding.UTF8.GetString(body)=="{}","Incorrect reuse action");
                     status="201 Created";data=JsonSerializer.SerializeToUtf8Bytes(new{id=Id,kind=upload,private_source=!unconfirmed});
                 } else if(route=="/api/jobs" && req[0]=="GET") {
@@ -152,6 +153,13 @@ static class ClientChecks
             }
             File.WriteAllBytes(input,Png);
             File.WriteAllBytes(movie,Movie);
+            var wav=Path.Combine(dir,"track.wav");
+            File.WriteAllBytes(wav,Sound);
+            upload="audio";
+            Check(await client.UploadAsync(wav,true)==Id,"private soundtrack acknowledged");
+            unconfirmed=true;
+            await Reject(()=>client.UploadAsync(wav,true));
+            unconfirmed=false;
             foreach(var m in Modes){
                 mode=m;state="queued";renderer=mode=="image-to-video"?"java":"local";
                 upload=m=="video-to-video"?"video":"image";

@@ -76,7 +76,8 @@ internal sealed class Draft(int workflow)
 {
     internal int Workflow { get; } = workflow;
     internal string Text = "", Avoid = "", Seed = "", Steps = "20", Cfg = "7", Frames = "33", Fps = "12",
-        Segments = "1", File = "", Track = "", Width = "512", Height = "512";
+        Segments = "1", File = "", Width = "512", Height = "512";
+    internal Soundtrack? Track;
     internal int Renderer = 3, Choice, Count = 1, Size = workflow == 2 ? 1 : 0, Sound;
     internal double Strength = workflow == 1 ? 25 : workflow == 3 ? 80 : 35;
     internal bool Fit, Keep = true, Restricted = true, Stabilize = true, Advanced;
@@ -131,7 +132,7 @@ internal sealed class Draft(int workflow)
     }
 
     internal bool HasEdits => Text.Length != 0 || Avoid.Length != 0 || File.Length != 0 || Origin != null ||
-        Seed.Length != 0 || Track.Length != 0 || Steps != "20" || Cfg != "7" || Choice != 0 ||
+        Seed.Length != 0 || Track != null || Steps != "20" || Cfg != "7" || Choice != 0 ||
         Fit || !Keep || Count != 1 || Width != "512" || Height != "512" || Size != (Workflow == 2 ? 1 : 0) ||
         Fps != "12" || Frames != "33" || Segments != "1" || Sound != 0 || Checkpoint.Length > 0 ||
         Renderer != 3 || settings.Count > 0 || !Stabilize || !Restricted ||

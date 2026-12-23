@@ -1,6 +1,6 @@
-# Trinity for Windows v3.0.2
+# Trinity for Windows v3.0.3
 
-Launch **Trinity-Windows-v3.0.2.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
+Launch **Trinity-Windows-v3.0.3.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
 
 ## Native studio
 
@@ -69,6 +69,8 @@ Search and download use public Hugging Face endpoints. Searches send the entered
 The app looks beside its own folder for Trinity-v2.81.0 and java-tools, then under %LOCALAPPDATA%\Programs\Oracle. Media tools live in Trinity-v2.81.0\bin. The native AI runner lives in java-tools\trinity-ai\engine. Use the source package setup guide to prepare a fresh folder. Press F5 to recheck. Close Trinity before replacing verified binaries.
 
 Native is the default for all four workflows. No web page, Java process, helper, online account or paid service is required for native rendering. The Models catalog can initiate internet requests when you ask it to.
+
+For a soundtrack, use a supported 2.81 video renderer and choose **Soundtrack → Choose a track**. Pick a WAV, MP3 or M4A file up to 128 MiB. The **×** removes it and returns to Automatic. When local media tools are present, Trinity checks for an audio stream and displays the length when available. It checks the file contents again before sending anything. If the track changed, select it again. **Keep this source on this PC** applies to both the visual source and the soundtrack. It is on by default.
 
 The additional 2.81 renderer choices use the separate existing Java 2.81 service on 127.0.0.1 port 8791. Other local programs can access this port. Use **Start Trinity 2.81** if it is stopped. Its preset illustrations, soundtrack controls, short AI restyles and optional ComfyUI route remain available. WebP and WebM are only accepted on compatible service routes. The **Keep this source on this PC** switch starts on. Avoid external routes for private media. ComfyUI can keep input copies. Approved helpers can receive prompts and images when sharing is enabled. Ending a service session clears its recent jobs. Original output files remain on disk.
 

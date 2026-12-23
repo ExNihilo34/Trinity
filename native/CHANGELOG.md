@@ -18,3 +18,8 @@
 - A replacement result, variation or recipe can now be undone with **Switch to previous draft** or Ctrl+Shift+D. Switch again to return to your edits. The two drafts stay in memory only until the next replacement or exit.
 - Protect drafts containing just a seed or negative prompt. Keep tuning separate by renderer and discard a prior soundtrack when preparing a new video source from a result.
 - Compare only against the same original picture. Reusing a result hides its Save action and keeps video playback available.
+
+## v3.0.3
+
+- The local-only choice now covers the selected soundtrack as well as the picture or video. Check the contents before upload, hold both files still while sending and require confirmation from the renderer for private uploads.
+- See the audio duration when available, remove a track without losing the rest of the draft and keep the first track if a replacement fails.
