@@ -36,6 +36,7 @@ public partial class UpscaleWindow : Window
     {
         this.client=client;initial=job;initialFile=file;
         InitializeComponent();
+        new ComparisonControls(Split,ShowAfter,ShowBefore).Describe("Original","Result");
         App.PlaceCheckWindow(this);
         Width=Math.Min(Width,SystemParameters.WorkArea.Width*.95);
         Height=Math.Min(Height,SystemParameters.WorkArea.Height*.93);
@@ -339,14 +340,15 @@ public partial class UpscaleWindow : Window
             Canvas.SetLeft(photo,x);Canvas.SetTop(photo,y);
         }
         bool compare=Before.Source!=null && After.Source!=null;
-        BeforeBadge.Visibility=ShowIf(Before.Source!=null && (!compare || Split.Value>=12));
-        AfterBadge.Visibility=ShowIf(After.Source!=null && (!compare || Split.Value<=88));
         drawLeft=Math.Max(0,x);drawRight=Math.Min(w,x+width);
         double line=drawLeft+(drawRight-drawLeft)*Split.Value/100;
+        bool divided=compare && Split.Value is >0 and <100;
+        BeforeBadge.Visibility=ShowIf(Before.Source!=null && (!compare || divided && line>102));
+        AfterBadge.Visibility=ShowIf(After.Source!=null && (!compare || divided && w-line>166));
         double cut=Math.Clamp(line-x,0,width);
         Before.Clip=compare?new RectangleGeometry(new Rect(0,0,cut,height)):null;
         After.Clip=compare?new RectangleGeometry(new Rect(cut,0,width-cut,height)):null;
-        Divider.Visibility=Handle.Visibility=ShowIf(compare);
+        Divider.Visibility=Handle.Visibility=ShowIf(divided);
         Divider.Height=Math.Min(h,height);
         Canvas.SetLeft(Divider,line-1);Canvas.SetTop(Divider,Math.Max(0,y));
         Canvas.SetLeft(Handle,Math.Clamp(line-15,0,Math.Max(0,w-30)));Canvas.SetTop(Handle,(h-30)*.5);
@@ -375,7 +377,7 @@ public partial class UpscaleWindow : Window
         View.Focus();e.Handled=true;
         if(e.ClickCount>1){SetZoom(zoom==1?2:1);return;}
         dragStart=e.GetPosition(View);
-        panning=zoom>1 && (Compare.Visibility!=Visibility.Visible || Math.Abs(Canvas.GetLeft(Handle)+15-dragStart.X)>17);
+        panning=zoom>1 && (Handle.Visibility!=Visibility.Visible || Math.Abs(Canvas.GetLeft(Handle)+15-dragStart.X)>17);
         if(!panning && Compare.Visibility!=Visibility.Visible)return;
         dragging=View.CaptureMouse();
         Dragged(sender,e);
@@ -385,7 +387,7 @@ public partial class UpscaleWindow : Window
     void Dragged(object sender,MouseEventArgs e){
         var cursor=e.GetPosition(View);
         if(!dragging){
-            if(zoom>1)View.Cursor=Compare.Visibility==Visibility.Visible &&
+            if(zoom>1)View.Cursor=Handle.Visibility==Visibility.Visible &&
                 Math.Abs(Canvas.GetLeft(Handle)+15-cursor.X)<=17?Cursors.SizeWE:Cursors.Hand;
             return;
         }

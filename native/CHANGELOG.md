@@ -29,3 +29,8 @@
 - The blue Matrix interface now has clearer text, deeper blue panels, brighter active controls and a thumbnail with file type, size and an explicit remove button. Both the card and canvas light up for a file drop.
 - Trinity checks a preview before changing a draft. Cancel a slow check, reject a broken source or decline a replacement without losing the old selection. A confirmed replacement is reversible with Ctrl+Shift+D.
 - Native and service formats now have separate checks. WebP and WebM need a compatible 2.81 renderer and local media tools. A missing preview no longer silently replaces the source. A video preview checks the first frame only.
+
+## v3.0.5
+
+- The canvas labels identify the visible halves. Buttons at the ends of the slider now show the full result or original. The labels also follow the start and end of a camera move or a color grade.
+- Studio and Upscale share a cyan divider handle, keyboard controls and a clear full view without a divider. Move the slider with the arrow keys. Home and End show the two pictures and Space restores a fifty-fifty split.

@@ -4,6 +4,8 @@ This is the baseline inventory from the v2 application, source and guides. Evide
 
 ## Desktop
 
+- **Compare** includes image edits, camera start and end, color grades and enlargements. Check both full views, keyboard and pointer positioning, portrait gutters, unequal shapes and the visible pixels on both sides.
+
 - **Source checks** include private previews, draft recovery, unsupported formats, damaged and missing files, cancelling and dropping one file at a time. Check both native formats and the additional service types.
 
 - **Custom sound** for compatible service video routes with WAV, MP3 and M4A, selection, removal, changed files, audio duration, private upload confirmation and synthetic sound through animation and grading.

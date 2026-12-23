@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Automation;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using TrinityNative;
@@ -7,6 +9,22 @@ using TrinityNative.Core;
 
 internal static partial class Layout
 {
+    // Deliver a routed key to just this control. No monitor, global focus or keyboard injection.
+    sealed class LayoutInput : PresentationSource
+    {
+        public override Visual RootVisual { get; set; } = null!;
+        public override bool IsDisposed => false;
+        protected override CompositionTarget GetCompositionTargetCore() => null!;
+    }
+
+    static void ResetSplit(Slider slider)
+    {
+        var key = new KeyEventArgs(Keyboard.PrimaryDevice,new LayoutInput(),0,Key.Space)
+            {RoutedEvent=Keyboard.PreviewKeyDownEvent};
+        slider.RaiseEvent(key);
+        Check(key.Handled && slider.Value==50,"Space centers the comparison");
+    }
+
     static void TestComposition(TrinityClient client,string? output){
         var w=new MainWindow(client,true);
         foreach(int target in new[]{1,2,3}){
@@ -48,8 +66,15 @@ internal static partial class Layout
                 "comparison spans both pictures at "+width);
             double expected=area.Left+area.Width*percent/100;
             var line=w.SplitLine.TranslatePoint(new Point(0,0),w.CanvasHost);
+            var handle=w.Grip.TranslatePoint(new Point(15,15),w.CanvasHost);
+            var before=w.BeforeBadge.TranslatePoint(new Point(w.BeforeBadge.ActualWidth,0),w.CanvasHost);
+            var after=w.AfterBadge.TranslatePoint(new Point(),w.CanvasHost);
+            Check(w.Grip.Visibility==Visibility.Visible && Near(handle.X,expected) &&
+                Near(handle.Y,area.Top+area.Height/2) && w.BeforeBadge.Visibility==Visibility.Visible &&
+                w.AfterBadge.Visibility==Visibility.Visible && before.X<expected && after.X>expected,
+                "each badge stays on the correct side and handle is centered at "+width);
             Check(Near(line.X,expected) && Near(line.Y,area.Top) &&
-                Near(w.SplitLine.ActualHeight,area.Height) && Near(frame.Clip.Bounds.Width,area.Width*percent/100),
+                Near(w.SplitLine.ActualHeight,area.Height) && frame.Clip is { } clip && Near(clip.Bounds.Width,area.Width*percent/100),
                 "divider and clip track the visible pictures at "+width);
             Check(Math.Abs(w.SplitPercent(expected)-percent)<1 && w.SplitPercent(-1)==0 &&
                 w.SplitPercent(w.CanvasHost.ActualWidth+1)==100,"drag maps to slider units at "+width);
@@ -69,6 +94,55 @@ internal static partial class Layout
             Near(w.ReferenceFrame.Clip.Bounds.Width,w.ReferenceFrame.ActualWidth),"full original");
         w.Comparison.Value=0;
         Check(w.ReferenceFrame.Visibility==Visibility.Collapsed && w.ReferenceFrame.Clip==null,"full edit");
+        Check(w.ShowAfter.Content.ToString()=="Show edit" && w.ShowBefore.Content.ToString()=="Show original"
+            && AutomationProperties.GetItemStatus(w.ShowAfter)=="Full view","buttons describe endpoints");
+        Click(w.ShowBefore);
+        Draw(w,1360,860,"compare-original",output);
+        Check(w.Comparison.Value==100 && w.SplitOverlay.Visibility==Visibility.Collapsed &&
+            AutomationProperties.GetItemStatus(w.ShowBefore)=="Full view","one click reveals original with no overlay");
+        Click(w.ShowAfter);
+        Draw(w,1360,860,"compare-edit",output);
+        Check(w.Comparison.Value==0 && w.SplitOverlay.Visibility==Visibility.Collapsed &&
+            AutomationProperties.GetItemStatus(w.ShowBefore)=="","one click reveals edit");
+        Slider.MaximizeValue.Execute(null,w.Comparison);
+        Check(w.Comparison.Value==100,"End reveals original");
+        Slider.MinimizeValue.Execute(null,w.Comparison);
+        Check(w.Comparison.Value==0,"Home reveals edit");
+        ResetSplit(w.Comparison);
+        Inspect(1366,728,50,"compare-even");
+        // The original collapses at 0%. Keep the same pointer path across that transition.
+        var path=Rect.Union(ImageBounds(w.Original),ImageBounds(w.Output));
+        for(int percent=0;percent<=100;percent++){
+            double x=path.Left+path.Width*percent/100;
+            w.Comparison.Value=w.SplitPercent(x);
+            Check(Math.Abs(w.Comparison.Value-percent)<.15,"pointer mapping at "+percent+", got "+w.Comparison.Value);
+        }
+        CheckComparisonPixels(w,job);
         Console.WriteLine("Passed comparison alignment, pointer mapping, keyboard steps, source focus targets and resizing.");
+    }
+
+    static void CheckComparisonPixels(MainWindow w,Job job)
+    {
+        static BitmapSource Swatch(uint color){
+            var image=BitmapSource.Create(64,64,96,96,PixelFormats.Bgra32,null,
+                Enumerable.Repeat(color,64*64).ToArray(),64*4);
+            image.Freeze();
+            return image;
+        }
+        const uint before=0xFF1A32D3,after=0xFFE97430;
+        w.Present(job,Swatch(after),Swatch(before));
+        foreach(int percent in new[]{0,50,100}){
+            w.Comparison.Value=percent;
+            Draw(w,1360,860,"swatches",null);
+            var root=(FrameworkElement)w.Content;
+            var frame=new RenderTargetBitmap(1360,860,96,96,PixelFormats.Pbgra32);
+            frame.Render(root);
+            foreach(double fraction in new[]{.25,.75}){
+                var at=w.Output.TranslatePoint(new Point(w.Output.ActualWidth*fraction,w.Output.ActualHeight*.5),root);
+                var pixel=new uint[1];
+                frame.CopyPixels(new Int32Rect((int)at.X,(int)at.Y,1,1),pixel,4,0);
+                Check(pixel[0]==(fraction*100<percent?before:after),"visible pixel at "+fraction+" in "+percent+"% comparison");
+            }
+        }
     }
 }

@@ -198,5 +198,30 @@
             </ControlTemplate.Triggers>
         </ControlTemplate></Setter.Value></Setter>
     </Style>
+    <Style x:Key="CompareEnd" TargetType="Button" BasedOn="{StaticResource Bare}">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Padding" Value="9,3"/>
+        <Setter Property="Background" Value="{StaticResource Field}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+    </Style>
+    <Style x:Key="CompareBadge" TargetType="Border">
+        <Setter Property="Background" Value="#EB061328"/>
+        <Setter Property="BorderBrush" Value="#9083B1D5"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="7"/>
+        <Setter Property="Margin" Value="11"/>
+        <Setter Property="Padding" Value="10,4"/>
+        <Setter Property="VerticalAlignment" Value="Top"/>
+        <Setter Property="TextElement.FontSize" Value="12"/>
+        <Setter Property="TextElement.FontWeight" Value="SemiBold"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+    </Style>
+    <ControlTemplate x:Key="SplitGrip" TargetType="Control">
+        <Grid Width="30" Height="30">
+            <Ellipse Fill="{StaticResource Ice}" Stroke="#E1F6FF" StrokeThickness="1.5"/>
+            <Path Stroke="#03152B" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                  Data="M11,11 L7,15 L11,19 M19,11 L23,15 L19,19 M15,9 L15,21"/>
+        </Grid>
+    </ControlTemplate>
 </Application.Resources>
 </Application>

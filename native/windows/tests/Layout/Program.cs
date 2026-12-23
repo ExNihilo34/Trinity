@@ -85,6 +85,14 @@ internal static partial class Layout
         Check(window.SaveCopy.IsEnabled && window.SaveFiles.IsEnabled && window.Compare.Visibility==Visibility.Visible &&
               window.AfterLabel.Text.Contains("Real-ESRGAN"),"enable comparison and export after processing");
         DrawUpscale(window,"compare",output);
+        Click(window.ShowBefore);
+        Check(window.Split.Value==100 && window.Handle.Visibility==Visibility.Collapsed &&
+            window.Divider.Visibility==Visibility.Collapsed,"full original without a divider");
+        Click(window.ShowAfter);
+        Check(window.Split.Value==0 && window.Before.Clip.Bounds.Width==0 &&
+            window.BeforeBadge.Visibility==Visibility.Collapsed,"full enlargement with one click");
+        ResetSplit(window.Split);
+        Check(window.Handle.Visibility==Visibility.Visible,"reveal divider again");
         window.Split.Value=25;
         var left=((RectangleGeometry)window.Before.Clip).Rect;
         var right=((RectangleGeometry)window.After.Clip).Rect;

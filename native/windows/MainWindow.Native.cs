@@ -101,9 +101,7 @@ public partial class MainWindow
             ClearView();SessionJobs("");
             proof=true;
             Output.Source=frames.After;Empty.Visibility=Visibility.Collapsed;
-            CompareWith(frames.Before);
-            BeforeLabel.Text=plan.Motion?"Start":"Original";
-            AfterLabel.Text=plan.Motion?"End":"Grade";
+            CompareWith(frames.Before,plan.Motion?"Start":"Original",plan.Motion?"End":"Grade");
             Comparison.Value=50;
             Heading.Text="Preview";
             Summary.Text=plan.Treatment+"   ·   "+(plan.Motion?$"{plan.Width} × {plan.Height}":"First frame");

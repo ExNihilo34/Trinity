@@ -159,6 +159,11 @@ internal static partial class Layout
             Pump(w.CompareVideo);
             Check(w.Comparison.Value==50 && w.Original.Source!=null && !w.Save.IsEnabled,"camera preview. "+w.Status.Text);
             Draw(w,1360,860,"preview",output);
+            Check(w.ShowAfter.Content.ToString()=="Show end" && w.ShowBefore.Content.ToString()=="Show start" &&
+                w.Comparison.ToolTip.ToString()!.Contains("start"),"preview uses camera labels");
+            Click(w.ShowAfter);
+            Check(w.Comparison.Value==0 && w.ReferenceFrame.Visibility==Visibility.Collapsed,"camera end frame");
+            ResetSplit(w.Comparison);
             w.Treatment.SelectedIndex=0;
             Check(w.CompareBar.Visibility==Visibility.Collapsed,"changed preview clears");
             w.Treatment.SelectedIndex=3;
@@ -190,6 +195,11 @@ internal static partial class Layout
             Check(w.CompareBar.Visibility==Visibility.Visible && w.AfterLabel.Text=="Grade","grade preview. "+w.Status.Text);
             Check(w.Movie.Visibility==Visibility.Collapsed, "a still proof has no misleading play action");
             Draw(w,1360,860,"grade-proof",output);
+            Check(w.ShowAfter.Content.ToString()=="Show grade" && w.ShowBefore.Content.ToString()=="Show original",
+                "grade comparison labels");
+            Click(w.ShowBefore);
+            Check(w.Comparison.Value==100,"compare the full original frame");
+            ResetSplit(w.Comparison);
             Pump(w.RunNative);
             Check(Directory.GetFiles(library.OutputFolder,"*.mp4").Length==2 && w.Summary.Text.Contains("Monochrome"),"grade. "+w.Status.Text);
             Draw(w,1360,860,"native-grade",output);

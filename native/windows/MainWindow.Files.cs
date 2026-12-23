@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Controls;
 using System.Windows.Media.Imaging;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -223,8 +224,12 @@ public partial class MainWindow
             Message("Source checked. Review your settings before generating.");
     }
 
-    void CompareWith(BitmapSource? source){
-        BeforeLabel.Text="Original";AfterLabel.Text="Edit";
+    readonly ComparisonControls splitControls;
+
+    void CompareWith(BitmapSource? source,string before="Original",string after="Edit"){
+        BeforeLabel.Text=before;
+        AfterLabel.Text=after;
+        splitControls.Describe(before,after);
         if(CanvasHost.IsMouseCaptured)CanvasHost.ReleaseMouseCapture();
         CanvasHost.SizeChanged-=ComparisonResized;
         if(source!=null){
@@ -260,6 +265,7 @@ public partial class MainWindow
     }
     void BeginSplit(object sender,MouseButtonEventArgs e){
         if(busy || !ComparisonBounds().Contains(e.GetPosition(CanvasHost)))return;
+        Comparison.Focus();
         if(CanvasHost.CaptureMouse())MoveSplit(sender,e);
     }
     void MoveSplit(object sender,MouseEventArgs e){
@@ -277,15 +283,29 @@ public partial class MainWindow
         var bounds=ComparisonBounds();
         bool show=!bounds.IsEmpty && Comparison.Value>0;
         ReferenceFrame.Visibility=Visible(show);
-        SplitLine.Visibility=Visible(show && Comparison.Value<100);
+        SplitOverlay.Visibility=SplitLine.Visibility=Visible(show && Comparison.Value<100);
         if(!show){
             ReferenceFrame.Clip=null;
             return;
         }
         double bottom=CanvasHost.ActualHeight-bounds.Bottom;
         ReferenceFrame.Margin=new Thickness(bounds.Left,bounds.Top,CanvasHost.ActualWidth-bounds.Right,bottom);
-        double split=ReferenceFrame.ActualWidth*Comparison.Value/100;
-        ReferenceFrame.Clip=new RectangleGeometry(new Rect(0,0,split,ReferenceFrame.ActualHeight));
-        SplitLine.Margin=new Thickness(bounds.Left+split,bounds.Top,0,bottom);
+        double split=bounds.Width*Comparison.Value/100;
+        ReferenceFrame.Clip=new RectangleGeometry(new Rect(0,0,split,bounds.Height));
+        double x=bounds.Left+split;
+        SplitLine.Margin=new Thickness(x-1,bounds.Top,0,bottom);
+        if (Comparison.Value>=100) return;
+        Canvas.SetLeft(Grip,Math.Clamp(x-15,0,Math.Max(0,CanvasHost.ActualWidth-30)));
+        Canvas.SetTop(Grip,(CanvasHost.ActualHeight-30)/2);
+        Grip.Visibility=Visible(bounds.Height>=50);
+        // Portrait previews can use the gutters. Never let a label cross the divider.
+        double left=Math.Max(8,Math.Min(bounds.Left+10,x-96));
+        double right=Math.Max(8,Math.Min(CanvasHost.ActualWidth-bounds.Right+10,CanvasHost.ActualWidth-x-84));
+        Canvas.SetLeft(BeforeBadge,left);
+        Canvas.SetRight(AfterBadge,right);
+        Canvas.SetTop(BeforeBadge,bounds.Top+9);
+        Canvas.SetTop(AfterBadge,bounds.Top+9);
+        BeforeBadge.Visibility=Visible(x-left>=86 && bounds.Height>85);
+        AfterBadge.Visibility=Visible(CanvasHost.ActualWidth-right-x>=74 && bounds.Height>85);
     }
 }

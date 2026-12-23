@@ -58,6 +58,7 @@ public partial class MainWindow:Window
         client=api;offscreen=forLayout;
         if(files!=null)library=files;updating=true;
         InitializeComponent();
+        splitControls = new ComparisonControls(Comparison,ShowAfter,ShowBefore);
         App.PlaceCheckWindow(this);
         Width=Math.Min(1660,Math.Min(SystemParameters.WorkArea.Width,Math.Max(980,SystemParameters.WorkArea.Width*.85)));
         Height=Math.Min(1130,Math.Min(SystemParameters.WorkArea.Height,Math.Max(725,SystemParameters.WorkArea.Height*.89)));

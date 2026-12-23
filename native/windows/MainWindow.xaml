@@ -1,5 +1,5 @@
 <Window xmlns:local="clr-namespace:TrinityNative" x:Class="TrinityNative.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Trinity   ·   Windows v3.0.4" Icon="{StaticResource Brand}" Width="1400" Height="910" MinWidth="895" MinHeight="625"
+    Title="Trinity   ·   Windows v3.0.5" Icon="{StaticResource Brand}" Width="1400" Height="910" MinWidth="895" MinHeight="625"
     Background="{StaticResource Bg}" Foreground="{StaticResource Fg}" FontFamily="{StaticResource StudioText}" FontSize="14" TextOptions.TextFormattingMode="Display"
     WindowStartupLocation="CenterScreen" UseLayoutRounding="True" Loaded="OnOpen" PreviewKeyDown="Keys" Closing="OnClose">
     <Grid Background="{StaticResource Bg}">
@@ -16,7 +16,7 @@
                     <Image Source="{StaticResource Brand}" Width="33" Height="29"/>
                     <TextBlock Text="T R I N I T Y" AutomationProperties.Name="Trinity" FontFamily="Consolas" FontSize="21" FontWeight="Bold" Margin="10,0,12,0" VerticalAlignment="Center"/>
                     <Border x:Name="Badge" Background="#162B46" Padding="7,3" CornerRadius="4" VerticalAlignment="Center">
-                        <TextBlock x:Name="ReleaseBadge" Text="v3.0.4" Foreground="{StaticResource Ice}" FontSize="11" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="ReleaseBadge" Text="v3.0.5" Foreground="{StaticResource Ice}" FontSize="11" FontWeight="SemiBold"/>
                     </Border>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
@@ -310,6 +310,15 @@
                                 <Image x:Name="Original" Margin="6" RenderOptions.BitmapScalingMode="HighQuality" Stretch="Uniform" AutomationProperties.Name="Source image"/>
                             </Grid>
                             <Border x:Name="SplitLine" Width="2" HorizontalAlignment="Left" Background="{StaticResource Ice}" Visibility="Collapsed" IsHitTestVisible="False"/>
+                            <Canvas x:Name="SplitOverlay" IsHitTestVisible="False" Visibility="Collapsed">
+                                <Control x:Name="Grip" Focusable="False" Template="{StaticResource SplitGrip}"/>
+                                <Border x:Name="BeforeBadge" Style="{StaticResource CompareBadge}" Margin="0">
+                                    <TextBlock x:Name="BeforeLabel" Text="Original"/>
+                                </Border>
+                                <Border x:Name="AfterBadge" Style="{StaticResource CompareBadge}" Margin="0">
+                                    <TextBlock x:Name="AfterLabel" Text="Edit" Foreground="{StaticResource Ice}"/>
+                                </Border>
+                            </Canvas>
                             <StackPanel x:Name="Movie" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,17" Visibility="Collapsed">
                                 <Button x:Name="ViewMovie" Style="{StaticResource Primary}" Click="Play" Content="Play in video player"/>
                             </StackPanel>
@@ -341,11 +350,11 @@
                             <Button DockPanel.Dock="Right" Style="{StaticResource Bare}" Content="Hide" Click="ToggleStrip" ToolTip="Hide previews   ·   Ctrl+T"/>
                             <StackPanel x:Name="Thumbnails" Orientation="Horizontal" ClipToBounds="True"/>
                         </DockPanel>
-                        <DockPanel x:Name="CompareBar" Margin="0,0,0,10" Visibility="Collapsed">
-                            <TextBlock x:Name="BeforeLabel" Style="{StaticResource Hint}" VerticalAlignment="Center" Text="Original"/>
-                            <TextBlock x:Name="AfterLabel" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{StaticResource Ice}" Text="Edit"/>
+                        <DockPanel x:Name="CompareBar" Margin="0,0,0,6" Visibility="Collapsed">
+                            <Button x:Name="ShowAfter" Style="{StaticResource CompareEnd}" Content="Show edit"/>
+                            <Button x:Name="ShowBefore" Style="{StaticResource CompareEnd}" DockPanel.Dock="Right" Content="Show original"/>
                             <Slider x:Name="Comparison" Margin="10,0" Minimum="0" Maximum="100" Value="0" SmallChange="1" LargeChange="10" IsMoveToPointEnabled="True"
-                                    AutomationProperties.Name="Original image percentage" ToolTip="Slide right to reveal the original. Slide left to see the full edit." ValueChanged="ComparisonMoved"/>
+                                    AutomationProperties.Name="Original percentage" ValueChanged="ComparisonMoved"/>
                         </DockPanel>
                         <TextBlock x:Name="Summary" Text="Trinity Studio" FontWeight="SemiBold" Foreground="{StaticResource Ice}" TextTrimming="CharacterEllipsis"/>
                         <TextBlock x:Name="Caption" Style="{StaticResource Hint}" Margin="0,4,0,0" Text="Renders use Trinity 2.81. Press Ctrl+M to choose or download an image model." MaxHeight="38" TextTrimming="CharacterEllipsis"/>

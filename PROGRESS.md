@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current tested candidate is v3.0.4 after 5 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
+The current tested candidate is v3.0.5 after 6 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
 
 ## Review before the first design
 
@@ -22,7 +22,7 @@ Preserve existing workflows and file formats, local labels, favorites, models an
 
 ## Next ideas
 
-Make it clear which side of a comparison is the original. Protect library labels and paused model downloads against interruptions and conflicting changes.
+Protect labels and favorites from incompatible or damaged catalogs. Then handle interrupted downloads, review compact navigation and give the canvas more room.
 
 ## Preflight and short plan
 
@@ -66,3 +66,9 @@ Used [FFprobe](https://ffmpeg.org/ffprobe.html) and [format options](https://ffm
 Tested private file previews, missing and damaged inputs, removal, simultaneous selection, duplicate and declined replacement, cancellation and a real WebP preview in the editor. Core checks covered static and animated WebP, WebM, H.264 and MPEG-4 MP4, first-frame color, scaling, audio-only streams, mislabeled files, cancellation and cleanup. Inspected file cards, a simulated drop highlight, compact views, all four dialogs and 3440 × 1440 content. Both Windows process checks passed, including active render cancellation. Passed the studio GPU batch and edit, native video, companion session and six Java jobs. The hard-link fixture was skipped by Windows. A physical file drag, an interrupted real renderer health check and end-to-end service renders for WebP and WebM are unverified.
 
 Used Microsoft guidance on [Windows type](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/typography), [Fluent spacing](https://fluent2.microsoft.design/layout), the [WebP container](https://developers.google.com/speed/webp/docs/riff_container), [WebM](https://www.webmproject.org/docs/container/), [EBML](https://www.rfc-editor.org/rfc/rfc8794.html), [FFprobe streams](https://ffmpeg.org/ffprobe.html) and [FFmpeg format options](https://ffmpeg.org/ffmpeg-formats.html).
+
+## v3.0.5 · Compare edits with clear controls
+
+The first test used the wrong WPF command names. The next measured a collapsed original at zero. Fixed the test to use the documented commands and keep the full pointer path constant. Verified 101 positions, both buttons, Space, arrow and endpoint commands, real displayed colors at 0%, 50% and 100%, and labels over portrait and mismatched images. Inspected both endpoints, compact and ultrawide comparisons, AI edits, camera and grade previews, plus both enlargement layouts. No physical mouse drag or assistive device was used. Passed offline tests, desktop launch and cancellation, GPU render and edit, video, companion and Java jobs. Windows link fixtures remain limited.
+
+Consulted Microsoft's [slider guidelines](https://learn.microsoft.com/en-us/windows/apps/design/controls/slider), [WPF control and commands](https://learn.microsoft.com/en-us/dotnet/api/system.windows.controls.slider?view=windowsdesktop-10.0) and the W3C [slider keyboard conventions](https://www.w3.org/WAI/ARIA/apg/patterns/slider/).
