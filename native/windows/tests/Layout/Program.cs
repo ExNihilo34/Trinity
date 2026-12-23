@@ -154,6 +154,11 @@ internal static partial class Layout
                     view+" "+elem.Name+" bounds at "+width+" "+p+" "+elem.RenderSize);
             }
             Check(w.Scroll.ViewportHeight>75 && w.Scroll.ScrollableWidth==0,"usable model list for "+view);
+            if(w.Empty.Visibility==Visibility.Visible && w.ResumeSection.Visibility!=Visibility.Visible &&
+                w.EmptyButton.Visibility==Visibility.Visible){
+                var end=w.EmptyButton.TranslatePoint(new Point(0,w.EmptyButton.ActualHeight),w.Scroll);
+                Check(end.Y<=w.Scroll.ActualHeight+1,"catalog shortcut visible at "+width+": "+end.Y+" / "+w.Scroll.ActualHeight);
+            }
             foreach(var btn in Buttons(w.ModelList).Where(b=>b.Visibility==Visibility.Visible)){
                 var p=btn.TranslatePoint(new Point(0,0),root);
                 Check(btn.ActualWidth>=40 && p.X>=0 && p.X+btn.ActualWidth<=width,
@@ -168,6 +173,7 @@ internal static partial class Layout
         var library=new ModelLibrary(scratch);
         var manager=new ModelsWindow(client,library);
         var catalog=ModelDownloads.Catalog;
+        CheckModelReview(client,output);
         var installed=catalog.Take(3).Select((m,i)=>new InstalledModel(
             m.Name,m.FileName,m.Hash,m.Size,i==0,m.Source,m.Terms)).ToList();
         manager.DisplayInventory(installed,[],22_000_000_000);

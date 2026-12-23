@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Runtime.InteropServices;
+using System.Text.Json;
 using TrinityNative.Core;
 
 var scratch=Directory.CreateTempSubdirectory("trinity-download-");
@@ -24,6 +26,95 @@ try {
         Check(blocked.Paused().Count==0,"Unexpected partial");
     }
     Console.WriteLine("Passed source, path and redirect tests.");
+    if(OperatingSystem.IsWindows()){
+        var part=Path.Combine(scratch.FullName,".trinity-"+first.Hash+".part");
+        var metadata=part+".json";
+        var saved=JsonSerializer.SerializeToUtf8Bytes(first);
+        var another=new ModelLibrary(scratch.FullName);
+        var reopened=new ModelDownloads(another);
+        ModelDownloads.PartialStamp Review()=>real.RecordedPartial(first)??throw new Exception("Missing partial");
+        void RefuseDiscard(ModelDownloads.PartialStamp stale){
+            var before=File.ReadAllBytes(part);
+            var details=File.ReadAllBytes(metadata);
+            try{real.Discard(first,stale);throw new Exception("Deleted a changed download");}
+            catch(TrinityException){}
+            Check(before.SequenceEqual(File.ReadAllBytes(part)) && details.SequenceEqual(File.ReadAllBytes(metadata)),
+                "Rejected discard must preserve both files");
+        }
+        void ReplaceKeepingTime(string file){
+            string next=file+".new";
+            File.Copy(file,next);
+            File.SetLastWriteTimeUtc(next,File.GetLastWriteTimeUtc(file));
+            File.Move(next,file,true);
+        }
+        Check(real.RecordedPartial(first)==null,"absent record");
+        File.WriteAllBytes(part,new byte[1024]);
+        File.WriteAllBytes(metadata,saved);
+        var stale=Review();
+        Check(stale.Length==1024 && reopened.RecordedPartial(first)==stale,"recover exact partial across windows");
+        using(another.Lock())RefuseDiscard(stale);
+        using(File.OpenRead(metadata))RefuseDiscard(stale);
+        if(another.FreeBytes>=first.Size+(256L<<20)){
+            // Run the real resume and pause path against a tiny in-memory response, never a server.
+            Console.WriteLine("Simulating a second window resuming a synthetic model download.");
+            using var synthetic=new HttpClient(new SyntheticRange(first.Size));
+            await Sample(new ModelDownloads(another,synthetic),first,stale.Length);
+        }else{
+            // The installer protects free space even when the transport is a test double.
+            using var held=another.Lock();
+            File.WriteAllBytes(part+".new",new byte[4096]);
+            File.Move(part+".new",part,true);
+        }
+        RefuseDiscard(stale);
+        Check(reopened.Paused().Single()==first && reopened.SavedBytes(first)==4096,"recover later progress");
+        using(var blocked=new HttpClient(new NoRequest())){
+            var staleWindow=new ModelDownloads(lib,blocked);
+            await Reject(()=>staleWindow.DownloadAsync(first,new Notify(),ct,stale));
+            await Reject(()=>staleWindow.DownloadAsync(first,new Notify(),ct,null));
+            Check(Review().Length==4096,"stale resume cannot replace a newer checkpoint");
+        }
+        stale=Review();
+        File.SetLastWriteTimeUtc(part,stale.Data.ModifiedUtc.AddMinutes(1));
+        RefuseDiscard(stale);
+        stale=Review();
+        ReplaceKeepingTime(part);
+        Check(Review().Length==stale.Length && Review().Data.ModifiedUtc==stale.Data.ModifiedUtc,"equal-size/time replacement");
+        RefuseDiscard(stale);
+        stale=Review();
+        ReplaceKeepingTime(metadata);
+        RefuseDiscard(stale);
+        stale=Review();
+        File.WriteAllText(metadata,"{invalid");
+        RefuseDiscard(stale);
+        Check(reopened.Paused().Count==0,"ignore damaged metadata");
+        File.WriteAllBytes(metadata,JsonSerializer.SerializeToUtf8Bytes(catalog.Last()));
+        RefuseDiscard(stale);
+        File.WriteAllBytes(metadata,saved);
+        foreach(string file in new[]{part,metadata}){
+            stale=Review();
+            string alias=file+".alias";
+            if(!Links.CreateHardLink(alias,file,IntPtr.Zero)){
+                int error=Marshal.GetLastWin32Error();
+                if(error is not (1 or 5 or 50 or 1314))throw new System.ComponentModel.Win32Exception(error);
+                Console.WriteLine($"SKIP hard-link fixture unavailable on this drive or account (Windows error {error}).");
+                break;
+            }
+            try{
+                RefuseDiscard(stale);
+                Check(reopened.Paused().Count==0,"ignore linked download");
+                Console.WriteLine(file==part?"Passed linked partial protection.":"Passed linked metadata protection.");
+            }finally{File.Delete(alias);}
+        }
+        var confirmed=Review();
+        reopened.Discard(first,confirmed);
+        Check(!File.Exists(part) && !File.Exists(metadata) && real.RecordedPartial(first)==null,"discard reviewed record");
+        File.WriteAllBytes(part,new byte[64]);
+        var orphan=Review();
+        File.WriteAllBytes(metadata,saved);
+        RefuseDiscard(orphan);
+        real.Discard(first,Review());
+        Console.WriteLine("Passed paused download recovery, stale confirmations, metadata checks and exact discard.");
+    }
     async Task Sample(ModelDownloads service,ModelOffer o,long start){
         using var cancel=new CancellationTokenSource();
         var p=new Notify(v=>{if(v.Stage=="Downloading" && v.Done>start)cancel.Cancel();});
@@ -42,7 +133,7 @@ try {
         foreach(var o in catalog.Skip(3)){
             await Sample(real,o,0);
             await Sample(new ModelDownloads(lib),o,real.SavedBytes(o));
-            real.Discard(o);
+            real.Discard(o,real.RecordedPartial(o)??throw new Exception("Missing reviewed partial"));
             Check(real.Paused().Count==0&&real.SavedBytes(o)==0,"Discard");
         }
     }
@@ -66,6 +157,24 @@ try {
 }
 sealed class Notify(Action<ModelProgress>? callback=null):IProgress<ModelProgress>{
     public void Report(ModelProgress v)=>callback?.Invoke(v);
+}
+static class Links{
+    [DllImport("kernel32.dll",EntryPoint="CreateHardLinkW",CharSet=CharSet.Unicode,ExactSpelling=true,SetLastError=true)]
+    internal static extern bool CreateHardLink(string name,string existing,IntPtr reserved);
+}
+sealed class SyntheticRange(long size):HttpMessageHandler{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct){
+        long start=request.Headers.Range?.Ranges.Single().From??throw new Exception("Missing resume range");
+        if(start!=1024)throw new Exception("Wrong resume offset");
+        var response=new HttpResponseMessage(HttpStatusCode.PartialContent){Content=new ByteArrayContent(new byte[3072])};
+        response.Content.Headers.ContentLength=size-start;
+        response.Content.Headers.ContentRange=new ContentRangeHeaderValue(start,size-1,size);
+        return Task.FromResult(response);
+    }
+}
+sealed class NoRequest:HttpMessageHandler{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)=>
+        throw new Exception("A stale confirmation must fail before requesting bytes");
 }
 sealed class Redirect:HttpMessageHandler{
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req,CancellationToken ct){

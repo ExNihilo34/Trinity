@@ -4,6 +4,8 @@ This is the baseline inventory from the v2 application, source and guides. Evide
 
 ## Desktop
 
+- **Model confirmations** include paused progress, changed or duplicate copies, unsafe links, discard, decline, cancellation, stale close requests and tasks ending before a decision.
+
 - **Pending labels** stay tied to the original across search, favorites, F2, refresh and file changes. Check returning to the file, cancel, apply, close confirmation and conflict review including a change during that review.
 
 - **File identity** includes separate installations, equal-size replacements, old labels, clearing a star, filtering, returning to the older reader and selecting the same name twice. Check both preview and original dimensions, rotated pictures, video time and audio presence.

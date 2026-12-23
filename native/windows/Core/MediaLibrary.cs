@@ -124,7 +124,7 @@ public sealed class MediaLibrary
         return info;
     }
 
-    static string CheckedIdentity(SafeFileHandle handle)
+    internal static string CheckedIdentity(SafeFileHandle handle)
     {
         var basic = CheckedInfo(handle);
         if (!OperatingSystem.IsWindows()) return "";

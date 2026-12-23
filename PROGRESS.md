@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current tested candidate is v3.0.8 after 9 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
+The current tested candidate is v3.0.9 after 10 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
 
 ## Review before the first design
 
@@ -22,7 +22,7 @@ Preserve existing workflows and file formats, local labels, favorites, models an
 
 ## Next ideas
 
-Protect paused model downloads and verify close behavior. Improve model recovery, navigation and the rendering canvas.
+Check model integrity, unreadable metadata and interrupted installs. Then revisit the compact and ultrawide workspaces, task progress and framing.
 
 ## Preflight and short plan
 
@@ -88,3 +88,9 @@ Windows [file information](https://learn.microsoft.com/en-us/windows/win32/api/f
 ## v3.0.8 · Keep label drafts through navigation and conflicts
 
 Preserved the original Apply and star checks. Added a pair of same-name images, empty search, filtered favorite removal, repeated Label, refresh, hidden target, restoration, replacement, clearing and a change introduced while the side-by-side review was open. Checked both review choices, returning to editing and the close guard. The first close screenshot lacked its offline preview. Corrected the setup to use a real decoded picture. Inspected both dialogs and pinned bars at laptop and larger sizes. Passed release, running Windows cancel and normal close, video, offline companion, Java service and media tests. A physical desktop handoff with an unsaved label was not exercised. Synthetic gallery tests called the WPF handlers. Extremely large catalogs still warrant responsiveness checks.
+
+## v3.0.9 · Review saved downloads before resuming or discarding
+
+The first UI run caught a progress bar attempting to write a read-only value. Set an explicit one-way binding. A screenshot caught a clipped catalog shortcut, now covered by a layout check. Reviewed Library, Catalog, empty, lookup, results, paused, extra copy, stale discard, pause and close. Passed synthetic partial transfers, resumed HTTP 206 responses, cancellation, progress added during a discard decision, same-size substitutions, damaged metadata and completion while a decision was open. Hard-link checks passed for media, models and partial downloads in approved runs with disposable files. Windows still did not create the symbolic link fixture. Passed both Windows launches, client, studio video, companion and Java checks. No live model download or permanent installed-model removal was performed.
+
+Used [Windows handle-based file operations](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-setfileinformationbyhandle), [disposition flags](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_disposition_info), [WPF binding direction](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/data/binding-declarations-overview) and [asynchronous decisions](https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.taskcompletionsource-1?view=net-10.0).

@@ -2,7 +2,7 @@
 param([switch]$LocalAI,[switch]$QA)
 $ErrorActionPreference="Stop"
 $destination=if($QA){Join-Path $PSScriptRoot '.build\qa'}else{Join-Path $PSScriptRoot 'dist'}
-$exe=Join-Path $destination 'Trinity-Companion-v3.0.8\Trinity-Companion-v3.0.8.exe'
+$exe=Join-Path $destination 'Trinity-Companion-v3.0.9\Trinity-Companion-v3.0.9.exe'
 $locations=@(
     $destination
     (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Programs\Oracle')

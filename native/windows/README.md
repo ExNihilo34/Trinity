@@ -1,6 +1,6 @@
-# Trinity for Windows v3.0.8
+# Trinity for Windows v3.0.9
 
-Launch **Trinity-Windows-v3.0.8.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
+Launch **Trinity-Windows-v3.0.9.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
 
 ## Native studio
 
@@ -74,6 +74,9 @@ The optional AI choice needs the verified Trinity Local AI engine and `java-tool
 1. Open **Trinity Native**. Click **Models** beside **Renderer** or press **Ctrl+M**. The library works with the renderer stopped.
 2. Choose **Catalog** to see the built-in choices. For other public files, open **Hugging Face**, search by name, enter an owner and repository such as `Lykon/AbsoluteReality`, or paste a public model or file link. Review the source and its terms. Search results are candidates. Trinity checks the file header before downloading the full model.
 3. Click **Download** and confirm the size. **Pause** saves progress. Resume from **Library** or discard a saved download. Resume requires space for a fresh working copy. A complete saved file can finish verification offline.
+   - If the saved size changes during review, refresh and check the amount again. Trinity checks the file again before resuming or discarding.
+   - **Extra copy** means the library already has a model with the same expected checksum. **Discard copy** removes just the unfinished download. Verify the installed model first if you are unsure.
+   - Closing Models during a download offers **Keep working** or **Pause and close**. If the task finishes before you choose, the question goes away.
 4. For a file already on this PC, choose **Import file**. Select a complete Stable Diffusion 1.5 checkpoint ending in `.safetensors` between 1.5 and 5.5 GB. Trinity keeps the original and installs a verified copy. LoRA, inpainting checkpoints, SDXL and GGUF chat models need other workflows.
 5. In **Library**, click **Use**. Trinity verifies the file and remembers it for Native and Local AI renders. **Verify** checks the file without changing the selection. Finish any running jobs and choose a different model before using **Remove**. Confirming permanently deletes that managed copy. Original imports and completed pictures stay in place.
 

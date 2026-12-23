@@ -23,7 +23,8 @@ public partial class ModelsWindow : Window
     List<ModelOffer> matches = [];
     List<ModelOffer> paused = [];
     CancellationTokenSource? active;
-    bool downloading, closeWhenIdle, searched;
+    bool downloading, searched;
+    CancellationTokenSource? closeFor;
     int tab;
     public bool UseLocal { get; private set; }
 
@@ -43,15 +44,19 @@ public partial class ModelsWindow : Window
 
     // The data template retains the exact offer or installation the user reviewed.
     // An index into a refreshed list could refer to a different file.
-    sealed record Row(InstalledModel? Model, ModelOffer? Offer, long Saved, bool Verified,
+    sealed record Row(InstalledModel? Model, ModelOffer? Offer, ModelDownloads.PartialStamp? SavedFile,
+                      bool AlreadyInstalled, bool Verified,
                       Brush Outline, Brush Tile, Brush BadgeColor)
     {
+        public long Saved => SavedFile?.Length ?? 0;
+        public double Completion => Saved>0 && Offer is {Size:>0} ? Math.Clamp(100d*Saved/Offer.Size,0,100) : 0;
         string Title => Model?.Name ?? Offer!.Name;
         public string Name => Title.EndsWith(".safetensors",StringComparison.OrdinalIgnoreCase)
             ? Path.GetFileNameWithoutExtension(Title) : Title;
         public string FileName => Offer!=null && ValidLink(Offer.Source)
             ? Uri.UnescapeDataString(new Uri(Offer.Source).Segments[^1]) : Model?.FileName ?? Offer!.FileName;
-        public string Description => Offer?.Description ?? "";
+        public string Description => AlreadyInstalled ? "Already installed. Discarding the unfinished copy keeps the installed model." :
+            Paused && Saved>Offer!.Size ? "The saved copy is larger than expected. Discard it and start again." : Offer?.Description ?? "";
         public bool HasDescription => Description.Length > 0;
         public string Source => Model?.Source ?? Offer?.Source ?? "";
         public string Terms => Model?.Terms ?? Offer?.Terms ?? "";
@@ -59,13 +64,13 @@ public partial class ModelsWindow : Window
         public bool HasTerms => Terms != Source && ValidLink(Terms);
         public bool HasModel => Model != null;
         public bool CanRemove => Model is {Selected:false};
-        public bool CanDownload => Model == null && Offer != null;
-        public bool Paused => CanDownload && Saved > 0;
+        public bool CanDownload => !AlreadyInstalled && Model == null && Offer != null && Saved<=Offer.Size;
+        public bool Paused => Saved > 0;
         public string RemovalHint => CanRemove ? "Permanently remove this file from Trinity" : "Choose another model first";
         public string ActionText => Paused ? (Saved==Offer!.Size ? "Finish install" : "Resume") : "Download";
         public string Icon => Model?.Selected == true ? "\uE73E" : HasModel ? "\uE91B" : Paused ? "\uE769" : "\uE896";
         public string Details => Paused ? $"{Bytes(Saved)} of {Bytes(Offer!.Size)} saved" : Bytes(Model?.Size ?? Offer!.Size);
-        public string Badge => Model?.Selected == true ? (Verified ? "Selected   ·   Verified" : "Selected")
+        public string Badge => AlreadyInstalled ? "Extra copy" : Model?.Selected == true ? (Verified ? "Selected   ·   Verified" : "Selected")
             : Verified ? "Verified" : HasModel && Offer != null ? "Installed" : Paused ? "Paused" : "";
         public bool HasBadge => Badge.Length > 0;
     }
@@ -83,8 +88,6 @@ public partial class ModelsWindow : Window
     static bool ValidLink(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
         uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort && uri.UserInfo.Length == 0 &&
         uri.Host is "huggingface.co" or "civitai.com";
-    bool Confirm(string title, string text) => MessageBox.Show(this,text,title+" – Trinity",
-        MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No) == MessageBoxResult.Yes;
     void Message(string text, bool warning=false)
     {
         Status.Text = text;
@@ -126,12 +129,18 @@ public partial class ModelsWindow : Window
                      (free>=0 ? $"{Bytes(free)} free" : "Free space unavailable");
         ShowPage(tab,false);
     }
-    Row MakeRow(InstalledModel? item, ModelOffer? offer)
+    Row MakeRow(InstalledModel? item, ModelOffer? offer, bool extra=false)
     {
-        long saved = item==null && offer!=null ? Math.Max(0,downloads.SavedBytes(offer)) : 0;
+        ModelDownloads.PartialStamp? saved=null;
+        if (item==null && offer!=null)
+        {
+            try { saved=downloads.RecordedPartial(offer); }
+            catch(Exception ex) when(ex is TrinityException or IOException or UnauthorizedAccessException)
+            { Message(Explain(ex),true); }
+        }
         bool chosen = item?.Selected==true;
-        return new(item,offer,saved,item!=null && verified.Contains(item.Hash),
-            ColorOf(chosen?"Ice":"Line"),ColorOf(chosen?"Selected":"Surface"),ColorOf(saved>0?"Warn":"Ice"));
+        return new(item,offer,saved,extra,item!=null && verified.Contains(item.Hash),
+            ColorOf(chosen?"Ice":"PanelLine"),ColorOf(chosen?"Selected":"Surface"),ColorOf(saved!=null?"Warn":"Ice"));
     }
     Row ForOffer(ModelOffer offer) => MakeRow(installed.FirstOrDefault(m=>
         m.Hash.Equals(offer.Hash,StringComparison.OrdinalIgnoreCase)),offer);
@@ -146,7 +155,7 @@ public partial class ModelsWindow : Window
         }
         Lookup.Visibility = Show(tab==2);
         Hint.Text = tab switch {
-            0 => "Choose a model for Local AI. Switch to another model before removing the selected one.",
+            0 => "Choose a model for Native and Local AI. Switch models before removing the selected one.",
             1 => "These SD 1.5 models work with Local AI. Check the source and terms before downloading.",
             _ => "Find public SD 1.5 .safetensors files. Choose a full checkpoint. GGUF, LoRA and SDXL are incompatible."
         };
@@ -156,14 +165,18 @@ public partial class ModelsWindow : Window
             _ => matches.Select(ForOffer).ToList()
         };
         ModelList.ItemsSource = rows;
-        var resumable = tab==0 ? paused.Select(ForOffer).Where(r=>r.Paused).ToList() : [];
+        var resumable = tab==0 ? paused.Select(offer=>MakeRow(null,offer,
+            installed.Any(item=>item.Hash.Equals(offer.Hash,StringComparison.OrdinalIgnoreCase)))).Where(r=>r.Paused).ToList() : [];
         PausedList.ItemsSource = resumable;
         ResumeSection.Visibility = Show(resumable.Count>0);
-        Empty.Visibility = Show(rows.Count==0);
+        Empty.Visibility = Show(rows.Count==0 && resumable.Count==0);
+        if(tab==0 && rows.Count==0 && resumable.Count!=0)
+            Hint.Text="Resume a saved download below, import a model or choose one from the catalog.";
         EmptyButton.Visibility = Show(tab!=1);
         EmptyTitle.Text = tab==0 ? "Add your first image model" : searched ? "No matching checkpoints" : "Choose a model from Hugging Face";
+        EmptySymbol.Text = tab==0 ? "\uE896" : "\uE721";
         EmptyHint.Text = tab==0 ? "Import a full SD 1.5 .safetensors file or download a model from the catalog."
-            : "Try Lykon/DreamShaper or paste a public model page. Pick the file you want from the results.";
+            : "Try Lykon/DreamShaper or paste a public model link.";
         if(reset) Scroll.ScrollToTop();
     }
     void SwitchTab(object sender, RoutedEventArgs e)
@@ -179,7 +192,7 @@ public partial class ModelsWindow : Window
 
     // Allow one operation at a time, including reload of the resulting inventory.
     // Progress callbacks posted before completion must never affect a later task.
-    async Task Run(string label, Func<IProgress<ModelProgress>,CancellationToken,Task<string>> action,
+    internal async Task Run(string label, Func<IProgress<ModelProgress>,CancellationToken,Task<string>> action,
                    bool transfer=false, bool reload=true, bool canCancel=true)
     {
         if(active!=null) return;
@@ -213,6 +226,7 @@ public partial class ModelsWindow : Window
             try{await ReadLibrary();}
             catch(Exception ex){result+=" "+Explain(ex);failed=true;}
         }
+        if (reviewFor==op) FinishReview(false);
         active=null;
         downloading=false;
         Progress.IsIndeterminate=false;
@@ -220,8 +234,9 @@ public partial class ModelsWindow : Window
         DoneButton.Visibility=Visibility.Visible;
         Header.IsEnabled=Body.IsEnabled=true;
         Message(result,failed);
-        if(closeWhenIdle && !failed)Close();
-        closeWhenIdle=false;
+        bool shouldClose=closeFor==op && !failed;
+        closeFor=null;
+        if(shouldClose)Close();
     }
     void Cancel(object sender, RoutedEventArgs e)
     {
@@ -231,18 +246,13 @@ public partial class ModelsWindow : Window
         active.Cancel();
     }
     void Done(object sender,RoutedEventArgs e) => Close();
-    void OnClose(object? sender,CancelEventArgs e)
-    {
-        if(active==null)return;
-        e.Cancel=true;
-        if(CancelButton.Visibility==Visibility.Visible && CancelButton.IsEnabled &&
-           !Confirm(downloading?"Pause download?":"Cancel operation?",downloading?
-            "Pause the download and close Models? You can resume the saved data later.":"Cancel the current operation and close Models?"))return;
-        closeWhenIdle=true;
-        if(CancelButton.Visibility==Visibility.Visible)Cancel(this,new RoutedEventArgs());
-    }
     void Keys(object sender,KeyEventArgs e)
     {
+        if(review!=null) {
+            if(e.Key==Key.Escape){e.Handled=true;FinishReview(false);}
+            else if(e.Key==Key.F5)e.Handled=true;
+            return;
+        }
         if(e.Key==Key.Escape){e.Handled=true;Close();}
         else if(e.Key==Key.F5){e.Handled=true;Refresh(this,e);}
     }
@@ -292,7 +302,7 @@ public partial class ModelsWindow : Window
         try{Process.Start(new ProcessStartInfo(url){UseShellExecute=true})?.Dispose();}
         catch(Exception){Message("Could not open the link in your browser.",true);}
     }
-    bool ConfirmSpace(string title,string name,long required,string details)
+    async Task<bool> ConfirmSpace(string title,string name,long required,string details,string accept)
     {
         long available=library.FreeBytes;
         const long reserve=256L << 20;
@@ -301,7 +311,7 @@ public partial class ModelsWindow : Window
             return false;
         }
         string space=available>=0 ? $"{Bytes(available)} free on the model drive." : "Free space is unavailable.";
-        return Confirm(title,$"{name}\n\n{details}\n{space}\n\n{library.Folder}");
+        return await Confirm(title,$"{name}\n\n{details}\n{space}\n\n{library.Folder}",accept);
     }
     async void Import(object sender,RoutedEventArgs e)
     {
@@ -311,8 +321,8 @@ public partial class ModelsWindow : Window
                 Multiselect=false,CheckFileExists=true,AddToRecent=false};
             if(picker.ShowDialog(this)!=true)return;
             var file=new FileInfo(picker.FileName);
-            if(!ConfirmSpace("Import model?",file.Name,file.Length,
-                $"Copy {Bytes(file.Length)} into Trinity and check compatibility. The original file stays in place."))return;
+            if(!await ConfirmSpace("Import model?",file.Name,file.Length,
+                $"Copy {Bytes(file.Length)} into Trinity and check compatibility. The original file stays in place.","Import copy"))return;
             await Run("Checking the model…",async (progress,ct)=>{
                 var model=await Task.Run(()=>library.ImportAsync(file.FullName,progress,ct),ct);
                 verified.Add(model.Hash);
@@ -326,16 +336,25 @@ public partial class ModelsWindow : Window
         var row=Data(sender);
         if(active!=null || !row.CanDownload || row.Offer is not ModelOffer offer)return;
         try{
-            long saved=downloads.SavedBytes(offer);
+            var stamp=downloads.RecordedPartial(offer);
+            if(stamp!=row.SavedFile){
+                Message("The saved download changed. Refresh Models to check the new size.",true);
+                return;
+            }
+            long saved=stamp?.Length??0;
             if(saved>offer.Size){Message("The saved download is too large. Discard it and try again.",true);return;}
             bool complete=saved==offer.Size;
             string amount=complete?$"Verify and install the saved {Bytes(saved)} file."
                 : saved>0?$"{Bytes(saved)} saved. Download {Bytes(offer.Size-saved)} more.\nAllow {Bytes(offer.Size)} for a fresh working copy."
                 : $"Download {Bytes(offer.Size)} from Hugging Face.";
-            if(!ConfirmSpace(complete?"Finish install?":saved>0?"Resume download?":"Download model?",row.FileName,complete?0:offer.Size,
-                $"{amount}\nReview the model’s terms before using it."))return;
+            if(!await ConfirmSpace(complete?"Finish install?":saved>0?"Resume download?":"Download model?",row.FileName,complete?0:offer.Size,
+                $"{amount}\nReview the model’s terms before using it.",row.ActionText))return;
+            if(downloads.RecordedPartial(offer)!=stamp){
+                Message("The saved download changed while you were deciding. Refresh Models and check the new size.",true);
+                return;
+            }
             await Run($"Downloading {offer.Name}…",async (progress,ct)=>{
-                var model=await Task.Run(()=>downloads.DownloadAsync(offer,progress,ct),ct);
+                var model=await Task.Run(()=>downloads.DownloadAsync(offer,progress,ct,stamp),ct);
                 verified.Add(model.Hash);
                 tab=0; Scroll.ScrollToTop();
                 return model.Selected ? $"Installed and selected {model.Name} for Local AI." : $"Installed {model.Name}. Choose Use to select it for Local AI.";
@@ -345,10 +364,12 @@ public partial class ModelsWindow : Window
     async void Discard(object sender,RoutedEventArgs e)
     {
         var row=Data(sender);
-        if(active!=null || !row.Paused || row.Offer is not ModelOffer offer ||
-            !Confirm("Discard partial download?",$"Remove {Bytes(row.Saved)} saved for {row.FileName}?\n\nA new download will start from the beginning."))return;
+        if(active!=null || !row.Paused || row.Offer is not ModelOffer offer || row.SavedFile is not { } expected)return;
+        string consequence=row.AlreadyInstalled?"The installed model will stay in your library.":"A new download will start from the beginning.";
+        if(!await Confirm("Discard partial download?",$"{row.FileName}\n\nRemove {Bytes(expected.Length)} of saved progress? {consequence}",
+            "Discard copy",true))return;
         await Run("Discarding partial download…",async (_,_)=>{
-            await Task.Run(()=>downloads.Discard(offer));
+            await Task.Run(()=>downloads.Discard(offer,expected));
             return "Partial download removed.";
         }, canCancel:false);
     }
@@ -389,7 +410,7 @@ public partial class ModelsWindow : Window
     async void Remove(object sender,RoutedEventArgs e)
     {
         if(active!=null || Data(sender).Model is not {Selected:false} model ||
-            !Confirm("Remove model permanently?",$"{model.Name}\n{model.FileName}   ·   {Bytes(model.Size)}\n\nPermanently delete this file from Trinity’s models folder? Saved setups that use it will need the model again."))return;
+            !await Confirm("Remove model permanently?",$"{model.Name}\n{model.FileName}   ·   {Bytes(model.Size)}\n\nPermanently delete this file from Trinity’s models folder? Saved setups that use it will need the model again.","Delete model",true))return;
         await Run($"Checking the queue and verifying {model.Name} before removal…",async (_,ct)=>{
             await CheckJobs(ct);
             await Task.Run(()=>library.Remove(model),ct);

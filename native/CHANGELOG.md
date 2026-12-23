@@ -51,3 +51,9 @@
 
 - A pinned bar identifies the file being labeled. It keeps the draft while searching, refreshing, editing favorites or selecting another picture. Choose the filename to find it again. Only one label draft is open at a time.
 - If the stored label changed in another window, compare both versions before replacing it. Closing Files or continuing into the studio with an unsaved label asks before discarding. The initial keyboard focus is on Keep editing.
+
+## v3.0.9
+
+- Model downloads now check the size and identity of the partial file and its saved details again under the library lock. Discard targets the exact reviewed file. A second window can no longer silently discard later progress.
+- Paused downloads have a progress bar. If the same model is already installed, the extra copy stays visible and can be discarded separately.
+- The blue Matrix model manager has a new header, clear prompts and compact layouts. Finishing while a close question is open dismisses the stale question. The next operation stays independent.
