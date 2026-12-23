@@ -61,7 +61,7 @@ internal static partial class Layout
             !window.LabelButton.IsEnabled && window.Edit.IsEnabled && window.Refresh.IsEnabled,
             "catalog problems disable only unsafe changes");
         window.Query.Text="png";
-        Click(window.Star);
+        ClickNote(window,window.Star);
         Click(window.LabelButton);
         Check(window.LabelEditor.Visibility==Visibility.Collapsed && window.CatalogReason.Text.Contains("Native") &&
             File.ReadAllText(metadata)=="{","filtering and shortcuts cannot dismiss or overwrite broken notes");
@@ -203,16 +203,16 @@ internal static partial class Layout
             windows.Display(all,original);
             Check(windows.Selected==photo && windows.Edit.Visibility==Visibility.Visible && windows.Animate.Visibility==Visibility.Visible &&
                 windows.Restyle.Visibility==Visibility.Collapsed,"image actions");
-            Click(windows.Star);Click(windows.LabelButton);
+            ClickNote(windows,windows.Star);Click(windows.LabelButton);
             windows.LabelText.Text="Northern lights";
-            Click(windows.Star);
+            ClickNote(windows,windows.Star);
             Check(windows.LabelEditor.Visibility==Visibility.Visible && windows.LabelText.Text=="Northern lights" &&
                 windows.Selected?.Favorite==false,"toggling a star keeps the unsaved label");
-            Click(windows.Star);
+            ClickNote(windows,windows.Star);
             foreach(FilesWindow.Tile tile in windows.Gallery.Items)tile.Thumbnail=tile.File.Video?other:picture;
             windows.Picture.Source=picture;windows.PreviewHint.Text="";
             DrawFiles(windows,"label",output);
-            Click(Buttons(windows.LabelEditor).Single(b=>Equals(b.Content,"Apply")));
+            ClickNote(windows,Buttons(windows.LabelEditor).Single(b=>Equals(b.Content,"Apply")));
             Check(library.Scan().Single(f=>f.Favorite).Label=="Northern lights","star and label persist");
             windows.Favorites.IsChecked=true;
             Check(windows.Gallery.Items.Count==1,"favorites filter");
@@ -255,7 +255,7 @@ internal static partial class Layout
             Check(windows.Selected is { Favorite:true, JavaFavorite:true } && windows.Gallery.Items.Count==1 &&
                   ((FilesWindow.Tile)windows.Gallery.SelectedItem).Star.Contains("Both") &&
                   windows.JavaNote.Visibility==Visibility.Visible,"one entry with both stars");
-            Click(windows.Star);
+            ClickNote(windows,windows.Star);
             Check(windows.Selected is { Favorite:false, JavaFavorite:true, Label:"Northern lights" } &&
                   windows.Gallery.Items.Count==1 && ((FilesWindow.Tile)windows.Gallery.SelectedItem).Star.Contains("Java") &&
                   windows.Notice.Text.Contains("Java") && windows.Star.ToolTip.ToString()!.Contains("Add to Native"),
@@ -263,7 +263,7 @@ internal static partial class Layout
             ((FilesWindow.Tile)windows.Gallery.SelectedItem).Thumbnail=picture;
             windows.Picture.Source=picture;windows.PreviewHint.Text="";
             DrawFiles(windows,"java-favorite",output);
-            Click(windows.Star);
+            ClickNote(windows,windows.Star);
             Check(windows.Selected is { Favorite:true, JavaFavorite:true } &&
                   File.ReadAllText(javaStars)==catalog,"restar without editing Java");
             windows.Display(library.Scan(),movie,true);
@@ -317,6 +317,7 @@ internal static partial class Layout
             Check(!File.Exists(cancelled) && !Directory.EnumerateFiles(folder,"*.tmp").Any() &&
                 File.ReadAllBytes(external).SequenceEqual(File.ReadAllBytes(jpeg)),"cancelled import leaves original and no partial copy");
             CheckPendingLabel(client,library,import,jpeg,output);
+            CheckNoteSaving(client,library,copies[0],output);
             Console.WriteLine("Passed Files gallery, previews, resizing, search, filters, page navigation, labels, import, safe copies and private workflow handoffs.");
         }finally{
             if(root.Parent?.FullName==Path.TrimEndingDirectorySeparator(Path.GetTempPath()) &&

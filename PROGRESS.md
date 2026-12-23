@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current tested candidate is v3.1.4 after 16 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
+The current tested candidate is v3.1.5 after 17 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
 
 ## Review before the first design
 
@@ -22,7 +22,7 @@ Preserve existing workflows and file formats, local labels, favorites, models an
 
 ## Next ideas
 
-Move gallery note writes off the UI thread. Keep pending edits safe during close and conflict review.
+Protect copies from file replacement, improve transfer feedback and review large-library filtering.
 
 ## Preflight and short plan
 
@@ -130,3 +130,9 @@ Consulted FFmpeg's [scaling](https://ffmpeg.org/ffmpeg-filters.html#scale) and [
 Tested a three-second MP4 at 12 frames per second, first and last frames, 1.25-second jump, average frame steps, rapid changes, invalid time, exact submillisecond selection, missing input, saving with and without refinement, duplicate submit, and closing while seeking. Checked 24-hour clock formatting without a 24-hour clip. Inspected 628 × 415, 910 × 650 and 1430 × 880 plus the error screen. Passed native studio, both packaged desktop launches, video and audio, client, Java and companion tests. Variable frame rate sources and actual OS file picker use remain unverified.
 
 Used [FFmpeg seeking behavior](https://ffmpeg.org/ffmpeg.html#Main-options) and [Windows icon mapping](https://learn.microsoft.com/en-us/windows/apps/design/style/segoe-ui-symbol-font). Adjacent steps represent the average frame interval. Variable-rate sources can repeat or skip pictures.
+
+## v3.1.5 · Keep gallery edits responsive and finish a save before closing
+
+A controlled delay let the test exercise Enter, refresh, repeat clicks and close while a real note writer was paused. Tested successful deferred close, retry after a failed write, saving a star with a draft, withdrawing a close request and existing conflict paths. A broad busy guard initially suppressed automatic preview loading. Removed it from the preview path. The small-window test also caught the selected card partially outside the gallery. Adjusting scroll offsets before the new tile width was measured failed. Waiting for the card's own size change passed. Inspected the progress strip, deferred close, selected image and unsaved review. Passed the full desktop build, startup and active cancellation, client, native media, Java service and companion checks.
+
+Used [WPF threading guidance](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/threading-model) and [cancelable window close](https://learn.microsoft.com/en-us/dotnet/api/system.windows.window.closing?view=windowsdesktop-10.0). Tests covered a stalled worker with a small synthetic catalog. A real 8 MB personal catalog was not used.

@@ -5,6 +5,7 @@
     Loaded="Opened" Closing="ClosingFiles" Closed="ClosedFiles" PreviewKeyDown="Keys">
     <Window.Resources>
         <Style x:Key="Tile" TargetType="ListBoxItem">
+            <EventSetter Event="SizeChanged" Handler="TileResized"/>
             <Setter Property="Foreground" Value="{StaticResource Fg}"/>
             <Setter Property="Margin" Value="0,0,9,9"/>
             <Setter Property="Width" Value="{Binding Tag,RelativeSource={RelativeSource AncestorType=ListBox}}"/>
@@ -99,6 +100,16 @@
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
                          ScrollViewer.CanContentScroll="False" SizeChanged="ResizeTiles" SelectionChanged="SelectionChanged"
                          AutomationProperties.Name="Saved media" IsTextSearchEnabled="False">
+                    <ListBox.Template>
+                        <ControlTemplate TargetType="ListBox">
+                            <Border Background="{StaticResource Bg}" Padding="1" CornerRadius="9">
+                                <ScrollViewer x:Name="PART_ScrollViewer" HorizontalScrollBarVisibility="Disabled"
+                                              VerticalScrollBarVisibility="Auto" CanContentScroll="False" Focusable="False">
+                                    <ItemsPresenter/>
+                                </ScrollViewer>
+                            </Border>
+                        </ControlTemplate>
+                    </ListBox.Template>
                     <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
                     <ListBox.ItemTemplate><DataTemplate>
                         <StackPanel ToolTip="{Binding File.FullPath}">
@@ -248,7 +259,17 @@
                         ToolTip="Discard the label draft"/>
             </Grid>
         </Border>
-        <TextBlock Grid.Row="5" x:Name="Notice" Style="{StaticResource Hint}" Margin="0,9,0,0" AutomationProperties.LiveSetting="Polite"/>
+        <DockPanel Grid.Row="5" Margin="0,9,0,0">
+            <Border x:Name="SaveIndicator" Background="{StaticResource SourceWell}" BorderBrush="{StaticResource Edge}" BorderThickness="1"
+                    CornerRadius="8" Padding="9,6" Margin="0,0,10,0" Visibility="Collapsed">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Symbol}" Text="&#xE74E;" Foreground="{StaticResource Ice}" Width="16" Margin="0,0,8,0"/>
+                    <ProgressBar x:Name="SaveActivity" Height="4" Width="64" Foreground="{StaticResource Ice}" Background="{StaticResource Edge}"
+                                 BorderThickness="0" VerticalAlignment="Center" AutomationProperties.Name="Saving changes"/>
+                </StackPanel>
+            </Border>
+            <TextBlock x:Name="Notice" Style="{StaticResource Hint}" AutomationProperties.LiveSetting="Polite" VerticalAlignment="Center"/>
+        </DockPanel>
     </Grid>
     <Grid x:Name="LabelDecision" Visibility="Collapsed" Background="#D8010712" KeyboardNavigation.TabNavigation="Cycle"
           KeyboardNavigation.ControlTabNavigation="Cycle">

@@ -19,14 +19,14 @@ internal static partial class Layout
         }
         Check(Path.GetFileName(target)==Path.GetFileName(other),"two releases share a filename");
         Refresh(target);
-        Click(w.Star);
+        ClickNote(w,w.Star);
         w.Favorites.IsChecked=true;
         Click(w.LabelButton);
         string title="Evening lights";
         w.LabelText.Text=title;
         Click(w.LabelButton);
         Pending(title,"opening Label again");
-        Click(w.Star);
+        ClickNote(w,w.Star);
         Check(w.Selected?.FullPath!=target && !Read(target).Favorite,"favorite filter hides the target");
         Pending(title,"removing a favorite");
         w.Query.Text="No such picture";
@@ -48,7 +48,7 @@ internal static partial class Layout
         DrawFiles(w,"label-close",output);
         Click(w.DismissDecision);
         Check(w.LibraryView.IsEnabled && w.LabelDecision.Visibility==Visibility.Collapsed,"return to label");
-        Click(w.ApplyLabel);
+        ClickNote(w,w.ApplyLabel);
         Check(Read(target).Label==title && Read(other).Label=="" && w.Selected?.FullPath==other &&
             w.LabelEditor.Visibility==Visibility.Collapsed,"apply to the original only");
 
@@ -56,12 +56,12 @@ internal static partial class Layout
         Click(w.LabelButton);
         w.LabelText.Text="Window one";
         library.Update(Read(target),true,"Window two");
-        Click(w.ApplyLabel);
+        ClickNote(w,w.ApplyLabel);
         Pending("Window one","refusing a stale write");
         Check(Read(target).Label=="Window two" && w.Notice.Text.Contains("Refresh"),"stale writes request refresh");
         Refresh(target);
         Check(w.ApplyLabel.Content.ToString()=="Review…" && w.ApplyLabel.IsEnabled,"changed label requires review");
-        Click(w.ApplyLabel);
+        ClickNote(w,w.ApplyLabel);
         Check(w.LabelDecision.Visibility==Visibility.Visible && w.SavedValue.Text=="Window two" &&
             w.ProposedValue.Text=="Window one" && w.KeepSaved.Visibility==Visibility.Visible,"review both exact names");
         Pump(w.LoadSelectedPreview);
@@ -94,7 +94,7 @@ internal static partial class Layout
         }
         Refresh(target);
         Pending("Window one","restoring the original");
-        Click(w.ApplyLabel);
+        ClickNote(w,w.ApplyLabel);
         Click(w.KeepSaved);
         Check(w.LabelText.Text=="" && w.LabelEditor.Visibility==Visibility.Collapsed && Read(target).Label=="Window two",
             "cancel forgets only this window's draft");
@@ -102,19 +102,19 @@ internal static partial class Layout
         w.LabelText.Text="Keep my title";
         library.Update(Read(target),true,"New from another window");
         Refresh(target);
-        Click(w.ApplyLabel);
+        ClickNote(w,w.ApplyLabel);
         library.Update(Read(target),true,"Changed during review");
-        Click(w.ConfirmDecision);
+        ClickNote(w,w.ConfirmDecision);
         Pending("Keep my title","another change during review");
         Check(Read(target).Label=="Changed during review","apply cannot bypass the stale note check");
         Refresh(target);
-        Click(w.ApplyLabel);
-        Click(w.ConfirmDecision);
+        ClickNote(w,w.ApplyLabel);
+        ClickNote(w,w.ConfirmDecision);
         Check(Read(target).Label=="Keep my title" && w.LabelEditor.Visibility==Visibility.Collapsed,
             "explicit choice applies the edited label");
         Click(w.LabelButton);
         w.LabelText.Text="";
-        Click(w.ApplyLabel);
+        ClickNote(w,w.ApplyLabel);
         Check(Read(target) is {Label:"",Favorite:true},"clearing a label keeps the saved star");
         closing=new CancelEventArgs();
         w.ClosingFiles(w,closing);

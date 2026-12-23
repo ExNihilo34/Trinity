@@ -1,6 +1,6 @@
-# Trinity for Windows v3.1.4
+# Trinity for Windows v3.1.5
 
-Launch **Trinity-Windows-v3.1.4.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
+Launch **Trinity-Windows-v3.1.5.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
 
 ## Native studio
 

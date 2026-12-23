@@ -63,6 +63,7 @@ public partial class FilesWindow : Window
     internal FilesWindow(TrinityClient client,MediaLibrary library,string? select=null,int target=0)
     {
         this.client=client;this.library=library;initial=select;this.target=target;
+        WriteNote=library.Update;
         InitializeComponent();
         App.PlaceCheckWindow(this);
         Width=Math.Min(1450,SystemParameters.WorkArea.Width*.9);
@@ -91,7 +92,7 @@ public partial class FilesWindow : Window
 
     async Task Reload(string? select,bool reset=false)
     {
-        if(scanning || copy!=null)return;
+        if(SavingNote || scanning || copy!=null)return;
         scanning=true;Interactive(false);
         Message("Checking Trinity’s output folders…");
         var token=lifetime.Token;
@@ -179,15 +180,24 @@ public partial class FilesWindow : Window
         Gallery.Tag=Math.Floor(width/Math.Max(1,Math.Floor(width/168)))-10;
         RevealSelectionAfterLayout();
     }
+    void TileResized(object sender,SizeChangedEventArgs e){
+        // Template bindings can update after the surrounding ListBox has
+        // finished resizing. Scroll only after the selected card itself fits.
+        if(sender is ListBoxItem {IsSelected:true} && e.WidthChanged)RevealSelectionAfterLayout();
+    }
     void RevealSelectionAfterLayout(){
-        // WrapPanel may move the selected card to another row when its columns change.
-        // Wait for that layout once. Do not keep scrolling as the user browses.
         Gallery.LayoutUpdated-=RevealTile;
         if(Gallery.SelectedItem!=null)Gallery.LayoutUpdated+=RevealTile;
     }
     void RevealTile(object? sender,EventArgs e){
         Gallery.LayoutUpdated-=RevealTile;
-        if(Gallery.SelectedItem!=null)Gallery.ScrollIntoView(Gallery.SelectedItem);
+        if(Gallery.SelectedItem==null || Gallery.ActualHeight<=0)return;
+        if(Gallery.ItemContainerGenerator.ContainerFromItem(Gallery.SelectedItem) is ListBoxItem card)
+        {
+            if(Gallery.Tag is double width && Math.Abs(width-card.ActualWidth)>1)return;
+            card.BringIntoView();
+        }
+        else Gallery.ScrollIntoView(Gallery.SelectedItem);
     }
     void ShowPage(int index){
         Cancel(ref thumbs);
@@ -334,14 +344,14 @@ public partial class FilesWindow : Window
     };
 
     async void Send(object sender,RoutedEventArgs e){
-        if(Selected is not { } item || Owner is not MainWindow studio || !Actions.IsEnabled)return;
+        if(SavingNote || Selected is not { } item || Owner is not MainWindow studio || !Actions.IsEnabled)return;
         Actions.IsEnabled=false;
         try{
             int mode=int.Parse((string)((Button)sender).Tag);
             var requested=selectedPreview;
             if(requested is {IsCompleted:false})Message("Preparing the source preview…");
             var image=requested==null?null:(await requested)?.Image;
-            if(!IsVisible || item!=Selected || requested!=selectedPreview || scanning || copy!=null)return;
+            if(SavingNote || !IsVisible || item!=Selected || requested!=selectedPreview || scanning || copy!=null)return;
             if(HasDraft){AskAboutLabel(Decision.Send,(Button)sender);return;}
             if(studio.UseLibraryFile(library,item,mode,image,this)){
                 EndLabel();
@@ -353,7 +363,7 @@ public partial class FilesWindow : Window
         finally{Actions.IsEnabled=true;}
     }
     async void Enlarge(object? sender,RoutedEventArgs? e){
-        if(Selected is not { } item)return;
+        if(SavingNote || Selected is not { } item)return;
         try{
             library.Validate(item);
             var dialog=new UpscaleWindow(client,file:item.FullPath){Owner=this};
@@ -372,7 +382,7 @@ public partial class FilesWindow : Window
         }catch(Exception){Message("Could not open the MP4. Refresh Files or check your default video player.",true);}
     }
     void Reveal(object sender,RoutedEventArgs e){
-        if(Selected is not { } item)return;
+        if(SavingNote || Selected is not { } item)return;
         try{
             library.Validate(item);
             var explorer=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");
@@ -391,7 +401,7 @@ public partial class FilesWindow : Window
         }
     }
     async void AddCopy(object sender,RoutedEventArgs e){
-        if(copy!=null || scanning)return;
+        if(SavingNote || copy!=null || scanning)return;
         var open=new OpenFileDialog{Title="Copy a file into Trinity’s output folder",AddToRecent=false,DereferenceLinks=false,
             Filter="Pictures and videos|*.png;*.jpg;*.jpeg;*.mp4",CheckFileExists=true};
         try{
@@ -410,7 +420,7 @@ public partial class FilesWindow : Window
         catch(Exception ex){Failure(ex);}
     }
     async void SaveCopy(object? sender,RoutedEventArgs? e){
-        if(Selected is not { } item || copy!=null || scanning)return;
+        if(SavingNote || Selected is not { } item || copy!=null || scanning)return;
         string ext=Path.GetExtension(item.Name);
         var save=new SaveFileDialog{Title="Save a new copy – Trinity",AddToRecent=false,DefaultExt=ext,
             FileName=Path.GetFileNameWithoutExtension(item.Name)+"-copy"+ext,AddExtension=true,
@@ -428,6 +438,14 @@ public partial class FilesWindow : Window
         catch(Exception ex){Failure(ex);}
     }
     void Keys(object sender,KeyEventArgs e){
+        if(e.IsRepeat && e.Key==Key.Enter){e.Handled=true;return;}
+        if(SavingNote){
+            if(e.SystemKey==Key.F4)return;
+            if(e.Key==Key.Escape && !e.IsRepeat)DeferClose(!closeAfterNote);
+            if(e.Key!=Key.Tab && !(DoneButton.IsKeyboardFocused && e.Key is Key.Enter or Key.Space))
+                e.Handled=true;
+            return;
+        }
         if(Deciding){
             if(e.Key==Key.Escape){ResumeLabel(null,null);e.Handled=true;}
             else if(e.Key is Key.F2 or Key.F5 || Keyboard.Modifiers.HasFlag(ModifierKeys.Control))e.Handled=true;
@@ -463,9 +481,11 @@ public partial class FilesWindow : Window
         e.Handled=true;
     }
     void Done(object sender,RoutedEventArgs e){
+        if(SavingNote){DeferClose(!closeAfterNote);return;}
         if(copy!=null)copy.Cancel();else Close();
     }
     internal void ClosingFiles(object? sender,CancelEventArgs e){
+        if(SavingNote){e.Cancel=true;DeferClose(true);return;}
         if(copy!=null){e.Cancel=true;copy.Cancel();return;}
         if(HasDraft){e.Cancel=true;AskAboutLabel(Decision.Close);}
     }

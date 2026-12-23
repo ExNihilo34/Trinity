@@ -90,3 +90,9 @@
 
 - The blue Matrix frame tool now has a resolution indicator, Previous and Next controls, an editable clock and keyboard shortcuts. Enter seconds or a time, then press Enter. Press Esc to undo typing.
 - A pending or invalid time blocks both save buttons. The selected PNG stays locked through saving. An unfinished seek cannot restore buttons after closing and the save controls prevent double submissions.
+
+## v3.1.5
+
+- Files saves labels and stars in the background. A blue saving indicator appears while the catalog is locked. Repeated actions cannot submit another save.
+- Closing during a save waits for the result. Stay open or Esc withdraws that close request. If the write fails, the draft remains editable. Saving a favorite still protects an unsaved label.
+- The gallery keeps the selected thumbnail fully visible as rows change. Its disabled state now retains the dark Matrix background.

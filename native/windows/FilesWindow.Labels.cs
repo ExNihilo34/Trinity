@@ -15,13 +15,13 @@ public partial class FilesWindow
 
     void ToggleStar(object? sender,RoutedEventArgs? e)
     {
-        if (notesPaused || Selected is not { } item) return;
+        if (SavingNote || notesPaused || Selected is not { } item) return;
         UpdateNote(item,!item.Favorite,item.Label,false);
     }
 
     void EditLabel(object? sender,RoutedEventArgs? e)
     {
-        if (notesPaused || Selected is not { } item) return;
+        if (SavingNote || notesPaused || Selected is not { } item) return;
         if (HasDraft)
         {
             if (ImageKey(item) != ImageKey(labelOwner!))
@@ -164,6 +164,7 @@ public partial class FilesWindow
 
     void CancelLabel(object? sender,RoutedEventArgs? e)
     {
+        if(SavingNote)return;
         EndLabel();
         Gallery.Focus();
         Message("Label unchanged.");
@@ -171,30 +172,70 @@ public partial class FilesWindow
 
     void SaveLabel(object? sender,RoutedEventArgs? e)
     {
-        if (notesPaused || latestOwner is not { } item || !HasDraft) return;
+        if (SavingNote || notesPaused || latestOwner is not { } item || !HasDraft) return;
         if (ConflictingLabel) AskAboutLabel(Decision.Replace);
         else UpdateNote(item,item.Favorite,LabelText.Text,true);
     }
 
+    // Capture the edit on the UI thread. The worker sees only immutable data and
+    // holds the catalog lock through publication. Never cancel a write on close.
+    internal Func<LibraryFile,bool,string,LibraryFile> WriteNote { get; set; }
+    internal Task NoteWrite { get; private set; }=Task.CompletedTask;
+    internal bool SavingNote { get; private set; }
+    bool closeAfterNote;
+
     void UpdateNote(LibraryFile item,bool favorite,string label,bool edit)
     {
-        if (notesPaused || scanning || copy!=null) return;
+        if (SavingNote || Deciding || notesPaused || scanning || copy!=null) return;
+        NoteWrite=SaveNoteAsync(item,favorite,label,edit);
+    }
+
+    void DeferClose(bool requested)
+    {
+        closeAfterNote=requested;
+        DoneButton.Content=requested?"Stay open":"Done";
+        DoneButton.ToolTip=requested?"Keep Files open after saving":"Return to the studio   ·   Esc";
+        if(SavingNote)Message(requested?"Files will close after saving. Choose Stay open to continue here.":
+            "Saving on this PC. Files will stay open.");
+    }
+
+    async Task SaveNoteAsync(LibraryFile item,bool favorite,string label,bool edit)
+    {
+        var write=WriteNote;
+        var selected=Selected?.FullPath;
+        SavingNote=true;
+        Interactive(false);
+        if(Editing && edit)LabelState.Text="Saving label";
+        Message(edit?"Saving label on this PC…":"Saving favorite on this PC…");
+        SaveIndicator.Visibility=Visibility.Visible;
+        SaveActivity.IsIndeterminate=SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast;
+        bool success=false;
         try
         {
-            string? selected=Selected?.FullPath;
-            var updated=library.Update(item,favorite,label);
+            var updated=await Task.Run(()=>write(item,favorite,label));
             files=files.Select(f=>f==item?updated:f).ToArray();
             if (edit) EndLabel();
             else RecheckLabel();
             Filter(selected);
-            if (edit)
-            {
-                Gallery.Focus();
-                Message(updated.Label.Length==0?"Label cleared.":"Label saved. The filename on disk is unchanged.");
-            }
+            if(edit)Message(updated.Label.Length==0?"Label cleared.":"Label saved. The filename on disk is unchanged.");
             else Message(favorite?"Added to Native favorites.":item.JavaFavorite
                 ?"Removed the Native star. The Java favorite is still visible.":"Removed from Native favorites.");
+            success=true;
         }
         catch(Exception ex){Failure(ex);}
+        finally
+        {
+            SavingNote=false;
+            SaveActivity.IsIndeterminate=false;
+            SaveIndicator.Visibility=Visibility.Collapsed;
+            Interactive(true);
+            if(Editing)RefreshLabel();
+        }
+
+        bool close=closeAfterNote && success;
+        DeferClose(false);
+        if(close)Close(); // Existing unsaved-label review still applies after a star change.
+        else if(Editing)LabelText.Focus();
+        else Gallery.Focus();
     }
 }

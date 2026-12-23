@@ -283,6 +283,7 @@ internal static partial class Layout
         using var client=new TrinityClient();
         string? output=args.Length>0?args[0]:null;
         if(output!=null)Icon(app,output);
+        if(args.Contains("--files")){TestFiles(client,output);return;}
         TestComposition(client,output);
         TestNavigation(client,output);
         InspectProgress(client,output);
