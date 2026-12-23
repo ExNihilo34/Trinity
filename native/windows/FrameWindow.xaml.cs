@@ -19,6 +19,7 @@ public partial class FrameWindow : Window
     internal FrameWindow(string source,MediaLibrary catalog){
         path=source;library=catalog;
         InitializeComponent();
+        App.PlaceCheckWindow(this);
         SourceName.Text=Path.GetFileName(path);
     }
     async void Opened(object sender,RoutedEventArgs e)=>await LoadClip();

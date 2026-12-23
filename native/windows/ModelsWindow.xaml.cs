@@ -34,6 +34,7 @@ public partial class ModelsWindow : Window
         this.library = library;
         downloads = new ModelDownloads(library);
         InitializeComponent();
+        App.PlaceCheckWindow(this);
         Width = Math.Min(Width, SystemParameters.WorkArea.Width * .94);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height * .92);
         FolderButton.ToolTip = library.Folder;

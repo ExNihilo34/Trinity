@@ -242,8 +242,8 @@ public partial class MainWindow
         finally
         {
             nativeBatchActive = false;
-            if (busy) Busy(false);
             if (cleanupPending) Message(Status.Text + " " + NativeRender.CleanupWarning, true);
+            if (busy) Busy(false);
         }
     }
 

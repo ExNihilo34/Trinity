@@ -4,6 +4,7 @@ This is the baseline inventory from the v2 application, source and guides. Evide
 
 ## Desktop
 
+- **Close during work** with Keep working, Cancel and close, Stay open and Finish and close. Confirm cleanup, exit and the state of completed jobs.
 - **Blue Matrix canvas** with a pause and resume control, Ctrl+Shift+M, saved motion preference, reduced motion, static headers and no animation over media. Ctrl+D returns to the draft.
 
 - **Launch** from Explorer, cold start with or without tools or models, disconnected launch, explicit service start, check status, refresh, identify selected model, open and close all windows, stop only owned idle services.

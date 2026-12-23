@@ -7,6 +7,43 @@ using TrinityNative.Core;
 
 internal static partial class Layout
 {
+    static void CycleDrafts(TrinityClient client)
+    {
+        var studio = new MainWindow(client, true);
+        var choices = studio.Modes.Children.OfType<Button>().ToArray();
+        var random = new Random(281);
+        var expected = new (string Prompt, string Seed, string Negative)[4];
+        for (int i = 0; i < choices.Length; i++)
+        {
+            Click(choices[i]);
+            expected[i] = ($"Draft {i} — sky over water", (100 + i).ToString(), $"Avoid {i}");
+            studio.Prompt.Text = expected[i].Prompt;
+            studio.Seed.Text = expected[i].Seed;
+            studio.Negative.Text = expected[i].Negative;
+        }
+        Pump(async () =>
+        {
+            for (int i = 0; i < 320; i++)
+            {
+                int chosen = random.Next(4);
+                Click(choices[chosen]);
+                if ((i & 7) == 0) await Dispatcher.Yield(DispatcherPriority.Background);
+                Check(System.Windows.Automation.AutomationProperties.GetItemStatus(choices[chosen]) == "Selected" &&
+                    choices.Count(b => System.Windows.Automation.AutomationProperties.GetItemStatus(b) == "Selected") == 1,
+                    "exactly one selected workflow");
+                var draft = expected[chosen];
+                Check(studio.Prompt.Text == draft.Prompt && studio.Seed.Text == draft.Seed &&
+                    studio.Negative.Text == draft.Negative, "draft content survives rapid navigation");
+                if (i % 5 == 0)
+                {
+                    studio.Prompt.Text = expected[chosen].Prompt = $"Edited picture {i}";
+                    studio.Seed.Text = expected[chosen].Seed = i.ToString();
+                }
+            }
+        });
+        Console.WriteLine("Passed 320 rapid workflow selections with draft edits.");
+    }
+
     static void Pump(Func<Task> work){
         var previous=SynchronizationContext.Current;
         try{
@@ -159,11 +196,31 @@ internal static partial class Layout
             Pump(async ()=>{
                 var run=w.RunNative();
                 await Task.Delay(350);
+                w.AskToClose();
+                Check(w.ClosePrompt.Visibility==Visibility.Visible && !w.StudioRoot.IsEnabled &&
+                    w.ContinueWork.Content.ToString()=="Keep working","offer to stop without closing immediately");
+                Draw(w,1366,730,"close-render",output);
+                Draw(w,895,580,"close-render",output);
+                Click(w.ContinueWork);
+                Check(w.StudioRoot.IsEnabled && w.ClosePrompt.Visibility==Visibility.Collapsed &&
+                    w.ActionText.Text=="Cancel render","declining close leaves work running");
                 Click(w.Generate);
                 await run;
             });
             Check(w.Status.Text.StartsWith("Cancelled") && !Directory.GetDirectories(library.OutputFolder).Any() &&
                 Directory.GetFiles(library.OutputFolder,"*.mp4").Length==2,"cancel actual render. "+w.Status.Text);
+            Pump(async ()=>{
+                var run=w.RunNative();
+                await Task.Delay(350);
+                w.AskToClose();
+                Click(w.CancelAndClose);
+                Check(w.CancelAndClose.Visibility==Visibility.Collapsed && w.ContinueWork.Content.ToString()=="Stay open",
+                    "confirming close requests one cancellation");
+                await run;
+            });
+            Check(w.Status.Text.StartsWith("Cancelled") && w.ClosePrompt.Visibility==Visibility.Collapsed &&
+                w.StudioRoot.IsEnabled && !Directory.GetDirectories(library.OutputFolder).Any() &&
+                Directory.GetFiles(library.OutputFolder,"*.mp4").Length==2,"cancel on close preserves completed work");
         }
         File.SetLastWriteTimeUtc(file,DateTime.UtcNow.AddHours(-3));
         try{w.NativeRequest();throw new Exception("Changed source accepted.");}catch(TrinityException){}

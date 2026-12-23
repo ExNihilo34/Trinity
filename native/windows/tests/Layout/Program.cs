@@ -270,6 +270,7 @@ internal static partial class Layout
         string? output=args.Length>0?args[0]:null;
         if(output!=null)Icon(app,output);
         TestComposition(client,output);
+        CycleDrafts(client);
         NativeChecks(client,output,args.Contains("--media"),args.Contains("--ai"));
         var w=new MainWindow(client,true);
         Draw(w,895,580,"empty",output);Draw(w,1360,860,"empty",output);Draw(w,3440,1370,"wide",output);
@@ -314,6 +315,18 @@ internal static partial class Layout
         var picture=Fixture();
         var still=new Job(new string('a',32),"text-to-image","local","completed","Done","Abstract light in blue and violet",912,576,42,true);
         var clip=new Job(new string('b',32),"image-to-video","java","completed","Done","Slow zoom in",512,320,18,false);
+        w.SetJobs([still],still.Id);
+        w.Present(still,picture);
+        Pump(()=>w.OpenSubmittedJob(clip,new CancellationToken(true)));
+        Check(!w.Save.IsEnabled && w.History.SelectedIndex==0 && w.History.Items.Count==3 &&
+            w.Commands.Visibility==Visibility.Collapsed && w.Status.Text.Contains("saved"),
+            "stopping a published preview clears the previous Save target and keeps history");
+        Pump(()=>w.OpenSubmittedJob(clip with{Status="cancelled"},CancellationToken.None));
+        Check(!w.Save.IsEnabled && w.History.SelectedIndex==0 && w.Status.Text.Contains("cancelled") &&
+            w.History.Items.Count==3,"cancelled service jobs keep the draft without duplicating history");
+        Pump(()=>w.OpenSubmittedJob(clip,CancellationToken.None));
+        Check(w.Save.IsEnabled && w.History.SelectedIndex==1 && w.ViewMovie.IsEnabled,
+            "completed service video opens with the matching Save target");
         w.SetJobs([clip,still],still.Id);
         w.Present(still,picture);
         Check(w.UpscaleResult.IsEnabled && w.Commands.Visibility==Visibility.Visible,"upscale a picture directly");

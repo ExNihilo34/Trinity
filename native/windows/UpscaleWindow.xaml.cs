@@ -36,6 +36,7 @@ public partial class UpscaleWindow : Window
     {
         this.client=client;initial=job;initialFile=file;
         InitializeComponent();
+        App.PlaceCheckWindow(this);
         Width=Math.Min(Width,SystemParameters.WorkArea.Width*.95);
         Height=Math.Min(Height,SystemParameters.WorkArea.Height*.93);
         UpdateChoices();

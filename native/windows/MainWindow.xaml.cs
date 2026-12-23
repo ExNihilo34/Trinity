@@ -58,6 +58,7 @@ public partial class MainWindow:Window
         client=api;offscreen=forLayout;
         if(files!=null)library=files;updating=true;
         InitializeComponent();
+        App.PlaceCheckWindow(this);
         Width=Math.Min(1660,Math.Min(SystemParameters.WorkArea.Width,Math.Max(980,SystemParameters.WorkArea.Width*.85)));
         Height=Math.Min(1130,Math.Min(SystemParameters.WorkArea.Height,Math.Max(725,SystemParameters.WorkArea.Height*.89)));
         SetRainPaused(!offscreen && MotionPreference.IsPaused());
@@ -106,6 +107,7 @@ public partial class MainWindow:Window
     };
     void Message(string text,bool warning=false){
         if(closing)return;
+        if(warning)exitAfterWork=false;
         Status.Text=text;Status.ToolTip=text;Status.Foreground=ColorOf(warning?"Warn":"Soft");
     }
     bool Confirm(string question,string message)=>!offscreen && MessageBox.Show(this,message,question+" – Trinity",
@@ -153,7 +155,6 @@ public partial class MainWindow:Window
             b.Background=ColorOf(active?"Selected":"Surface");
             b.BorderBrush=ColorOf(active?"Ice":"Edge");
             b.Foreground=ColorOf(active?"Ice":"Fg");
-            System.Windows.Automation.AutomationProperties.SetItemStatus(b,active?"Selected":"");
         }
         Renderer.ItemsSource=mode==3?new[]{"Local AI   ·   Restyle frames","Java   ·   Full-length color grade","ComfyUI   ·   Short AI restyle","Native   ·   Full-length grade"}:renderers;
         Renderer.SelectedIndex=d.Renderer;
@@ -179,6 +180,9 @@ public partial class MainWindow:Window
         updating=false;
         if(displayed==null)ShowDraftSource();
         UpdateButtons();
+        // Announce selection only after the draft text and all controls match that workflow.
+        foreach(var b in Modes.Children.OfType<Button>())
+            System.Windows.Automation.AutomationProperties.SetItemStatus(b,(string)b.Tag==mode.ToString()?"Selected":"");
     }
     void ControlsForRenderer(){
         NativeControls();
@@ -393,7 +397,8 @@ public partial class MainWindow:Window
             }
             if(!await client.StartAsync(lifetime.Token)){Message("The engine did not start. Open Trinity 2.81 and refresh.",true);return;}
         }catch(Exception ex){Message(Error(ex),true);return;}
-        finally{busy=false;UpdateButtons();}
+        finally{busy=false;UpdateButtons();FinishExitRequest();}
+        if(exitAfterWork)return;
         await CheckEngine(true);
     }
     static int Integer(string raw,string label,int min,int max){
@@ -460,17 +465,12 @@ public partial class MainWindow:Window
         }else{
             clock.Stop();watch.Stop();stopping=false;activeId=null;
             operation?.Dispose();operation=null;
+            FinishExitRequest();
         }
         UpdateButtons();
     }
     async void Run(object? sender,RoutedEventArgs? e){
-        if(rendering){
-            if(stopping)return;
-            stopping=true;UpdateButtons();PhaseText("Cancelling…");
-            // During submission we wait for the engine-assigned id before cancelling the actual job.
-            if(!submitting && activeId==null)operation?.Cancel();
-            return;
-        }
+        if(rendering){RequestStop();return;}
         if(checking || busy || !connected || closing || offscreen)return;
         if(Direct){await RunNative();return;}
         if(reviewed==null)return;
@@ -481,6 +481,7 @@ public partial class MainWindow:Window
         Busy(true,true);
         var ct=operation!.Token;
         PhaseText("Checking renderer…");Message("Checking this workflow before sending media.");
+        bool submissionPending=false;
         try{
             var state=await client.HealthAsync(Engine,ct);
             var previous=reviewed;
@@ -494,6 +495,7 @@ public partial class MainWindow:Window
                 "The selected route may send your prompt and pictures to approved helpers. Continue?")){
                 Message("Kept your draft. No render submitted.");return;
             }
+            ct.ThrowIfCancellationRequested();
             if(mode>0){
                 PhaseText("Preparing source…");
                 if(Current.LibrarySource!=null)library.Validate(Current.LibrarySource);
@@ -509,10 +511,13 @@ public partial class MainWindow:Window
             ct.ThrowIfCancellationRequested();
             PhaseText("Submitting render…");
             submitting=true;
+            submissionPending=true;
             Job job;
             try{job=await client.SubmitAsync(request,ct,state);}
             finally{submitting=false;}
             activeId=job.Id;
+            submissionPending=false;
+            if(stopping)operation!.CancelAfter(TimeSpan.FromSeconds(30));
             Message("Rendering in Trinity 2.81   ·   Esc to cancel");
             bool cancelSent=false;
             while(!job.Terminal){
@@ -524,21 +529,42 @@ public partial class MainWindow:Window
                 await Task.Delay(650,ct);
                 job=await client.StatusAsync(job.Id,ct);
             }
-            SetJobs(new[]{job}.Concat(jobs.Where(j=>j.Id!=job.Id)).Take(50).ToArray(),job.Id);
-            if(!job.Completed){
-                ClearView();
-                loadingJobs=true;History.SelectedIndex=-1;loadingJobs=false;
-                Message(job.Status=="cancelled"?"Render cancelled. Your draft is intact.":job.Detail,true);
-                return;
-            }
-            PhaseText("Opening result…");
-            await ShowResult(job,ct,mode==1?Current.SourcePreview:null);
+            activeId=null;
+            if(stopping && job.Completed)operation!.Cancel();
+            await OpenSubmittedJob(job,ct);
         }catch(Exception ex){
-            if(stopping && activeId==null && ex is OperationCanceledException)Message("Stopped before rendering.");
+            if(stopping && submissionPending)
+                Message("The engine did not confirm submission. Refresh Recent jobs to see whether it started.",true);
+            else if(stopping && activeId!=null && ex is OperationCanceledException)
+                Message("The engine did not confirm cancellation. Check Recent jobs before closing.",true);
+            else if(stopping && activeId==null && ex is OperationCanceledException)Message("Stopped before rendering.");
             else Message(Error(ex)+(activeId!=null?" Refresh recent jobs to check the result.":""),true);
         }finally{Busy(false);}
     }
     bool submitting;
+
+    internal async Task OpenSubmittedJob(Job job,CancellationToken token){
+        // Drop the old Save action before selecting the new job. The engine may already
+        // have published a valid file even if the user stops loading its preview.
+        ClearView();
+        var updated=new[]{job}.Concat(jobs.Where(j=>j.Id!=job.Id)).Take(50).ToArray();
+        SetJobs(updated,job.Completed?job.Id:"");
+        if(!job.Completed){
+            Message(job.Status=="cancelled"?"Render cancelled. Your draft is intact.":job.Detail,job.Status!="cancelled");
+            return;
+        }
+        try{
+            PhaseText("Opening result…");
+            token.ThrowIfCancellationRequested();
+            await ShowResult(job,token,mode==1?Current.SourcePreview:null);
+        }catch(OperationCanceledException) when(token.IsCancellationRequested){
+            ReturnToDraft();
+            Message("The result was saved. Preview stopped. Open Recent jobs to see it.");
+        }catch{
+            ReturnToDraft();
+            throw;
+        }
+    }
     string JobTitle(Job j)=>j.Renderer=="native" && j.Video?$"MP4  ·  {j.Width} × {j.Height}  ·  {j.Prompt}":$"{(j.Video?"Video":"Image")}   ·   {(j.Completed?"Seed "+j.Seed:j.Status)}   ·   {Short(j.Prompt,52)}";
     internal void SetJobs(IReadOnlyList<Job> list,string id=""){
         loadingJobs=true;
@@ -641,6 +667,7 @@ public partial class MainWindow:Window
                 Message("The picture is saved. Use Save as to get a copy.",true);return;
             }
         }
+        token.ThrowIfCancellationRequested();
         Present(job,picture,source);
         Message("Saved to Trinity’s output folder. Save as makes an additional copy.");
     }
@@ -757,6 +784,11 @@ public partial class MainWindow:Window
     }
     async void Keys(object sender,KeyEventArgs e){
         if(closing)return;
+        if(ClosePrompt.Visibility==Visibility.Visible){
+            if(e.Key==Key.Escape){DismissExit(this,e);e.Handled=true;}
+            else if(Keyboard.Modifiers.HasFlag(ModifierKeys.Control) || e.Key==Key.F5)e.Handled=true;
+            return;
+        }
         if(Keyboard.Modifiers==ModifierKeys.Control){
             switch(e.Key){
                 case Key.D:ShowDraft(null,null);break;
@@ -787,7 +819,7 @@ public partial class MainWindow:Window
         if(allowClose || offscreen)return;
         e.Cancel=true;
         if(closing)return;
-        if(busy){Message(rendering?"Cancel or finish your render before closing.":"Finish this operation before closing.",true);return;}
+        if(busy){AskToClose();return;}
         closing=true;IsEnabled=false;inspect?.Cancel();
         if(client.OwnsEngine){
             bool stopped=false;

@@ -17,6 +17,16 @@ dotnet build .\windows\tests\Layout -c Release
 
 By default the script reads the versioned assembly name from the Windows project. Use `-AppName` with the assembly name without the extension to select an existing Layout build. Alternatively, use `-Executable` with the path to a trusted framework-dependent Windows build inside this project. Its matching DLL, runtimeconfig and deps files must be beside it.
 
-The launcher checks the build identity, stages a separate copy in `.runs\DesktopApp-vX.Y.Z` and builds the test driver in `.runs\desktop`. Run one check at a time. Windows may briefly show Trinity. The driver checks the process ID, start time and executable path. It invokes controls through Windows UI Automation. The launcher sets a 30-second deadline for the interaction and closes only the two processes it launched.
+The launcher checks the build identity, stages a separate copy in `.runs\DesktopCheck-vX.Y.Z` and builds the test driver in `.runs\desktop`. Run one check at a time. The launcher passes --background-check to place the real windows beyond the monitors without activating them. The driver checks the main window location before doing anything. The driver checks the process ID, start time and executable path. It invokes controls through Windows UI Automation. The launcher allows 30 seconds for the basic check. It never forces a process to exit. If a process remains open, the script warns you and keeps its temporary files.
 
-The check exercises the release badge, example, four workflow buttons, draft prompts, seed, video settings, duration feedback, invalid render attempts, model library and catalog tabs, upscale dialog and normal exit. It uses synthetic text. It skips the machine's media catalog, system file pickers, downloads, actual renders, external services, screenshots and global input.
+The basic check exercises the release badge, example, four workflow buttons, draft prompts, seed, video settings, duration feedback, invalid render attempts, model library and catalog tabs, upscale dialog and normal exit. It uses synthetic text and skips actual renders. Neither check opens the machine's media catalog, invokes system file pickers, downloads files, uses external services, captures screenshots or sends global input.
+
+## Optional cancellation check
+
+Run this once the native engine and model are verified. Allow up to 70 seconds and reserve the isolated output directory for this check.
+
+```powershell
+& .\checks\Desktop\Smoke.ps1 -RenderClose
+```
+
+After the same controls and dialogs, this starts a real local 80-step image render. It requests close, chooses Keep working and checks the render timer advances on the same job. It then requests close again and chooses Cancel and close. It requires exit code zero and checks that Trinity left no scratch directory or published file for the test job. The driver never deletes render output.

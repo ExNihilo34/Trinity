@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current tested candidate is v3.0.0 after one run. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
+The current tested candidate is v3.0.1 after 2 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
 
 ## Review before the first design
 
@@ -22,7 +22,7 @@ Preserve existing workflows and file formats, local labels, favorites, models an
 
 ## Next ideas
 
-Check cancellation and close behavior in the real interface. Protect unsaved input across result actions and evaluate recovery from missing tools.
+Protect drafts containing only a seed, negative prompt or changed settings. Check source versions before comparison.
 
 ## Preflight and short plan
 
@@ -42,3 +42,11 @@ The design follows Microsoft's [WPF dispatcher model](https://learn.microsoft.co
 - Direct tests passed a two-pass 1024 × 832 image, batch seeds 240 and 241, prompt editing mid-render, private refinement, broken history selection, all five camera movements, five grades, frame extraction, cancellation and 2× and 4× real AI enlargement. Tested a two-frame 8K upscale, rotation, transparency and 16-bit images. The first new history assertion mistakenly expected an empty view on return. The regression test now requires the exact original source, hidden result controls and disabled Save.
 - Passed all 61 original headless Java suites under an isolated [Corretto 8](https://docs.aws.amazon.com/corretto/latest/corretto-8-ug/downloads-list.html) 8u514, Java 2.81 loopback generation, private edit, project export, audio animation and grade. The companion's local service rejected stale and unauthorized actions and completed a 512px render and both enlargement sizes. No real remote device was paired.
 - Passed in-place checks of earlier public sample media and both types of favorites. The originals and test catalogs were unchanged. Personal files are outside the approved test boundary. Actual saved library, physical devices, external ComfyUI, assistive hardware, full service combinations and some OS link fixtures remain unverified. Treat as a candidate and keep the previous release available.
+
+## v3.0.1 · Safe shutdown
+
+Repeated checks exposed an interrupted input check, ambiguous dialog detection, one prompt or seed mismatch and a failed cancellation exit. The driver now verifies a dedicated background window and selects dialogs by their controls. Selection is announced after restoring the form. The worker no longer relies on blocked pipe reads observing cancellation. Exact causes of individual intermittent failures remain uncertain. One cancelled check left an empty test directory outside the release.
+
+After fixes, 20 consecutive Windows process checks passed, alternating normal shutdown with cancellation of an active 80-step render after first declining to close. All ten cancellations verified normal exit and no remaining output or work folder for that job. Real encoder cancellation, five camera moves and five grades passed three rounds. Four layout and video passes included 1,280 rapid workflow selections with edits. Reviewed compact and laptop screenshots. Release, client, local service, companion and previous sample checks passed. Existing OS link gaps remain. Unresponsive external servers during shutdown are unverified.
+
+Reviewed Microsoft guidance on [window closing](https://learn.microsoft.com/en-us/dotnet/api/system.windows.window.closing?view=windowsdesktop-10.0), [focus](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/focus-overview), [non-activating windows](https://learn.microsoft.com/en-us/dotnet/api/system.windows.window.showactivated?view=windowsdesktop-10.0), [process termination](https://learn.microsoft.com/en-us/dotnet/api/system.diagnostics.process.kill?view=net-10.0) and [redirected output](https://learn.microsoft.com/en-us/dotnet/api/system.diagnostics.processstartinfo.redirectstandarderror?view=net-10.0).

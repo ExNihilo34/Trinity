@@ -46,6 +46,20 @@ foreach(string broken in new[]{body.Replace("{","{\"Source\":\"invalid\","),body
 File.Delete(recipeFile);
 Console.WriteLine("PASS offline validation, portable recipes, no-overwrite and cancellation.");
 if(!args.Contains("--media")){folder.Delete();return;}
+// The child can spend seconds between progress writes. Cancellation must not have to
+// wait for the next line, and a cancelled producer must not be reported as a tool failure.
+using(var stop=new CancellationTokenSource()){
+    var started=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var encoding=tools.Encode(["-stats_period","0.2","-re","-f","lavfi","-i","color=s=64x64:r=10:d=8",
+        "-f","null","-"],stop.Token,_=>started.TrySetResult());
+    await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    var timer=System.Diagnostics.Stopwatch.StartNew();
+    stop.Cancel();
+    try{await encoding;throw new Exception("Cancellation did not stop the encoder.");}
+    catch(OperationCanceledException) when(stop.IsCancellationRequested){}
+    Check(timer.Elapsed<TimeSpan.FromSeconds(3),"prompt process cancellation");
+    Console.WriteLine($"PASS live encoder cancellation in {timer.ElapsedMilliseconds} ms.");
+}
 // Fit retains all four red edges. Fill crops only the edges outside the requested frame.
 foreach(var (width,height) in new[]{(320,272),(272,320),(272,272),(320,320)})
 foreach(bool fit in new[]{true,false}){

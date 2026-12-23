@@ -131,16 +131,23 @@ internal sealed class MediaTools(string engineRoot)
             throw new TrinityException("Check the local Trinity media tools and Windows permissions.");
         }
         var result=new StringBuilder();
-        try {
-            var errors=child.StandardError.BaseStream.CopyToAsync(Stream.Null,limit.Token);
-            while(await child.StandardOutput.ReadLineAsync(limit.Token).ConfigureAwait(false) is string line){
+        async Task DrainOutput(){
+            while(await child.StandardOutput.ReadLineAsync().ConfigureAwait(false) is string line){
                 if(probe) {
                     if(result.Length+line.Length>131072)throw new TrinityException("Too many streams in the selected file.");
                     result.AppendLine(line);
                 } else if(progress!=null && line.StartsWith("out_time_us=",StringComparison.Ordinal)
                     && long.TryParse(line.AsSpan(12),CultureInfo.InvariantCulture,out long time))progress(time/1e6);
             }
-            await Task.WhenAll(errors,child.WaitForExitAsync(limit.Token)).ConfigureAwait(false);
+        }
+        // Wait on the tasks instead of relying on pipe reads themselves to observe
+        // cancellation. The GPU worker can be silent for an entire denoising pass.
+        var errors=child.StandardError.BaseStream.CopyToAsync(Stream.Null);
+        var output=DrainOutput();
+        try {
+            await output.WaitAsync(limit.Token).ConfigureAwait(false);
+            await Task.WhenAll(errors,child.WaitForExitAsync()).WaitAsync(limit.Token).ConfigureAwait(false);
+            limit.Token.ThrowIfCancellationRequested();
             if(child.ExitCode!=0)throw new TrinityException(probe ?
                 "Cannot read this file. Choose a valid PNG, JPEG or MP4." :
                 path.EndsWith("sd-cli.exe",StringComparison.OrdinalIgnoreCase) ?
@@ -155,6 +162,9 @@ internal sealed class MediaTools(string engineRoot)
                 try{child.Kill(entireProcessTree:false);}catch(InvalidOperationException){}
                 await child.WaitForExitAsync().ConfigureAwait(false);
             }
+            // Release both readers before disposing the process or removing the scratch folder.
+            // A failed read while stopping must not replace the original cancellation.
+            await Task.WhenAll(output,errors).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
     }
 }

@@ -5,7 +5,7 @@ using System.Windows.Automation;
 
 // A separate MTA process keeps UI Automation calls off the studio's dispatcher.
 // Smoke.ps1 launches both programs and enforces a timeout even if a UI provider hangs.
-internal sealed class DesktopChecks(Process app)
+internal sealed partial class DesktopChecks(Process app)
 {
     const int TimeoutMs = 6000;
     sealed class CheckFailure(string message) : Exception(message);
@@ -20,17 +20,18 @@ internal sealed class DesktopChecks(Process app)
     {
         try
         {
-            if (args.Length != 3 || !int.TryParse(args[0], out int pid) ||
+            if (args.Length is not (3 or 4) || args.Length == 4 && args[3] != "--render-close" ||
+                !int.TryParse(args[0], out int pid) ||
                 !long.TryParse(args[1], out long start) || !Version.TryParse(args[2], out var version))
                 throw new CheckFailure("Run this test through Smoke.ps1.");
             using var app = Process.GetProcessById(pid);
             // Hold the process handle so ExitCode is still available after a fast close.
             _ = app.SafeHandle;
-            string expected = Path.GetFullPath(Path.Combine(".runs", $"DesktopApp-v{version}", $"Trinity-Windows-v{version}.exe"));
+            string expected = Path.GetFullPath(Path.Combine(".runs", $"DesktopCheck-v{version}", $"Trinity-Windows-v{version}.exe"));
             Require(app.StartTime.ToUniversalTime().Ticks == start &&
                 expected.Equals(app.MainModule?.FileName, StringComparison.OrdinalIgnoreCase),
                 "The test process or its dedicated application folder changed.");
-            new DesktopChecks(app).Test(version);
+            new DesktopChecks(app).Test(version, args.Length == 4);
             return 0;
         }
         catch (CheckFailure e)
@@ -47,7 +48,7 @@ internal sealed class DesktopChecks(Process app)
         return 1;
     }
 
-    void Wait(Func<bool> ready, string description)
+    void Wait(Func<bool> ready, string description, int timeoutMs = TimeoutMs)
     {
         var timer = Stopwatch.StartNew();
         do
@@ -56,17 +57,23 @@ internal sealed class DesktopChecks(Process app)
             try { if (ready()) return; }
             catch (ElementNotAvailableException) { } // The window might still be appearing.
             Thread.Sleep(40);
-        } while (timer.ElapsedMilliseconds < TimeoutMs);
+        } while (timer.ElapsedMilliseconds < timeoutMs);
         throw new CheckFailure("Timed out waiting for " + description);
+    }
+
+    AutomationElement? Find(AutomationElement window, string id)
+    {
+        var condition = new PropertyCondition(AutomationElement.AutomationIdProperty, id);
+        var control = window.FindFirst(TreeScope.Descendants, condition);
+        if (control != null) Require(control.Current.ProcessId == app.Id, "Unexpected owner of " + id);
+        return control;
     }
 
     AutomationElement Element(AutomationElement window, string id)
     {
-        var condition = new PropertyCondition(AutomationElement.AutomationIdProperty, id);
         AutomationElement? control = null;
-        Wait(() => (control = window.FindFirst(TreeScope.Descendants, condition)) != null, id);
-        Require(control!.Current.ProcessId == app.Id, "Unexpected owner of " + id);
-        return control;
+        Wait(() => (control = Find(window, id)) != null, id);
+        return control!;
     }
 
     static T Pattern<T>(AutomationElement control, AutomationPattern pattern) where T : class
@@ -133,7 +140,7 @@ internal sealed class DesktopChecks(Process app)
         Require(Element(window, "Generate").Current.IsEnabled, "Studio remained busy after invalid input.");
     }
 
-    void Test(Version version)
+    void Test(Version version, bool renderClose)
     {
         Wait(() => { app.Refresh(); return app.MainWindowHandle != 0; }, "Trinity main window");
         nint handle = app.MainWindowHandle;
@@ -141,6 +148,9 @@ internal sealed class DesktopChecks(Process app)
         Require(thread != 0 && pid == app.Id, "Unexpected window owner.");
         var window = AutomationElement.FromHandle(handle);
         Require(window.Current.ProcessId == app.Id, "Unexpected studio process.");
+        Require(window.Current.BoundingRectangle.Right < System.Windows.SystemParameters.VirtualScreenLeft &&
+                window.Current.BoundingRectangle.Bottom < System.Windows.SystemParameters.VirtualScreenTop,
+                "The test window is on a live display. No controls were used.");
         Wait(() => Element(window, "Generate").Current.IsEnabled, "native renderer startup");
         Require(Element(window, "ReleaseBadge").Current.Name == $"v{version}", "Incorrect release badge.");
         Require(Editor(window, "Prompt").Current.Value == "", "Expected a fresh, empty prompt.");
@@ -174,8 +184,8 @@ internal sealed class DesktopChecks(Process app)
         SelectMode(window, 1);
         Require(Editor(window, "Prompt").Current.Value == "Turn the sky blue", "Edit prompt was lost.");
         SelectMode(window, 0);
-        Require(Editor(window, "Prompt").Current.Value == "A lighthouse at sunrise" &&
-            Editor(window, "Seed").Current.Value == "1234", "Prompt or seed was lost.");
+        Require(Editor(window, "Prompt").Current.Value == "A lighthouse at sunrise", "Creation prompt was lost.");
+        Require(Editor(window, "Seed").Current.Value == "1234", "Creation seed was lost.");
         Console.WriteLine("PASS Version, four workflows, example, draft recovery, video options, timing and invalid renders.");
 
         Dialog(window, thread, "Models", "DoneButton", models =>
@@ -193,6 +203,11 @@ internal sealed class DesktopChecks(Process app)
                 "Upscale must request a source first.");
         });
         Require(Editor(window, "Prompt").Current.Value == "A lighthouse at sunrise", "A dialog changed the draft.");
+        if (renderClose)
+        {
+            RenderClose(window);
+            return;
+        }
         Pattern<WindowPattern>(window, WindowPattern.Pattern).Close();
         Require(app.WaitForExit(6000) && app.ExitCode == 0, "Studio did not exit normally.");
         Console.WriteLine("PASS Normal close with zero exit code.");
@@ -202,24 +217,40 @@ internal sealed class DesktopChecks(Process app)
     {
         // A modal Invoke may synchronously wait for dismissal. Only enumerate this studio's UI thread.
         var show = Task.Run(() => Click(main, opener));
-        nint dialog = 0;
-        Wait(() =>
+        var owner = (nint)main.Current.NativeWindowHandle;
+        AutomationElement? child = null;
+        try
         {
-            if (show.IsFaulted) show.GetAwaiter().GetResult();
-            EnumThreadWindows(thread, (hwnd, _) =>
+            Wait(() =>
             {
-                if (GetWindowThreadProcessId(hwnd, out uint pid) == thread && pid == app.Id &&
-                    GetWindow(hwnd, 4 /* GW_OWNER */) == app.MainWindowHandle && IsWindowVisible(hwnd))
-                    dialog = hwnd;
-                return dialog == 0;
-            }, 0);
-            return dialog != 0;
-        }, opener + " dialog");
-        var child = AutomationElement.FromHandle(dialog);
-        Require(child.Current.ProcessId == app.Id, "Unexpected dialog process.");
-        Wait(() => Element(child, dismiss).Current.IsEnabled, dismiss + " button");
-        exercise(child);
-        Click(child, dismiss);
+                if (show.IsFaulted) show.GetAwaiter().GetResult();
+                // Tooltips and WPF popup windows can have the same owner. Resolve the
+                // requested, enabled dismissal button before accepting any window.
+                var candidates = new List<nint>();
+                EnumThreadWindows(thread, (hwnd, _) =>
+                {
+                    if (GetWindowThreadProcessId(hwnd, out uint pid) == thread && pid == app.Id &&
+                        GetWindow(hwnd, 4 /* GW_OWNER */) == owner && IsWindowVisible(hwnd))
+                        candidates.Add(hwnd);
+                    return true;
+                }, 0);
+                foreach (var hwnd in candidates)
+                {
+                    var test = AutomationElement.FromHandle(hwnd);
+                    if (test.Current.ProcessId != app.Id || test.Current.ControlType != ControlType.Window) continue;
+                    if (Find(test, dismiss) is not { Current.IsEnabled: true }) continue;
+                    child = test;
+                    return true;
+                }
+                return false;
+            }, opener + " dialog with " + dismiss, 10000);
+            exercise(child!);
+        }
+        finally
+        {
+            if (!app.HasExited && Find(child ?? main, dismiss) is { Current.IsEnabled: true } close)
+                Pattern<InvokePattern>(close, InvokePattern.Pattern).Invoke();
+        }
         Wait(() => show.IsCompleted && main.Current.IsEnabled, opener + " dismissal");
         show.GetAwaiter().GetResult();
         Console.WriteLine("PASS " + opener + " dialog and return to studio.");

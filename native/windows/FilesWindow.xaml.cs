@@ -62,6 +62,7 @@ public partial class FilesWindow : Window
     {
         this.client=client;this.library=library;initial=select;this.target=target;
         InitializeComponent();
+        App.PlaceCheckWindow(this);
         Width=Math.Min(1450,SystemParameters.WorkArea.Width*.9);
         Height=Math.Min(980,SystemParameters.WorkArea.Height*.9);
         Kind.ItemsSource=new[]{"All media","Images","Videos"};

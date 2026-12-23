@@ -7,3 +7,8 @@
 - Kept the triangle, added a summary of what the next click will make and improved keyboard focus. The split view now lines up pictures of different shapes. Labels, dates and names support multi-word searches. Files shows older Java stars without changing them.
 - Fixed fitting images before adding bars, leaving Save attached to the wrong result, and closing a frame export mid-save. Cleanup problems no longer hide a successfully saved result.
 - Kept the direct engines, recipes, Java service adapters, model tools and separate companion. No automatic migration of earlier files. Only the rain preference is new on disk.
+
+## v3.0.1
+
+- Closing during a render offers **Keep working** or **Cancel and close**. A save in progress gets time to finish. If the service cannot confirm a stop, Trinity stays open and explains how to check the job.
+- Cancel a preview without losing the saved file. Old Save actions are cleared. The media worker releases both output streams before removing scratch files.

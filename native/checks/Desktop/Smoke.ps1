@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param(
     [string]$AppName,
-    [string]$Executable
+    [string]$Executable,
+    [switch]$RenderClose
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
@@ -41,7 +42,7 @@ if($Executable){
 }
 if($AppName -cnotmatch '^Trinity-Windows-v([0-9]+\.[0-9]+\.[0-9]+)\z'){throw 'Choose a versioned Trinity Windows build.'}
 $version=$Matches[1]
-$stage=Join-Path $runs "DesktopApp-v$version"
+$stage=Join-Path $runs "DesktopCheck-v$version"
 Assert-TrinityTestPath $Executable
 Assert-TrinityTestPath $stage
 Assert-TrinityTestPath $tools
@@ -59,6 +60,7 @@ Assert-TrinityTestPath $models
 $fixtures=Get-ChildItem -LiteralPath $models -File -Filter '*.safetensors'
 if(!$fixtures){throw 'The isolated model fixture is missing.'}
 foreach($fixture in $fixtures){Assert-TrinityTestPath $fixture.FullName}
+if($RenderClose){Assert-TrinityTestPath (Join-Path $runs 'Trinity-v2.81.0\output')}
 
 $id=[Guid]::NewGuid().ToString('N')
 $temp=Join-Path $tools "tmp\$id"
@@ -124,10 +126,12 @@ try{
     }
     dotnet build (Join-Path $PSScriptRoot 'Desktop.csproj') -c Release --artifacts-path "$tools\artifacts" -o "$tools\driver" --verbosity quiet
     if($LASTEXITCODE){throw 'Desktop test driver build failed.'}
-    $app=Start-Process -FilePath (Join-Path $stage "$AppName.exe") -WorkingDirectory $stage -WindowStyle Hidden -PassThru
+    $app=Start-Process -FilePath (Join-Path $stage "$AppName.exe") -ArgumentList '--background-check' -WorkingDirectory $stage -WindowStyle Hidden -PassThru
     $arguments=@($app.Id,$app.StartTime.ToUniversalTime().Ticks,$version)
+    if($RenderClose){$arguments+='--render-close'}
     $driver=Start-Process -FilePath "$tools\driver\TrinityDesktopChecks.exe" -ArgumentList $arguments -WorkingDirectory $project -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
-    if(!$driver.WaitForExit(30000)){throw 'Desktop test exceeded the 30 second limit.'}
+    $seconds=if($RenderClose){70}else{30}
+    if(!$driver.WaitForExit($seconds*1000)){throw "Desktop test exceeded the $seconds second limit."}
     $driver.WaitForExit()
     Get-Content -LiteralPath $stdout -Encoding utf8
     if($driver.ExitCode -ne 0){
@@ -137,17 +141,20 @@ try{
     if(!$app.WaitForExit(2000) -or $app.ExitCode -ne 0){throw 'Studio exit was not clean.'}
     Write-Output "Passed $AppName Windows desktop check."
 }finally{
+    $finished=$true
     foreach($process in $driver,$app){
         if($null -eq $process){continue}
         if(!$process.HasExited){
-            [void]$process.CloseMainWindow()
-            if(!$process.WaitForExit(1800)){$process.Kill();$process.WaitForExit()}
+            if($process -eq $app){[void]$process.CloseMainWindow()}
+            if(!$process.WaitForExit(3000)){$finished=$false}
         }
         $process.Dispose()
     }
     foreach($key in $old.Keys){[Environment]::SetEnvironmentVariable($key,$old[$key],'Process')}
     Assert-TrinityTestPath $temp
-    if((Resolve-Path -LiteralPath $temp).Path -eq (Join-Path $tools "tmp\$id")){
+    if(!$finished){
+        Write-Warning 'One test process is still active. Its scratch folder was preserved. No forced exit was requested.'
+    }elseif((Resolve-Path -LiteralPath $temp).Path -eq (Join-Path $tools "tmp\$id")){
         Remove-Item -LiteralPath $temp -Recurse -Force
     }
 }
