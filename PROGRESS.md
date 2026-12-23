@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current tested candidate is v3.1.6 after 18 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
+The current tested candidate is v3.1.7 after 19 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
 
 ## Review before the first design
 
@@ -22,7 +22,7 @@ Preserve existing workflows and file formats, local labels, favorites, models an
 
 ## Next ideas
 
-Reduce search latency and avoid displaying stale results or messages after a window closes.
+Make both enlargement methods easy to find, protect source identity and review the cancel and close paths.
 
 ## Preflight and short plan
 
@@ -142,3 +142,9 @@ Used [WPF threading guidance](https://learn.microsoft.com/en-us/dotnet/desktop/w
 Tested byte-for-byte imports and export with a non-aligned final chunk. A paused transfer at 131,072 of 307,200 bytes showed 42% and refused a competing writer. Verified Cancel copy, deferred close, cleanup, duplicate names, existing destinations and replacement by a different file of equal length and date. Inspected both 840 and 1220 pixel gallery captures. Tested the actions below the Windows pickers. Did not automate those dialogs or simulate power failure. Passed desktop release and launch, active cancellation, service, companion, media and WPF checks.
 
 Used Microsoft's [file sharing rules](https://learn.microsoft.com/en-us/dotnet/api/system.io.fileshare?view=net-10.0) and [non-overwriting move](https://learn.microsoft.com/en-us/dotnet/api/system.io.file.move?view=net-10.0). Reran the disposable media and model tests with hard links available. Symbolic links were unavailable.
+
+## v3.1.7 · Keep large galleries responsive while searching
+
+In a targeted run, 25,000 synthetic records already in memory took 33.4 ms for initial sort and display. Six narrow searches took 810.9 ms total including the 110 ms typing delay per search. These measurements exclude disk scanning and real thumbnail loading. Verified partial pages, combined filters, rapid edits and sorts, clearing, relabeled snapshots, small lists and closing during work. Inspected pending and completed layouts, then tightened the activity strip to reduce vertical movement. Checked the public sample PNG and MP4 with two synthetic catalogs. All four remained byte-identical. Passed desktop release, launch and active cancellation, service, companion, media and layout checks.
+
+Consulted [.NET cancellation guidance](https://learn.microsoft.com/en-us/dotnet/standard/threading/cancellation-in-managed-threads) and [WPF worker threads](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/threading-model).

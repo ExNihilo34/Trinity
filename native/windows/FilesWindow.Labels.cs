@@ -15,13 +15,13 @@ public partial class FilesWindow
 
     void ToggleStar(object? sender,RoutedEventArgs? e)
     {
-        if (SavingNote || notesPaused || Selected is not { } item) return;
+        if (SavingNote || Filtering || notesPaused || Selected is not { } item) return;
         UpdateNote(item,!item.Favorite,item.Label,false);
     }
 
     void EditLabel(object? sender,RoutedEventArgs? e)
     {
-        if (SavingNote || notesPaused || Selected is not { } item) return;
+        if (SavingNote || Filtering || notesPaused || Selected is not { } item) return;
         if (HasDraft)
         {
             if (ImageKey(item) != ImageKey(labelOwner!))
@@ -73,14 +73,15 @@ public partial class FilesWindow
             "Save this label   ·   Enter";
     }
 
-    void LocateLabel(object sender,RoutedEventArgs e)
+    async void LocateLabel(object sender,RoutedEventArgs e)
     {
         if (latestOwner is not { } target) return;
         updating=true;
         ClearFilters();
         updating=false;
         Filter(target.FullPath);
-        LabelText.Focus();
+        await FilterWork;
+        if(!lifetime.IsCancellationRequested && Editing)LabelText.Focus();
     }
 
     enum Decision { Replace, Cancel, Close, Send }
@@ -186,7 +187,7 @@ public partial class FilesWindow
 
     void UpdateNote(LibraryFile item,bool favorite,string label,bool edit)
     {
-        if (SavingNote || Deciding || notesPaused || scanning || copy!=null) return;
+        if (SavingNote || Filtering || Deciding || notesPaused || scanning || copy!=null) return;
         NoteWrite=SaveNoteAsync(item,favorite,label,edit);
     }
 
@@ -217,6 +218,7 @@ public partial class FilesWindow
             if (edit) EndLabel();
             else RecheckLabel();
             Filter(selected);
+            await FilterWork;
             if(edit)Message(updated.Label.Length==0?"Label cleared.":"Label saved. The filename on disk is unchanged.");
             else Message(favorite?"Added to Native favorites.":item.JavaFavorite
                 ?"Removed the Native star. The Java favorite is still visible.":"Removed from Native favorites.");

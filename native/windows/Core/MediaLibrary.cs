@@ -21,16 +21,22 @@ public sealed record LibraryFile(string FullPath, string Version, long Size, Dat
     internal string Identity { get; init; } = "";
 }
 
-internal sealed class LibrarySearch(string query)
+internal sealed class LibrarySearch(string query,
+    System.Runtime.CompilerServices.ConditionalWeakTable<LibraryFile, string>? index = null)
 {
     readonly string[] terms = query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+
+    static string Describe(LibraryFile file)
+    {
+        var date = file.ModifiedUtc.ToLocalTime();
+        var isoDate = date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        return $"{file.Label} {file.Name} {(file.Video ? "video" : "image")} v{file.Version} {isoDate} {date:MMM d, yyyy}";
+    }
 
     internal bool Matches(LibraryFile file)
     {
         if (terms.Length == 0) return true;
-        var date = file.ModifiedUtc.ToLocalTime();
-        var isoDate = date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        var searchable = $"{file.Label} {file.Name} {(file.Video ? "video" : "image")} v{file.Version} {isoDate} {date:MMM d, yyyy}";
+        var searchable = index?.GetValue(file, Describe) ?? Describe(file);
         foreach (var term in terms)
             if (!searchable.Contains(term, StringComparison.OrdinalIgnoreCase)) return false;
         return true;

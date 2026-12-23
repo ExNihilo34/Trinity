@@ -102,3 +102,9 @@
 - Files shows the actual percentage and size transferred. Escape cancels. Closing during a copy waits for cleanup and still protects unsaved labels.
 - Copies keep the source open through validation and final publication. No existing file gets overwritten. Upscale and frame exports share this background writer.
 - Recheck a thumbnail's file identity after decoding before adding it to the cache.
+
+## v3.1.7
+
+- Files indexes search text in memory, sorts and counts large selections off the interface thread, and reuses video totals when paging. Closing, refreshing or typing a new query retires the old results.
+- A blue search indicator shows when results are updating. The old gallery stays visible with file actions disabled while you keep typing.
+- Suppress the final copy-cancelled message after a deferred close.

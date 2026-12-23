@@ -87,12 +87,16 @@ public partial class FilesWindow : Window
     }
     void Failure(Exception ex)=>Message(ex is TrinityException?ex.Message:
         "Could not access that file. Check the folder and permissions, then refresh.",true);
-    void Interactive(bool enabled)=>
-        LabelEditor.IsEnabled=Add.IsEnabled=Refresh.IsEnabled=Filters.IsEnabled=Gallery.IsEnabled=Details.IsEnabled=Pager.IsEnabled=enabled;
+    void Interactive(bool enabled){
+        Filters.IsEnabled=Refresh.IsEnabled=Reset.IsEnabled=enabled;
+        FirstCopy.IsEnabled=enabled && !Filtering;
+        LabelEditor.IsEnabled=Add.IsEnabled=Gallery.IsEnabled=Details.IsEnabled=Pager.IsEnabled=enabled && !Filtering;
+    }
 
     async Task Reload(string? select,bool reset=false)
     {
         if(SavingNote || scanning || copy!=null)return;
+        if(Filtering){filtering!.Cancel();SetFiltering(null);}
         scanning=true;Interactive(false);
         Message("Checking Trinity’s output folders…");
         var token=lifetime.Token;
@@ -100,6 +104,7 @@ public partial class FilesWindow : Window
             var scan=await Task.Run(()=>library.ScanWithStatus(token),token);
             if(token.IsCancellationRequested)return;
             DisplayScan(scan,select,reset);
+            await FilterWork;
         }catch(OperationCanceledException) when(token.IsCancellationRequested){}
         catch(Exception ex){
             EmptyTitle.Text="Could not open Files";
@@ -150,26 +155,7 @@ public partial class FilesWindow : Window
     void ClearQuery(object sender,RoutedEventArgs e){Query.Clear();Query.Focus();}
     void FilterChanged(object sender,RoutedEventArgs e){
         // Changing sort order starts on its first page, even when a previous selection moves to the last.
-        if(!updating)Filter(ReferenceEquals(sender,Sort)?null:Selected?.FullPath);
-    }
-    void Filter(string? select){
-        Placeholder.Visibility=Show(Query.Text.Length==0);
-        ClearSearch.Visibility=Show(Query.Text.Length!=0);
-        var search=new LibrarySearch(Query.Text);
-        var results=files.Where(f=>
-            (Kind.SelectedIndex==0 || f.Video==(Kind.SelectedIndex==2)) &&
-            (Favorites.IsChecked!=true || f.AnyFavorite) &&
-            (Release.SelectedIndex==0 || (string)Release.SelectedItem=="v"+f.Version) &&
-            search.Matches(f));
-        matches=(Sort.SelectedIndex switch {
-            1=>results.OrderBy(f=>f.ModifiedUtc),
-            2=>results.OrderBy(f=>f.Title,StringComparer.CurrentCultureIgnoreCase),
-            3=>results.OrderByDescending(f=>f.Size),
-            _=>results.OrderByDescending(f=>f.ModifiedUtc)
-        }).ToList();
-        int index=Math.Max(0,matches.FindIndex(f=>string.Equals(f.FullPath,select,StringComparison.OrdinalIgnoreCase)));
-        page=index/PageSize;
-        ShowPage(index%PageSize);
+        if(!updating)Filter(ReferenceEquals(sender,Sort)?null:Selected?.FullPath,ReferenceEquals(sender,Query));
     }
     void ChangePage(object sender,RoutedEventArgs e){
         page+=ReferenceEquals(sender,Next)?1:-1;
@@ -205,7 +191,6 @@ public partial class FilesWindow : Window
         var tiles=matches.Skip(page*PageSize).Take(PageSize).Select(f=>new Tile(f)).ToArray();
         foreach(var tile in tiles)
             if(thumbnails.TryGetValue(ImageKey(tile.File),out var saved))tile.Thumbnail=saved;
-        int videos=matches.Count(f=>f.Video);
         string images=matches.Count-videos==1?"1 image":$"{matches.Count-videos:N0} images";
         Totals.Text=images+(videos==1?"   ·   1 video":$"   ·   {videos:N0} videos")+
             (matches.Count==files.Count?"":$"   ·   {files.Count:N0} total");
@@ -345,14 +330,14 @@ public partial class FilesWindow : Window
     };
 
     async void Send(object sender,RoutedEventArgs e){
-        if(SavingNote || Selected is not { } item || Owner is not MainWindow studio || !Actions.IsEnabled)return;
+        if(SavingNote || Filtering || Selected is not { } item || Owner is not MainWindow studio || !Actions.IsEnabled)return;
         Actions.IsEnabled=false;
         try{
             int mode=int.Parse((string)((Button)sender).Tag);
             var requested=selectedPreview;
             if(requested is {IsCompleted:false})Message("Preparing the source preview…");
             var image=requested==null?null:(await requested)?.Image;
-            if(SavingNote || !IsVisible || item!=Selected || requested!=selectedPreview || scanning || copy!=null)return;
+            if(SavingNote || Filtering || !IsVisible || item!=Selected || requested!=selectedPreview || scanning || copy!=null)return;
             if(HasDraft){AskAboutLabel(Decision.Send,(Button)sender);return;}
             if(studio.UseLibraryFile(library,item,mode,image,this)){
                 EndLabel();
@@ -364,7 +349,7 @@ public partial class FilesWindow : Window
         finally{Actions.IsEnabled=true;}
     }
     async void Enlarge(object? sender,RoutedEventArgs? e){
-        if(SavingNote || Selected is not { } item)return;
+        if(SavingNote || Filtering || Selected is not { } item)return;
         try{
             library.Validate(item);
             var dialog=new UpscaleWindow(client,file:item.FullPath){Owner=this};
@@ -383,7 +368,7 @@ public partial class FilesWindow : Window
         }catch(Exception){Message("Could not open the MP4. Refresh Files or check your default video player.",true);}
     }
     void Reveal(object sender,RoutedEventArgs e){
-        if(SavingNote || Selected is not { } item)return;
+        if(SavingNote || Filtering || Selected is not { } item)return;
         try{
             library.Validate(item);
             var explorer=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");
@@ -393,7 +378,7 @@ public partial class FilesWindow : Window
     bool closeAfterCopy;
     internal Action<long,long>? CopyCheckpoint { get; set; }
     internal async Task<string> CopyLocal(string source,string? destination,LibraryFile? selected=null){
-        if(SavingNote || copy!=null || scanning)throw new TrinityException("Wait for Files to finish first.");
+        if(SavingNote || Filtering || copy!=null || scanning)throw new TrinityException("Wait for Files to finish first.");
         using var owner=new CancellationTokenSource();
         copy=owner;
         closeAfterCopy=false;
@@ -432,7 +417,7 @@ public partial class FilesWindow : Window
         Message("Cancelling the copy…");
     }
     async void AddCopy(object sender,RoutedEventArgs e){
-        if(SavingNote || copy!=null || scanning)return;
+        if(SavingNote || Filtering || copy!=null || scanning)return;
         var open=new OpenFileDialog{Title="Copy a file into Trinity’s output folder",AddToRecent=false,DereferenceLinks=false,
             Filter="Pictures and videos|*.png;*.jpg;*.jpeg;*.mp4",CheckFileExists=true};
         try{
@@ -447,11 +432,11 @@ public partial class FilesWindow : Window
             if(closeAfterCopy)return;
             await Reload(path,true);
             if(Selected?.FullPath==path)Message("Added a copy. Your original is still in its folder.");
-        }catch(OperationCanceledException){Message("Copy cancelled.");}
+        }catch(OperationCanceledException){if(!closeAfterCopy)Message("Copy cancelled.");}
         catch(Exception ex){Failure(ex);}
     }
     async void SaveCopy(object? sender,RoutedEventArgs? e){
-        if(SavingNote || Selected is not { } item || copy!=null || scanning)return;
+        if(SavingNote || Filtering || Selected is not { } item || copy!=null || scanning)return;
         string ext=Path.GetExtension(item.Name);
         var save=new SaveFileDialog{Title="Save a new copy – Trinity",AddToRecent=false,DefaultExt=ext,
             FileName=Path.GetFileNameWithoutExtension(item.Name)+"-copy"+ext,AddExtension=true,
@@ -465,7 +450,7 @@ public partial class FilesWindow : Window
             if(files.Any(f=>string.Equals(Path.GetDirectoryName(f.FullPath),Path.GetDirectoryName(save.FileName),StringComparison.OrdinalIgnoreCase)))
                 await Reload(save.FileName,true);
             Message("Saved a separate copy as "+Path.GetFileName(save.FileName)+".");
-        }catch(OperationCanceledException){Message("Copy cancelled.");}
+        }catch(OperationCanceledException){if(!closeAfterCopy)Message("Copy cancelled.");}
         catch(Exception ex){Failure(ex);}
     }
     void Keys(object sender,KeyEventArgs e){
@@ -492,7 +477,8 @@ public partial class FilesWindow : Window
             if(HasDraft)AskAboutLabel(Decision.Cancel);
             else if(Editing)CancelLabel(null,null);
             else Close();
-        }else if(e.Key==Key.Enter && LabelText.IsKeyboardFocused)SaveLabel(null,null);
+        }else if(Filtering && e.Key!=Key.F5 && !(e.Key==Key.F && Keyboard.Modifiers==ModifierKeys.Control))return;
+        else if(e.Key==Key.Enter && LabelText.IsKeyboardFocused)SaveLabel(null,null);
         else if(e.Key==Key.F5)RefreshFiles(null,null);
         else if(e.Key==Key.F2)EditLabel(null,null);
         else if(Keyboard.Modifiers==ModifierKeys.Control && e.Key==Key.F){Query.Focus();Query.SelectAll();}
@@ -522,6 +508,8 @@ public partial class FilesWindow : Window
     }
     void ClosedFiles(object? sender,EventArgs e){
         Gallery.LayoutUpdated-=RevealTile;
+        filtering?.Cancel();filtering=null;
+        SearchMotion.IsIndeterminate=false;
         lifetime.Cancel();lifetime.Dispose();
         Cancel(ref thumbs);Cancel(ref preview);
     }
