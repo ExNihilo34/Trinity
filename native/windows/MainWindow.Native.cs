@@ -13,9 +13,7 @@ public partial class MainWindow
 {
     readonly NativeRender localRenderer=new();
     InstalledModel? nativeModel;
-    // Session history stores no image buffers and never writes prompt metadata to disk.
-    sealed record Entry(NativeResult Result,(long Length,DateTime Modified) Stamp);
-    readonly List<Entry> session=[];
+    IReadOnlyList<HistoryEntry> session => drafts.Results;
     readonly Dictionary<string,BitmapSource> tiles=new();
     bool hidePreviews;
     void ToggleStrip(object? sender,RoutedEventArgs? e){
@@ -176,52 +174,86 @@ public partial class MainWindow
         return plan;
     }
     void SessionJobs(string id)=>SetJobs(session.Select(e=>e.Result.Job).ToArray(),id);
-    NativeResult FindNative(Job job){
-        var entry=session.Find(e=>e.Result.Job.Id==job.Id);
-        if(entry==null || Stamp(entry.Result.File)!=entry.Stamp)
-            throw new TrinityException("This file changed or moved. Open it again from Files.");
-        return entry.Result;
-    }
-    internal async Task RunNative(){
-        int completed=0;
-        try{
-            var input=NativeRequest();
-            int count=input.Still?Batch.SelectedIndex+1:1;
-            Busy(true,true);
-            var ct=operation!.Token;
-            var output=library.EnsureOutputFolder();
-            var selection=nativeModel;
-            PhaseText("Preparing the batch…","Checking the model and source");
-            using var source=count>1 && input.Source!=null?NativeRender.LockSource(input.Source):null;
-            using var verified=count>1 && selection!=null
-                ?await Task.Run(()=>NativeRender.BatchModel.Open(selection,ct),ct):null;
-            for(int i=0;i<count;i++){
-                ct.ThrowIfCancellationRequested();
-                string title=count==1?"Rendering on this PC":$"Image {i+1} of {count}";
-                PhaseText(title,"Preparing…");
-                Message("Esc to cancel   ·   Finished files stay in Files");
-                int part=i;
-                var report=new Progress<string>(line=>{
-                    if(rendering && !stopping && completed==part && operation?.Token==ct)PhaseText(title,line);
-                });
-                var plan=input with {Seed=input.Seed+i};
-                var result=await Task.Run(()=>localRenderer.Run(plan,output,report,ct,verified),ct);
-                session.Insert(0,new(result,Stamp(result.File)));
-                if(session.Count>40){tiles.Remove(session[^1].Result.Job.Id);session.RemoveAt(session.Count-1);}
-                completed++;
-                SessionJobs(result.Job.Id);
-                await ShowNative(result,ct);
-            }
-            Message(completed>1?$"Saved {completed} images. Use Recent jobs to compare them.":"Saved in Files. Save as makes an extra copy.");
-        }catch(OperationCanceledException){
-            Message(completed==0?"Cancelled. Your draft is intact.":$"Stopped. Kept {completed} finished in Files.");
-        }catch(Exception ex){
-            Message(Error(ex)+(completed>0?$" Kept {completed} finished in Files.":""),true);
-        }finally{if(busy)Busy(false);}
+    NativeResult FindNative(Job job) => drafts.GetResult(job.Id);
+
+    internal async Task RunNative()
+    {
+        if (busy || closing) return;
+        int completed = 0;
+        bool cleanupPending = false;
+        try
+        {
+            var input = NativeRequest();
+            var batch = new RenderBatch(input, input.Still ? Batch.SelectedIndex + 1 : 1, nativeModel);
+            batch.Validate();
+            nativeBatchActive = true;
+            Busy(true, true);
+            var ct = operation!.Token;
+            var output = library.EnsureOutputFolder();
+            var report = new Progress<string>(stage =>
+            {
+                if(stage == NativeRender.CleanupWarning) cleanupPending = true;
+                if (!rendering || stopping || operation?.Token != ct) return;
+                string title = batch.Count == 1 ? "Rendering on this PC" : $"Image {Math.Min(completed + 1, batch.Count)} of {batch.Count}";
+                PhaseText(title, stage);
+            });
+            PhaseText("Preparing your render…", "Checking the source and model");
+            Message("You can edit the next draft. Esc cancels this render.");
+
+            // The worker owns its streams. The dispatcher owns result selection and thumbnails.
+            await Task.Run(async () =>
+            {
+                await foreach (var result in batch.Run(localRenderer, output, report, ct))
+                {
+                    var stamp = Stamp(result.File);
+                    await Dispatcher.InvokeAsync(async () =>
+                    {
+                        completed++;
+                        cleanupPending |= result.CleanupPending;
+                        string? expired = drafts.AddResult(result, stamp);
+                        if (expired != null) tiles.Remove(expired);
+                        // The result has been published. A late cancellation cannot undo it.
+                        SessionJobs(displayed?.Id ?? "");
+                        if (ct.IsCancellationRequested) return;
+                        try
+                        {
+                            await ShowNative(result, ct);
+                            SessionJobs(result.Job.Id);
+                        }
+                        catch
+                        {
+                            ReturnToDraft();
+                            throw;
+                        }
+                    }).Task.Unwrap().ConfigureAwait(false);
+                }
+            }, ct);
+            Message(completed > 1 ? $"Saved {completed} images. Select a preview to compare." :
+                "Saved in Files. Save as makes an extra copy.");
+        }
+        catch (OperationCanceledException)
+        {
+            Message(completed == 0 ? "Cancelled. Your draft is intact." : $"Stopped. Kept {completed} finished in Files.");
+        }
+        catch (Exception ex)
+        {
+            Message(Error(ex) + (completed > 0 ? $" Kept {completed} finished in Files." : ""), true);
+        }
+        finally
+        {
+            nativeBatchActive = false;
+            if (busy) Busy(false);
+            if (cleanupPending) Message(Status.Text + " " + NativeRender.CleanupWarning, true);
+        }
     }
 
     async Task ShowNative(NativeResult result,CancellationToken token){
+        using var handle=NativeRender.LockSource(result.File);
+        FindNative(result.Job);
         var picture=await LibraryPreview.LoadAsync(result.File,1800,token);
+        token.ThrowIfCancellationRequested();
+        if(!result.Job.Video && picture==null)
+            throw new TrinityException("The picture could not be previewed. Open Files to inspect the saved file.");
         var original=result.Plan.Mode=="image-to-image" && result.Plan.Source==Current.File?Current.SourcePreview:null;
         Present(result.Job,picture,original);
         if(picture!=null && !tiles.ContainsKey(result.Job.Id))Tile(result.Job.Id,picture);

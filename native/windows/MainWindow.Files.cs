@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using System.Windows.Input;
+using System.Windows.Media;
 using TrinityNative.Core;
 
 namespace TrinityNative;
@@ -48,11 +49,17 @@ public partial class MainWindow
         return true;
     }
 
+    internal FrameworkElement SourceEditor=>Direct && mode>=2?Treatment:Prompt;
+    void FocusSourceEditor(){
+        var editor=SourceEditor;
+        if(editor==Prompt)Prompt.CaretIndex=Prompt.Text.Length;
+        editor.Focus();
+    }
     async void FocusLibraryDraft(){
-        Prompt.Focus();
-        Prompt.CaretIndex=Prompt.Text.Length;
+        var draft=Current;
+        FocusSourceEditor();
         await CheckEngine(false);
-        if(!closing && !busy && Current.LibrarySource!=null)
+        if(!closing && !busy && Current==draft && Current.LibrarySource!=null)
             Message(Direct?"Review your source and native settings before generating.":connected?"Source ready. Review the prompt and settings before you generate.":"Source ready. Start Trinity 2.81 to render.");
     }
 
@@ -110,6 +117,8 @@ public partial class MainWindow
             StoreDraft();
             d.File=path;d.SourceStamp=stamp;d.LibrarySource=null;d.Origin=null;d.Restricted=true;d.SourcePreview=null;
             LoadDraft(target);ClearView();SetJobs(jobs);
+            // Set focus before decoding. A slow preview must not steal it back from another field.
+            FocusSourceEditor();
             var health=CheckEngine(false);
             var picture=await LibraryPreview.LoadAsync(path,1600,lifetime.Token);
             if(closing || d.File!=path || d.SourceStamp!=stamp)return;
@@ -117,7 +126,6 @@ public partial class MainWindow
             if(Current==d && displayed==null)ShowDraftSource();
             await health;
             if(!closing && !busy && Current==d && d.File==path && displayed==null){
-                Prompt.Focus();
                 Message(Direct?"Review your source and native settings before generating.":connected?"Source selected. Review your prompt before generating.":"Source selected. Start Trinity 2.81 to render.");
             }
         }catch(Exception ex){if(!closing)Message(Error(ex),true);}
@@ -125,20 +133,47 @@ public partial class MainWindow
 
     void CompareWith(BitmapSource? source){
         BeforeLabel.Text="Original";AfterLabel.Text="Edit";
+        if(CanvasHost.IsMouseCaptured)CanvasHost.ReleaseMouseCapture();
+        CanvasHost.SizeChanged-=ComparisonResized;
+        if(source!=null){
+            CanvasHost.SizeChanged+=ComparisonResized;
+            // Let a drag begin over either picture, including where only the original is visible.
+            CanvasHost.Background??=Brushes.Transparent;
+            Original.Margin=new Thickness(0);
+        }
         CanvasHost.Cursor=source==null?null:Cursors.SizeWE;
         Original.Source=source;
         CompareBar.Visibility=Visible(source!=null);
         Comparison.Value=0;
         UpdateComparison();
     }
+
+    // Both images use Stretch.Uniform. Fit them independently, then compare over their
+    // common bounding box. This skips empty gutters without stretching a mismatched source.
+    Rect ComparisonBounds(){
+        var inset=Output.Margin;
+        double w=CanvasHost.ActualWidth-inset.Left-inset.Right;
+        double h=CanvasHost.ActualHeight-inset.Top-inset.Bottom;
+        if(w<=0 || h<=0 || Original.Source==null || Output.Source==null)return Rect.Empty;
+        Rect FitImage(ImageSource picture){
+            double scale=Math.Min(w/picture.Width,h/picture.Height);
+            double width=picture.Width*scale,height=picture.Height*scale;
+            return new Rect(inset.Left+(w-width)/2,inset.Top+(h-height)/2,width,height);
+        }
+        return Rect.Union(FitImage(Output.Source),FitImage(Original.Source));
+    }
+    internal double SplitPercent(double x){
+        var bounds=ComparisonBounds();
+        return bounds.Width>0?Math.Clamp((x-bounds.Left)/bounds.Width*100,0,100):0;
+    }
     void BeginSplit(object sender,MouseButtonEventArgs e){
-        if(busy || Original.Source==null)return;
+        if(busy || !ComparisonBounds().Contains(e.GetPosition(CanvasHost)))return;
         if(CanvasHost.CaptureMouse())MoveSplit(sender,e);
     }
     void MoveSplit(object sender,MouseEventArgs e){
         if(!CanvasHost.IsMouseCaptured)return;
-        if(e.LeftButton!=MouseButtonState.Pressed || Original.Source==null){CanvasHost.ReleaseMouseCapture();return;}
-        Comparison.Value=Math.Clamp(e.GetPosition(CanvasHost).X/Math.Max(1,CanvasHost.ActualWidth)*100,0,100);
+        if(busy || e.LeftButton!=MouseButtonState.Pressed || Original.Source==null){CanvasHost.ReleaseMouseCapture();return;}
+        Comparison.Value=SplitPercent(e.GetPosition(CanvasHost).X);
     }
     void EndSplit(object sender,MouseButtonEventArgs e){
         if(CanvasHost.IsMouseCaptured)CanvasHost.ReleaseMouseCapture();
@@ -147,12 +182,18 @@ public partial class MainWindow
     void ComparisonResized(object sender,SizeChangedEventArgs e)=>UpdateComparison();
     void UpdateComparison(){
         if(Original==null || Comparison==null || SplitLine==null)return;
-        bool show=Original.Source!=null && Comparison.Value>0;
+        var bounds=ComparisonBounds();
+        bool show=!bounds.IsEmpty && Comparison.Value>0;
         ReferenceFrame.Visibility=Visible(show);
         SplitLine.Visibility=Visible(show && Comparison.Value<100);
-        if(!show)return;
+        if(!show){
+            ReferenceFrame.Clip=null;
+            return;
+        }
+        double bottom=CanvasHost.ActualHeight-bounds.Bottom;
+        ReferenceFrame.Margin=new Thickness(bounds.Left,bounds.Top,CanvasHost.ActualWidth-bounds.Right,bottom);
         double split=ReferenceFrame.ActualWidth*Comparison.Value/100;
-        ReferenceFrame.Clip=new System.Windows.Media.RectangleGeometry(new Rect(0,0,split,ReferenceFrame.ActualHeight));
-        SplitLine.Margin=new Thickness(split,0,0,0);
+        ReferenceFrame.Clip=new RectangleGeometry(new Rect(0,0,split,ReferenceFrame.ActualHeight));
+        SplitLine.Margin=new Thickness(bounds.Left+split,bounds.Top,0,bottom);
     }
 }

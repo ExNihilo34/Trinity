@@ -1,0 +1,32 @@
+# Trinity Native acceptance checklist
+
+This is the baseline inventory from the v2 application, source and guides. Evidence and limitations are recorded in the [run record](../PROGRESS.md). An item listed here is a requirement, not a test result.
+
+## Desktop
+
+- **Blue Matrix canvas** with a pause and resume control, Ctrl+Shift+M, saved motion preference, reduced motion, static headers and no animation over media. Ctrl+D returns to the draft.
+
+- **Launch** from Explorer, cold start with or without tools or models, disconnected launch, explicit service start, check status, refresh, identify selected model, open and close all windows, stop only owned idle services.
+- **Workflows** named Text to image, Image to image, Image to video, Video to video. Keep independent drafts across changes. Keyboard and mouse selectors, examples, prompt count, optional negative text, multiline entry, visible defaults, advanced controls, clear and replace source, browse Files, picker and file drop.
+- **Native images** with the installed SD 1.5 checkpoint. Random or fixed seed including zero. One through four sequential results. Preset, custom and large two-pass sizes. Steps and guidance. Strength, crop or fit when editing. Original stays available. Validate dimensions, memory failures, missing or changed files and model changes.
+- **Native video** with PNG and JPEG inputs for Push in, Pull back, Pan left, Pan right or Hold. Check the two endpoints. FPS, total frames, time and fitting. Grade the first frame and export an SDR MP4 with Cool shadows, Warm film, Monochrome, High contrast or Soft fade. Preserve or mute audio. Keep visual duration, orientation and size.
+- **Service choices** for a matching local 2.81 installation. Preset Java illustration, local model and ComfyUI. Checkpoint choice, route checks, private source flag and confirmation before sending, available and unavailable workflows, browser-free start and stop. WebP and WebM only where supported. Camera prompts, sound options, soundtrack, segments, flicker reduction, restyle and grade strength. Queue, cancel, status, history, preview, PNG, MP4 and compatible project export.
+- **During work** check elapsed time, progress when known, stopping, mid-task close, source replacement, no internet, offline startup, invalid input, clean cancellation and retry. Confirm no stale output action after a failure.
+- **Result** view dimensions, type, model or effect, seed, audio and duration when applicable. Open recent jobs, switch thumbnails, hide and show strip, compare with slider and drag, reuse prompt and seed, variation, refine, animate, restyle, play, upscale, extract frame, save separate copy. Never replace an original.
+- **Recipes** save settings to a new .trinity.json file, review and open each workflow, handle model differences, forget source paths and require explicit generation. Reject invalid documents before changing a draft.
+- **Keyboard** Ctrl+1–4, Ctrl+O, Ctrl+L, Ctrl+Enter, Esc, Ctrl+P, Ctrl+F, Ctrl+G, Ctrl+M, Ctrl+U, Ctrl+S, Ctrl+Shift+S, Ctrl+R, Ctrl+H, Ctrl+T and F5. Focus and tab order. Small laptop, normal desktop and 3440 × 1440 layouts.
+
+## Other windows
+
+- **Files** read prior version folders, empty state, paging, selection, thumbnail errors, search by name, label, date and version, filters, favorite and label changes, refresh, add and save a copy, show in folder, play, edit, animate, grade and upscale. Missing, changed, linked and conflicting names, corrupt catalog, no write permission.
+- **Frame** browse and result access, first and last frame, quick scrub, keyboard steps, seek failure, cancel, save full-size PNG, save and refine. No implicit overwrite.
+- **Upscale** local and session source, 2× and 4×, Lanczos and compatible Real-ESRGAN, alpha, 16-bit, rotation, video audio, limits, split, zoom, pan, fit, cancel, save to Files or separate copy, close with pending work.
+- **Models** inventory, selection and removal guard, verify, import, catalog, public search by name, repository and link, file selection, license link, download, pause, resume, discard, refresh and folder access. Fail closed on verification, server, path or space error. Use disposable fixtures for changes.
+- **Separate Companion compatibility** one authorized device session, local-only control, start and end, Java or AI create, refine, cancel, refresh, save, enlarge and save a copy. Reject stale actions and other origins. No embedded interface in the desktop. No changes to networking or the user's devices.
+
+## Data to preserve
+
+- Prior Trinity-vX.Y.Z output folders and external originals. PNG, JPEG, MP4, existing Mnemosyne projects, service inputs, audio and optional reference media.
+- Local library labels and stars in media-library.json. Recipe format 1 files, model selection, checkpoints, model metadata, paused downloads and optional upscaler model.
+- Older Java profiles, training examples, favorite indexes, jobs and sharing configuration remain in their owning installation. Do not change these to make a test pass.
+- Drafts, previews and recent native jobs were session-only in v2. No automatic prompt logging or transmission. Never copy private media for testing.

@@ -1,4 +1,8 @@
-# Trinity Native v2.0.0 verification
+# Trinity Native verification
+
+The [current record](../PROGRESS.md) and [checklist](CHECKLIST.md) track v3. The [Windows desktop check](checks/Desktop/README.md) uses the running executable. See the [changelog](CHANGELOG.md) for changes by version.
+
+## Historical v2.0.0 baseline
 
 Development and review ran on Windows 11 x64 with .NET 10 and an RTX 4060. Checks used synthetic inputs and isolated output folders. Five local source checkpoints cover the core renderer, integrated studio, batches and recipes, clip preview and capture, then packaging and review. Intermediate ZIPs and binaries are excluded from source control.
 

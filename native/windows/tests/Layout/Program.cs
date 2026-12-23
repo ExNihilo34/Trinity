@@ -233,7 +233,7 @@ internal static partial class Layout
         foreach(var bytes in frames)file.Write(bytes);
     }
     static void TestStudioSource(TrinityClient client,EngineInfo info,string? output){
-        string examples=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../../../examples"));
+        string examples=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"fixtures"));
         string Source(string kind)=>Path.Combine(examples,"Trinity-PC-v1.0.0-preview.1-"+kind+".png");
         var w=new MainWindow(client,true);
         var previous=SynchronizationContext.Current;
@@ -269,9 +269,10 @@ internal static partial class Layout
         using var client=new TrinityClient();
         string? output=args.Length>0?args[0]:null;
         if(output!=null)Icon(app,output);
+        TestComposition(client,output);
         NativeChecks(client,output,args.Contains("--media"),args.Contains("--ai"));
         var w=new MainWindow(client,true);
-        Draw(w,895,580,"empty",output);Draw(w,1360,860,"empty",output);Draw(w,3440,1370,"wide",null);
+        Draw(w,895,580,"empty",output);Draw(w,1360,860,"empty",output);Draw(w,3440,1370,"wide",output);
         Check(w.Models.IsEnabled && w.Models.ActualWidth>50,"offline model manager entry");
         TestModels(client,output);
         Check(w.UpscaleFile.IsEnabled,"offline upscale entry");

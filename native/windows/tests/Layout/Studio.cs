@@ -33,24 +33,54 @@ internal static partial class Layout
         w.NativeHealth(true,true,model);
         Check(w.Renderer.SelectedIndex==3 && w.Generate.IsEnabled,"native default and no service");
         Draw(w,1360,860,"native",output);
+        Click(w.RainButton);
+        Check(w.Rain.Paused && !w.Rain.Running && w.MotionText.Text=="Resume rain","pause blue rain");
+        Click(w.RainButton);
+        Check(!w.Rain.Paused && !w.Rain.Running && w.MotionText.Text=="Pause rain","hidden windows stay idle");
+        var settings=Path.Combine(root.FullName,"settings");
+        Check(!MotionPreference.IsPaused(settings) && MotionPreference.Save(true,settings) &&
+            MotionPreference.IsPaused(settings) && MotionPreference.Save(false,settings) &&
+            !MotionPreference.IsPaused(settings),"local rain preference round trip");
+        File.Delete(Path.Combine(settings,"code-rain.txt"));
+        Directory.Delete(settings);
         w.Prompt.Text="A lighthouse at night, sea spray, a starry sky, intricate print";
         w.Batch.SelectedIndex=1;
         w.Seed.Text="2147483647";
         try{w.NativeRequest();throw new Exception("Accepted seed overflow");}catch(TrinityException){}
         w.Seed.Text="240"; w.Steps.Text="10";w.Pixels.SelectedIndex=1;
         Check(w.NativeRequest() is {Seed:240,Steps:10,Width:512,Height:320},"image plan");
+        w.Renderer.SelectedIndex=1;
+        Check(w.Steps.Text=="20" && w.Seed.Text=="240", "new renderer has safe settings and keeps the seed");
+        w.Steps.Text="24"; w.Cfg.Text="6.2";
+        w.Renderer.SelectedIndex=3;
+        Check(w.Steps.Text=="10" && w.Cfg.Text=="7" && w.Pixels.SelectedIndex==1,"restore native tuning");
+        w.Renderer.SelectedIndex=1;
+        Check(w.Steps.Text=="24" && w.Cfg.Text=="6.2","restore alternate tuning");
+        w.Renderer.SelectedIndex=3;
         if(ai){
             w.NativeHealth(true,true,new NativeRender().Selected());
             Check(w.Generate.IsEnabled,"installed model");
-            Pump(w.RunNative);
+            Pump(async () =>
+            {
+                string original=w.Prompt.Text;
+                var pending=w.RunNative();
+                Check(w.Prompt.IsEnabled && !w.Renderer.IsEnabled, "draft stays editable without changing the active route");
+                w.Prompt.Text="The next picture";
+                Draw(w,1366,728,"working",output);
+                await pending;
+                Check(w.Prompt.Text=="The next picture" && w.Caption.Text==original, "result matches submitted snapshot while edits survive");
+                w.Prompt.Text=original;
+            });
             Check(w.Save.IsEnabled && w.History.Items.Count==3 && w.Output.Source!=null &&
                 w.Summary.Text.Contains("241") && Directory.GetFiles(library.OutputFolder,"*.png").Length==2,
                 "two real images with incremented seed. "+w.Status.Text);
             Draw(w,1440,930,"batch",output);
+            Draw(w,895,580,"batch",output);
             Check(w.Thumbnails.Children.Count==2 && w.Strip.Visibility==Visibility.Visible,"batch thumbnails");
             Click(w.StripToggle);
             Check(w.Strip.Visibility==Visibility.Collapsed && w.StripToggle.Visibility==Visibility.Visible,"preview toggle");
             Click(w.StripToggle);
+            var draftSource=w.Output.Source;
             Click(w.Refine);
             Check(w.NativeRequest().Mode=="image-to-image" && w.NativeRequest().Source!=null,
                 "reuse output from native studio");
@@ -59,12 +89,28 @@ internal static partial class Layout
             Check(w.CompareBar.Visibility==Visibility.Visible && w.History.Items.Count==4,"real comparison. "+w.Status.Text);
             w.Comparison.Value=40;
             Draw(w,1440,930,"ai-edit",output);
+            Click(w.DraftButton);
+            Check(w.History.SelectedIndex==0 && !w.Save.IsEnabled && w.Output.Source==draftSource &&
+                draftSource!=null && w.Heading.Text=="Source image" && w.Commands.Visibility==Visibility.Collapsed,
+                "return to draft shows the original input and clears result actions");
+            Pump(async ()=>{
+                w.History.SelectedIndex=1;
+                using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                while(!w.Save.IsEnabled) await Task.Delay(10,timeout.Token);
+            });
+            foreach(var path in Directory.GetFiles(library.OutputFolder,"*.png"))
+                File.SetLastWriteTimeUtc(path,DateTime.UtcNow.AddHours(-4));
+            w.History.SelectedIndex=2;
+            Check(!w.Save.IsEnabled && w.History.SelectedIndex==0 && w.Output.Source==draftSource &&
+                w.Commands.Visibility==Visibility.Collapsed && w.Heading.Text=="Source image",
+                "failed history selection cannot leave Save acting on another result");
         }
         Click(modes[2]);
+        Check(!w.Save.IsEnabled && w.History.SelectedIndex==0 && w.Output.Source==null, "switch clears the old result and selection");
         w.NativeHealth(true,false,null);
         Check(w.Generate.IsEnabled && w.PromptBlock.Visibility==Visibility.Collapsed,"motion without a model");
         var file=Path.Combine(root.FullName,"scene.png");
-        File.Copy(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../../../examples/Trinity-PC-v1.0.0-preview.1-create.png")),file);
+        File.Copy(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"fixtures/Trinity-PC-v1.0.0-preview.1-create.png")),file);
         Pump(()=>w.OpenSource(file,2));
         w.Treatment.SelectedIndex=3;
         w.Frames.Text="600"; w.Fps.Text="30";

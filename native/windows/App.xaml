@@ -80,6 +80,7 @@
                 </ToggleButton>
                 <TextBlock Margin="10,0,30,0" VerticalAlignment="Center" IsHitTestVisible="False" Text="{TemplateBinding Text}" TextTrimming="CharacterEllipsis"/>
                 <Path Data="M0 0 L5 5 L10 0" Stroke="{StaticResource Ice}" StrokeThickness="1.5" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" IsHitTestVisible="False"/>
+                <Border x:Name="ComboFocus" BorderBrush="Transparent" BorderThickness="2" CornerRadius="8" IsHitTestVisible="False"/>
                 <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False">
                     <Border Background="{StaticResource Side}" CornerRadius="8" BorderBrush="{StaticResource Edge}" BorderThickness="1" Padding="4"
                         Width="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
@@ -88,7 +89,7 @@
                 </Popup>
             </Grid>
             <ControlTemplate.Triggers>
-                <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Foreground" Value="{StaticResource Ice}"/></Trigger>
+                <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="ComboFocus" Property="BorderBrush" Value="{StaticResource Ice}"/></Trigger>
                 <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.58"/></Trigger>
             </ControlTemplate.Triggers>
         </ControlTemplate></Setter.Value></Setter>

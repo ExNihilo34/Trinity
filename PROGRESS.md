@@ -1,0 +1,44 @@
+# Trinity overnight rebuild
+
+## Current state
+
+The current tested candidate is v3.0.0 after one run. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
+
+## Review before the first design
+
+I checked both Java commits and their release notes, the archived native preview and v1 source, the five v2 checkpoints, and v2's working source, guides and test reports. The 77 working files matched the repository. The earlier Mac preview and 2.81 service are separate products or dependencies. Only the Windows project and its repository are in scope. I found the 28-role Syndicate v2.9.0 roster in the earlier build. The Coordinator sets scope. The Product Designer and Creative Director review screens. The Librarian and Continuity Editor compare builds. The Tester and Auditor check failures and release risks independently. The Integrator owns the final build and tests.
+
+| Build | Worked | Broke or caused friction | Unfinished or unverified |
+| --- | --- | --- | --- |
+| Java 2.15 | Four workflows, comparison, model selection, local rendering and optional helpers | Many separate setup and service steps | Native Windows integration and independent desktop rendering |
+| Java 2.80 | Library privacy defaults, reusable profiles, subject guides, audio and recovery | Jobs and saved files use different histories. Some workflows depend on local services. | Guide training has limits with fine detail and changing viewpoints. The native editor does not expose those Java features. |
+| Native previews through v1 | WPF drafts, gallery, upscaling, download checks and separate companion | Rendering required the right 2.81 service and port. A previously started service could be busy. | Mac hardware and device connections were unverified |
+| v2 checkpoints 1–2 | Direct image, animation and grade engines. Real GPU edits and sequential variations. | Cancel could leave a partial MP4. Retrying the specific locked files fixed the observed problem. | No visual overview of variants at first |
+| v2 checkpoints 3–5 and release | Small thumbnails, explicit recipes, frame capture, grade and camera previews, verified releases | The form can hide important controls below a long scroll. Session results can remain on the wrong workflow. A running render disables almost the entire workspace. | Scripted layout tests skip some real interaction paths. Model downloads, full movie tests, physical devices, external helpers and accessibility still need separate evidence. |
+
+## Review constraints
+
+Preserve existing workflows and file formats, local labels, favorites, models and user media. Previous builds are read-only. Use isolated tools and synthetic inputs, leaving personal data where it is. The actual repository is the checkout that contains this file. The companion and Java source must stay compatible and separate from the desktop. The desktop may never open or embed a browser. Never put backups, test output, credentials or personal media into a commit.
+
+## Next ideas
+
+Check cancellation and close behavior in the real interface. Protect unsaved input across result actions and evaluate recovery from missing tools.
+
+## Preflight and short plan
+
+The v2 backup contained 368 files, including the original working tree, release and uncommitted notes. Extraction and per-file SHA-256 comparison passed. The restored v2 desktop responded and closed cleanly. The [feature and data inventory](native/CHECKLIST.md) defines regression scope. External read-only notes include Trinity v0.2, all five desktop previews, four companion previews and the 2.80 and 2.81 guides. They confirm the full workflow names, triangle, blue palette, visible renderer status, privacy and keyboard shortcuts are part of the product.
+
+1. Rebuild the workspace around a single editor state for each workflow, a separate result selection and immutable native render requests. Keep proven codecs, model checks, file catalog and service adapters. Use .NET 10 WPF and native Windows controls throughout.
+2. Protect originals first. Exercise switching during work, cancelling, missing output, invalid input and offline startup, using isolated sample files. Review the real executable and compact and ultrawide views before accepting a build.
+3. Grow from verified releases only. The largest risks are displaying a different result than the one saved, losing a draft, changing a private route and abandoning an unfinished file. Keep each rollback independent of the installed app.
+
+The design follows Microsoft's [WPF dispatcher model](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/threading-model) for short UI updates, [data binding](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/data/) for a single view of each draft, [progress guidance](https://learn.microsoft.com/en-us/windows/apps/design/controls/progress-controls) for unknown versus measurable work, and [cooperative cancellation](https://learn.microsoft.com/en-us/dotnet/standard/threading/cancellation-in-managed-threads) for stopping owned tasks. Web sources were read as reference material only.
+
+
+## v3.0.0 · Workspace rebuild
+
+- The [changelog](native/CHANGELOG.md) describes the new studio, isolated settings, blue Matrix design, file library and rendering fixes. The native code draws cached strips based on the original Trinity glyphs and colors. Microsoft documents [drawing performance](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/optimizing-performance-2d-graphics-and-imaging) and the [Windows animation preference](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfow). The [pause guidance](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html) informed the button and shortcut. The extra upscaler test used the [official Real-ESRGAN release](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.1.0) verified against Trinity's existing digest. No new runtime dependencies.
+- Passed the Release build, 64 local client requests, model, path, download, recipe and file checks. The running Windows app passed workflow, setting, example, invalid input, Models, Upscale and exit tests. Reviewed WPF screenshots from compact views through 3440 × 1370 content. Offline layout tests use simulated engine status. Rendering tests use the actual tools.
+- Direct tests passed a two-pass 1024 × 832 image, batch seeds 240 and 241, prompt editing mid-render, private refinement, broken history selection, all five camera movements, five grades, frame extraction, cancellation and 2× and 4× real AI enlargement. Tested a two-frame 8K upscale, rotation, transparency and 16-bit images. The first new history assertion mistakenly expected an empty view on return. The regression test now requires the exact original source, hidden result controls and disabled Save.
+- Passed all 61 original headless Java suites under an isolated [Corretto 8](https://docs.aws.amazon.com/corretto/latest/corretto-8-ug/downloads-list.html) 8u514, Java 2.81 loopback generation, private edit, project export, audio animation and grade. The companion's local service rejected stale and unauthorized actions and completed a 512px render and both enlargement sizes. No real remote device was paired.
+- Passed in-place checks of earlier public sample media and both types of favorites. The originals and test catalogs were unchanged. Personal files are outside the approved test boundary. Actual saved library, physical devices, external ComfyUI, assistive hardware, full service combinations and some OS link fixtures remain unverified. Treat as a candidate and keep the previous release available.

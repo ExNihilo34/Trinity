@@ -11,4 +11,7 @@
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup><ProjectReference Include="../../Trinity.Windows.csproj"/></ItemGroup>
+  <ItemGroup>
+    <None Include="../../../examples/Trinity-PC-v1.0.0-preview.1-*.png" Link="fixtures/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+  </ItemGroup>
 </Project>

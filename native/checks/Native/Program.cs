@@ -46,11 +46,60 @@ foreach(string broken in new[]{body.Replace("{","{\"Source\":\"invalid\","),body
 File.Delete(recipeFile);
 Console.WriteLine("PASS offline validation, portable recipes, no-overwrite and cancellation.");
 if(!args.Contains("--media")){folder.Delete();return;}
+// Fit retains all four red edges. Fill crops only the edges outside the requested frame.
+foreach(var (width,height) in new[]{(320,272),(272,320),(272,272),(320,320)})
+foreach(bool fit in new[]{true,false}){
+    var edit=baseline with{Mode="image-to-image",Width=width,Height=height,Fit=fit};
+    var filter=NativeRender.StillFilter(edit,320,320)+$",crop={width}:{height}";
+    var path=F("framing.rgb");
+    await tools.Encode(["-f","lavfi","-i","color=white:s=272x272,drawbox=color=red:t=8",
+        "-vf",filter,"-frames:v","1","-pix_fmt","rgb24","-f","rawvideo",path],ct);
+    var rgb=File.ReadAllBytes(path);
+    File.Delete(path);
+    Check(rgb.Length==width*height*3,"requested output size");
+    bool Red(int x,int y){
+        int i=(y*width+x)*3;
+        return rgb[i]>200 && rgb[i+1]<50 && rgb[i+2]<50;
+    }
+    int cx=width/2,cy=height/2;
+    int dx=(fit?Math.Min(cx,cy):cx)-4,dy=(fit?Math.Min(cx,cy):cy)-4;
+    bool sides=fit || width>=height,ends=fit || height>=width;
+    Check(Red(cx-dx,cy)==sides && Red(cx+dx,cy)==sides,"left and right edges");
+    Check(Red(cx,cy-dy)==ends && Red(cx,cy+dy)==ends,"top and bottom edges");
+    Check(rgb[3*(cy*width+cx)+1]>200 && (fit && width!=height?rgb[0]<10:Red(0,0)),"center and margins");
+}
+Console.WriteLine("PASS Fit and Fill on landscape, portrait, square and unpadded model frames.");
 await tools.Encode(["-f","lavfi","-i","testsrc2=s=240x160:r=12:d=1","-f","lavfi","-i","sine=frequency=440:duration=1",
     "-c:v","libx264","-threads","2","-pix_fmt","yuv420p","-c:a","aac","-shortest",F("clip.mp4")],ct);
 await engine.FrameAt(F("clip.mp4"),.5,F("shot.png"),ct);
 await Reject(()=>engine.FrameAt(F("clip.mp4"),1,F("bad.png"),ct));
 var before=SHA256.HashData(File.ReadAllBytes(F("shot.png")));
+// An unrelated file prevents scratch removal. Preserve it and the render's real outcome.
+foreach(string outcome in new[]{"success","cancel","failure"}){
+    using var cancel=CancellationTokenSource.CreateLinkedTokenSource(ct);
+    bool warning=false;
+    string? extra=null;
+    var observer=new Reporter(line=>{
+        if(line==NativeRender.CleanupWarning)warning=true;
+        if(line!="Checking the result…")return;
+        extra=Path.Combine(folder.EnumerateDirectories(".work-*").Single().FullName,"unrelated.txt");
+        File.WriteAllText(extra,"keep");
+        if(outcome=="cancel")cancel.Cancel();
+        if(outcome=="failure")throw new IOException("test interruption");
+    });
+    var plan=new NativePlan("image-to-video",Source:F("shot.png"),Width:240,Height:160,Frames:2);
+    int count=folder.GetFiles("Trinity-*.mp4").Length;
+    try{
+        var result=await engine.Run(plan,folder.FullName,observer,cancel.Token);
+        Check(outcome=="success" && result.CleanupPending && File.Exists(result.File),"completed render kept");
+    }catch(OperationCanceledException) when(outcome=="cancel" && cancel.IsCancellationRequested){}
+     catch(IOException ex) when(outcome=="failure" && ex.Message=="test interruption"){}
+    Check(folder.GetFiles("Trinity-*.mp4").Length==count+(outcome=="success"?1:0),"only success publishes");
+    Check(warning && extra!=null && File.ReadAllText(extra)=="keep","cleanup warns and preserves unrelated files");
+    File.Delete(extra!);
+    Directory.Delete(Path.GetDirectoryName(extra!)!);
+}
+Console.WriteLine("PASS incomplete cleanup preserves success, cancellation and failure.");
 foreach(var move in NativePlan.Moves){
     var clip=await Render(new NativePlan("image-to-video",Source:F("shot.png"),Width:320,Height:192,Frames:18,Fps:12,Treatment:move,Fit:move=="Hold"));
     Check(clip.Info.Frames==18 && Math.Abs(clip.Info.Seconds-1.5)<.06 && clip.Job.PrivateSource,"motion");
@@ -79,4 +128,6 @@ if(args.Contains("--ai")){
 }
 Check(before.SequenceEqual(SHA256.HashData(File.ReadAllBytes(F("shot.png"))))&&!folder.EnumerateDirectories().Any(),"original and scratch");
 Console.WriteLine("PASS native media. "+folder.FullName);
-sealed class Reporter:IProgress<string>{public void Report(string text)=>Console.WriteLine(text);}
+sealed class Reporter(Action<string>? observe=null):IProgress<string>{
+    public void Report(string text){if(observe==null)Console.WriteLine(text);else observe(text);}
+}

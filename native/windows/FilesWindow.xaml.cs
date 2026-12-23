@@ -17,7 +17,14 @@ public partial class FilesWindow : Window
     {
         public LibraryFile File {get;}=file;
         public string Format=>File.Video?"▶  MP4":Path.GetExtension(File.Name)[1..].ToUpperInvariant();
-        public string Star=>File.Favorite?"★":"";
+        public string Star=>(File.Favorite,File.JavaFavorite) switch{
+            (true,true)=>"★ Both", (true,false)=>"★ Native", (false,true)=>"★ Java", _=>""
+        };
+        public string FavoriteStatus=>(File.Favorite,File.JavaFavorite) switch{
+            (true,true)=>"Favorite in Native and Java",
+            (true,false)=>"Native favorite",
+            (false,true)=>"Java favorite (read-only)", _=>""
+        };
         public string Icon=>File.Video?"\uE714":"\uE91B";
         public string Date=>File.ModifiedUtc.ToLocalTime().ToString("MMM d, yyyy  ·  h:mm tt");
         public event PropertyChangedEventHandler? PropertyChanged;
@@ -86,8 +93,13 @@ public partial class FilesWindow : Window
         Message("Checking Trinity’s output folders…");
         var token=lifetime.Token;
         try{
-            var list=await Task.Run(()=>library.Scan(token),token);
-            if(!token.IsCancellationRequested)Display(list,select,reset);
+            var scan=await Task.Run(()=>library.ScanWithStatus(token),token);
+            if(token.IsCancellationRequested)return;
+            Display(scan.Files,select,reset);
+            if(scan.SkippedNativeCatalog)
+                Message("Native labels and favorites could not be read. Check the catalog and refresh. Your files are unchanged.",true);
+            else if(scan.SkippedJavaCatalogs>0)
+                Message("Some Java favorites could not be read. Refresh after closing the older studio. Your files are unchanged.",true);
         }catch(OperationCanceledException) when(token.IsCancellationRequested){}
         catch(Exception ex){
             EmptyTitle.Text="Could not open Files";
@@ -124,13 +136,12 @@ public partial class FilesWindow : Window
     void Filter(string? select){
         Placeholder.Visibility=Show(Query.Text.Length==0);
         ClearSearch.Visibility=Show(Query.Text.Length!=0);
-        string query=Query.Text.Trim();
+        var search=new LibrarySearch(Query.Text);
         var results=files.Where(f=>
             (Kind.SelectedIndex==0 || f.Video==(Kind.SelectedIndex==2)) &&
-            (Favorites.IsChecked!=true || f.Favorite) &&
+            (Favorites.IsChecked!=true || f.AnyFavorite) &&
             (Release.SelectedIndex==0 || (string)Release.SelectedItem=="v"+f.Version) &&
-            (query.Length==0 || $"{f.Label} {f.Name} v{f.Version} {f.ModifiedUtc.ToLocalTime():yyyy-MM-dd MMM d, yyyy}"
-                .Contains(query,StringComparison.OrdinalIgnoreCase)));
+            search.Matches(f));
         matches=(Sort.SelectedIndex switch {
             1=>results.OrderBy(f=>f.ModifiedUtc),
             2=>results.OrderBy(f=>f.Title,StringComparer.CurrentCultureIgnoreCase),
@@ -223,8 +234,11 @@ public partial class FilesWindow : Window
         if(Selected is not LibraryFile item)return;
         FileTitle.Text=item.Title;FileTitle.ToolTip=item.Title;
         Star.Content=item.Favorite?"★":"☆";
-        Star.ToolTip=item.Favorite?"Remove from favorites":"Add to favorites";
+        string action=item.Favorite?"Remove from Native favorites":"Add to Native favorites";
+        Star.ToolTip=action+"   ·   Space in the gallery";
+        System.Windows.Automation.AutomationProperties.SetName(Star,action);
         Star.Foreground=item.Favorite?Brushes.Gold:(Brush)FindResource("Soft");
+        JavaNote.Visibility=Show(item.JavaFavorite);
         PlayButton.Visibility=Restyle.Visibility=Show(item.Video);
         Animate.Visibility=Edit.Visibility=Show(!item.Video);
         PropertiesText.Text=$"{Path.GetExtension(item.Name)[1..].ToUpperInvariant()}   ·   {Bytes(item.Size)}   ·   {item.ModifiedUtc.ToLocalTime():MMM d, yyyy  h:mm tt}";
@@ -285,8 +299,11 @@ public partial class FilesWindow : Window
             var updated=library.Update(item,favorite,label);
             files=files.Select(f=>f==item?updated:f).ToArray();
             Filter(updated.FullPath);
-            Message(item.Favorite!=favorite?(favorite?"Added to favorites.":"Removed from favorites."):
-                updated.Label.Length==0?"Label cleared.":"Label saved. The filename on disk is unchanged.");
+            if(item.Favorite!=favorite)
+                Message(favorite?"Added to Native favorites.":item.JavaFavorite
+                    ?"Removed the Native star. The Java favorite is still visible."
+                    :"Removed from Native favorites.");
+            else Message(updated.Label.Length==0?"Label cleared.":"Label saved. The filename on disk is unchanged.");
         }catch(Exception ex){Failure(ex);}
     }
     async void Send(object sender,RoutedEventArgs e){
@@ -392,6 +409,14 @@ public partial class FilesWindow : Window
         else if(e.Key==Key.F5)RefreshFiles(null,null);
         else if(e.Key==Key.F2)EditLabel(null,null);
         else if(Keyboard.Modifiers==ModifierKeys.Control && e.Key==Key.F){Query.Focus();Query.SelectAll();}
+        else if(e.Key==Key.Down && Query.IsKeyboardFocused && Gallery.SelectedItem!=null){
+            Gallery.ScrollIntoView(Gallery.SelectedItem);
+            if(Gallery.ItemContainerGenerator.ContainerFromItem(Gallery.SelectedItem) is ListBoxItem tile)tile.Focus();
+            else Gallery.Focus();
+        }
+        else if(e.Key==Key.Space && Keyboard.Modifiers==ModifierKeys.None && Gallery.IsKeyboardFocusWithin){
+            if(!e.IsRepeat)ToggleStar(null,null);
+        }
         else if(Keyboard.Modifiers==ModifierKeys.Control && e.Key==Key.U)Enlarge(null,null);
         else if(Keyboard.Modifiers==ModifierKeys.Control && e.Key==Key.S)SaveCopy(null,null);
         else if(e.Key==Key.Enter && Gallery.IsKeyboardFocusWithin && Selected is { } item)

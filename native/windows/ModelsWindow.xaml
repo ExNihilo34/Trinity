@@ -1,4 +1,4 @@
-<Window x:Class="TrinityNative.ModelsWindow"
+<Window xmlns:local="clr-namespace:TrinityNative" x:Class="TrinityNative.ModelsWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="Image models   ·   Trinity" Icon="{StaticResource Brand}" Width="935" Height="740" MinWidth="680" MinHeight="500"
@@ -60,6 +60,7 @@
     <Border Background="{StaticResource Bg}" Padding="22,16,22,16">
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <local:MatrixRain Opacity=".74" Margin="0,0,0,2"/>
         <DockPanel x:Name="Header" Margin="0,0,0,12">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button x:Name="FolderButton" Content="Open folder" Click="OpenFolder" Margin="0,0,8,0"/>

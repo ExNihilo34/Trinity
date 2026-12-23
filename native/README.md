@@ -1,15 +1,18 @@
-# Trinity Native v2.0.0
+# Trinity Native v3.0.0
 
 A Windows image and video studio with a native WPF interface. Write a prompt, refine a picture, animate a still or grade a clip. Everything in **Native** renders on the PC. No embedded browser, Java service, remote account or model subscription is involved in this path.
 
-![Trinity Native on Windows](examples/Trinity-Windows-v2.0.0-native-1360.png)
+![Trinity Native on Windows](examples/Trinity-Windows-v3.0.0-native-1360.png)
 
 [First picture](START%20HERE.md) · [Desktop guide](windows/README.md) · [Design and sources](DESIGN-RESEARCH.md) · [Checks and limitations](VERIFICATION.md)
 
 ## What changed
 
-| Area | Native v2 |
+The rebuilt studio separates your draft from the current render and from the result on screen. You can edit your next prompt while the current image renders. Use **Back to draft** to return to your source. The [changelog](CHANGELOG.md) and [test inventory](CHECKLIST.md) explain the changes.
+
+| Area | Native v3 |
 | --- | --- |
+| Canvas | Blue Matrix rain, pause control, keyboard workflow switching and a live summary |
 | Pictures | Direct SD 1.5 generation and refinement, one to four variations, selectable framing, explicit seeds |
 | Motion | Five camera choices, adjustable duration, start and end comparison |
 | Color | Five grades with a first-frame preview, source timing and optional audio |
@@ -27,7 +30,7 @@ Use PowerShell 7.4+ and the .NET 10 SDK with Windows Desktop and ASP.NET Core ta
 .\Package.ps1
 ```
 
-This runs the offline checks, builds the desktop app and companion, writes both to `../releases/Trinity-Native-v2.0.0`, and verifies SHA-256 for every file inside three ZIPs in `../Backups/Trinity-Native-v2.0.0`. To repeat without replacing an older build use `-Destination D:\Builds\FreshFolder`. Build just the desktop with `.\windows\Build.ps1`. The framework-dependent executables require the respective .NET 10 runtimes.
+This runs the offline checks, builds the desktop app and companion, writes both to `../releases/Trinity-Native-v3.0.0`, and verifies SHA-256 for every file inside three ZIPs in `../Backups/Trinity-Native-v3.0.0`. To repeat without replacing an older build use `-Destination D:\Builds\FreshFolder`. Build just the desktop with `.\windows\Build.ps1`. The framework-dependent executables require the respective .NET 10 runtimes.
 
 ## Set up rendering
 
@@ -46,8 +49,8 @@ This runs the offline checks, builds the desktop app and companion, writes both 
 The sibling folders below retain compatibility with existing file libraries. A Java runtime is optional for this layout.
 
 ```text
-Trinity-Native-v2.0.0/
-  Trinity-Windows-v2.0.0/Trinity-Windows-v2.0.0.exe
+Trinity-Native-v3.0.0/
+  Trinity-Windows-v3.0.0/Trinity-Windows-v3.0.0.exe
   Trinity-v2.81.0/bin/{ffmpeg.exe,ffprobe.exe}
   Trinity-v2.81.0/output/
   java-tools/trinity-ai/engine/sd-cli.exe   (with matching DLLs)

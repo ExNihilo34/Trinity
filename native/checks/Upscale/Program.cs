@@ -94,7 +94,7 @@ internal static class Checks
             Check((await Inspect("deep4.png")).Deep,"16-bit PNG lost precision");
         }
         if(args.Contains("--ai")){
-            var source=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../examples/Trinity-PC-v1.0.0-preview.1-create.png"));
+            var source=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"fixtures/Trinity-PC-v1.0.0-preview.1-create.png"));
             File.Copy(source,F("source.png"));
             await Make("source.png","picture-ai4.png",4,true);
             await Make("source.png","picture-ai2.png",2,true);

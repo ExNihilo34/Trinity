@@ -11,13 +11,38 @@ public sealed record LibraryFile(string FullPath, string Version, long Size, Dat
     public string Name => Path.GetFileName(FullPath);
     public bool Video => Name.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase);
     public string Title => Label.Length == 0 ? Name : Label;
+    // Favorite is exclusively the writable Native catalog flag. Java's separate
+    // star is read-only and must not appear in a new Native label or favorite.
+    public bool JavaFavorite { get; init; }
+    public bool AnyFavorite => Favorite || JavaFavorite;
     internal string Id => Version + "/" + Name;
 }
+
+internal sealed class LibrarySearch(string query)
+{
+    readonly string[] terms = query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+
+    internal bool Matches(LibraryFile file)
+    {
+        if (terms.Length == 0) return true;
+        var date = file.ModifiedUtc.ToLocalTime();
+        var isoDate = date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var searchable = $"{file.Label} {file.Name} {(file.Video ? "video" : "image")} v{file.Version} {isoDate} {date:MMM d, yyyy}";
+        foreach (var term in terms)
+            if (!searchable.Contains(term, StringComparison.OrdinalIgnoreCase)) return false;
+        return true;
+    }
+}
+
+internal sealed record LibrarySnapshot(IReadOnlyList<LibraryFile> Files, int SkippedJavaCatalogs, bool SkippedNativeCatalog);
 
 /// <summary>Reads completed outputs in place. Only the separate, user-local catalog is editable.</summary>
 public sealed class MediaLibrary
 {
     const string Prefix = "Trinity-v";
+    const string JavaCatalog = "library-stars.json";
+    const int MaxJavaCatalogBytes = 1 << 20;
+    const int MaxJavaStars = 25000;
     const int MaxCatalogBytes = 8 * 1024 * 1024;
     readonly string root, metadata;
     public string OutputFolder { get; }
@@ -29,7 +54,8 @@ public sealed class MediaLibrary
         OutputFolder = Path.Combine(root, Path.GetFileName(installed), "output");
         metadata = Local(metadataPath ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Trinity", "media-library.json"));
-        if (!metadata.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+        if (!metadata.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ||
+            Path.GetFileName(metadata).Equals(JavaCatalog, StringComparison.OrdinalIgnoreCase))
             throw new TrinityException("Choose a separate JSON file for the library.");
     }
 
@@ -119,14 +145,55 @@ public sealed class MediaLibrary
         return new(path, version, RandomAccess.GetLength(file), File.GetLastWriteTimeUtc(file), false, "");
     }
 
-    public IReadOnlyList<LibraryFile> Scan(CancellationToken ct = default)
+    // Java RenderLibrary stores IDs per release, not paths. Match only its exact
+    // output names. The catalog cannot direct us to any file outside this scan.
+    static HashSet<string> ReadJavaStars(string release, CancellationToken ct)
+    {
+        var path = Path.Combine(release, JavaCatalog);
+        CheckPath(path);
+        if (!File.Exists(path)) return [];
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+        CheckHandle(file.SafeFileHandle);
+        if (file.Length is < 2 or > MaxJavaCatalogBytes) throw new JsonException();
+        using var doc = JsonDocument.Parse(file, new JsonDocumentOptions { MaxDepth = 3, AllowDuplicateProperties = false });
+        var data = doc.RootElement;
+        if (data.ValueKind != JsonValueKind.Object ||
+            !data.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number ||
+            !version.TryGetInt32(out var value) || value != 1 ||
+            !data.TryGetProperty("ids", out var ids) || ids.ValueKind != JsonValueKind.Array ||
+            ids.GetArrayLength() > MaxJavaStars) throw new JsonException();
+        var stars = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in ids.EnumerateArray())
+        {
+            ct.ThrowIfCancellationRequested();
+            if (item.ValueKind != JsonValueKind.String || item.GetString() is not { Length: 32 } id ||
+                id.AsSpan().ContainsAnyExcept("0123456789abcdef")) throw new JsonException();
+            stars.Add(id);
+        }
+        return stars;
+    }
+
+    static bool JavaStarred(string name, HashSet<string> stars)
+    {
+        const string prefix = "Trinity-";
+        return stars.Count > 0 && name.Length == prefix.Length + 32 + "-1.png".Length &&
+            name.StartsWith(prefix, StringComparison.Ordinal) &&
+            (name.EndsWith("-1.png", StringComparison.Ordinal) || name.EndsWith("-1.mp4", StringComparison.Ordinal)) &&
+            stars.Contains(name.Substring(prefix.Length, 32));
+    }
+
+    public IReadOnlyList<LibraryFile> Scan(CancellationToken ct = default) => ScanWithStatus(ct).Files;
+
+    internal LibrarySnapshot ScanWithStatus(CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
         CheckPath(root);
-        if (!Directory.Exists(root)) return [];
+        if (!Directory.Exists(root)) return new([], 0, false);
+        int skippedJava = 0;
+        bool skippedNative = false;
         Dictionary<string, Note> notes;
         try { notes = ReadNotes(); }
-        catch (Exception ex) when (Unavailable(ex) || ex is JsonException) { notes = []; }
+        catch (Exception ex) when (Unavailable(ex) || ex is JsonException) { notes = []; skippedNative = true; }
 
         var results = new List<LibraryFile>();
         var options = new EnumerationOptions { AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.Temporary };
@@ -140,6 +207,14 @@ public sealed class MediaLibrary
             {
                 CheckPath(folder);
                 if (!Directory.Exists(folder)) continue;
+                HashSet<string> stars;
+                try { stars = ReadJavaStars(dir, ct); }
+                // JsonElement.GetString can reject a broken Unicode escape after parsing.
+                catch (Exception ex) when (Unavailable(ex) || ex is JsonException or InvalidOperationException)
+                {
+                    stars = [];
+                    skippedJava++;
+                }
                 foreach (var file in Directory.EnumerateFiles(folder, "*", options))
                 {
                     ct.ThrowIfCancellationRequested();
@@ -148,6 +223,7 @@ public sealed class MediaLibrary
                     {
                         var item = Inspect(file, version);
                         if (item.Size == 0) continue;
+                        if (JavaStarred(item.Name, stars)) item = item with { JavaFavorite = true };
                         if (notes.TryGetValue(item.Id, out var note) && note != null &&
                             note.Matches(item) && ValidLabel(note.Label))
                             item = item with { Favorite = note.Favorite, Label = note.Label };
@@ -158,7 +234,8 @@ public sealed class MediaLibrary
             }
             catch (Exception ex) when (Unavailable(ex)) { /* Other releases can still be browsed. */ }
         }
-        return results.OrderByDescending(item => item.ModifiedUtc).ThenBy(item => item.Id, StringComparer.Ordinal).ToList();
+        return new(results.OrderByDescending(item => item.ModifiedUtc).ThenBy(item => item.Id, StringComparer.Ordinal).ToList(),
+            skippedJava, skippedNative);
     }
 
     public void Validate(LibraryFile item)

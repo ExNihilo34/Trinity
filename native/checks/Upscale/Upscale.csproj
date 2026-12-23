@@ -9,4 +9,7 @@
     <RestoreConfigFile>$(MSBuildThisFileDirectory)../../windows/NuGet.Config</RestoreConfigFile>
   </PropertyGroup>
   <ItemGroup><Compile Include="../../windows/Core/*.cs" /></ItemGroup>
+  <ItemGroup>
+    <None Include="../../examples/Trinity-PC-v1.0.0-preview.1-create.png" Link="fixtures/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+  </ItemGroup>
 </Project>

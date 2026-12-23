@@ -13,7 +13,7 @@ internal static partial class Layout
             root.Measure(new Size(width,height));root.Arrange(new Rect(0,0,width,height));root.UpdateLayout();
             Check(!w.IsLoaded && !w.IsVisible,"Files check remains offscreen");
             foreach(var element in new FrameworkElement[]{w.Query,w.Kind,w.Release,w.Sort,w.Favorites,w.Gallery,w.Refresh,w.Add,w.DoneButton,
-                w.Picture,w.Edit,w.Animate,w.Restyle,w.Upscale,w.Export,w.RevealButton,w.Star,w.LabelButton,w.LabelText,w.Notice}){
+                w.Picture,w.Edit,w.Animate,w.Restyle,w.Upscale,w.Export,w.RevealButton,w.Star,w.JavaNote,w.LabelButton,w.LabelText,w.Notice}){
                 if(element.Visibility==Visibility.Collapsed ||
                     element==w.LabelText && w.LabelEditor.Visibility==Visibility.Collapsed ||
                     w.Details.Visibility==Visibility.Collapsed && element.IsDescendantOf(w.Details))continue;
@@ -97,6 +97,10 @@ internal static partial class Layout
             windows.Favorites.IsChecked=false;
             windows.Query.Text="nOrThErN";
             Check(windows.Gallery.Items.Count==1 && windows.Selected?.FullPath==original,"label search");
+            windows.Query.Text="LIGHTS   png  2.81  northern";
+            Check(windows.Gallery.Items.Count==1 && windows.Selected?.FullPath==original,"combined search in any order");
+            windows.Query.Text="lights MP4";
+            Check(windows.Gallery.Items.Count==0,"require every search word on the same file");
             windows.Query.Text="no match";
             Check(windows.Details.Visibility==Visibility.Collapsed && windows.Reset.Visibility==Visibility.Visible,"zero results");
             Click(windows.Reset);
@@ -114,6 +118,27 @@ internal static partial class Layout
             foreach(FilesWindow.Tile tile in windows.Gallery.Items)tile.Thumbnail=tile.File.Video?other:picture;
             windows.Picture.Source=picture;windows.PreviewHint.Text="";
             DrawFiles(windows,"gallery",output);
+            var javaStars=Path.Combine(Path.GetDirectoryName(folder)!,"library-stars.json");
+            const string catalog="""{"version":1,"ids":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}""";
+            File.WriteAllText(javaStars,catalog);
+            windows.Display(library.Scan(),original,true);
+            windows.Favorites.IsChecked=true;
+            Check(windows.Selected is { Favorite:true, JavaFavorite:true } && windows.Gallery.Items.Count==1 &&
+                  ((FilesWindow.Tile)windows.Gallery.SelectedItem).Star.Contains("Both") &&
+                  windows.JavaNote.Visibility==Visibility.Visible,"one entry with both stars");
+            Click(windows.Star);
+            Check(windows.Selected is { Favorite:false, JavaFavorite:true, Label:"Northern lights" } &&
+                  windows.Gallery.Items.Count==1 && ((FilesWindow.Tile)windows.Gallery.SelectedItem).Star.Contains("Java") &&
+                  windows.Notice.Text.Contains("Java") && windows.Star.ToolTip.ToString()!.Contains("Add to Native"),
+                  "unstar in Native leaves Java favorite visible with explanation");
+            ((FilesWindow.Tile)windows.Gallery.SelectedItem).Thumbnail=picture;
+            windows.Picture.Source=picture;windows.PreviewHint.Text="";
+            DrawFiles(windows,"java-favorite",output);
+            Click(windows.Star);
+            Check(windows.Selected is { Favorite:true, JavaFavorite:true } &&
+                  File.ReadAllText(javaStars)==catalog,"restar without editing Java");
+            windows.Display(library.Scan(),movie,true);
+            Check(windows.Selected?.FullPath==movie && windows.JavaNote.Visibility==Visibility.Collapsed,"clear stale Java marker");
             var many=Enumerable.Range(1,28).Select(i=>photo with{FullPath=Path.Combine(folder,$"photo-{i:D2}.png"),Size=i}).ToList();
             windows.Display(many);
             Check(windows.Pager.Visibility==Visibility.Visible && windows.Gallery.Items.Count==24,"bounded page");

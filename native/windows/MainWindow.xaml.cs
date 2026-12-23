@@ -15,7 +15,7 @@ namespace TrinityNative;
 
 public partial class MainWindow:Window
 {
-    static readonly string[] modes=["text-to-image","image-to-image","image-to-video","video-to-video"];
+    static readonly string[] modes=StudioWorkspace.Workflows;
     static readonly string[] engines=["local","java","comfy","native"];
     static readonly string[] renderers=["2.81   ·   Local AI","2.81   ·   Scenes and effects","2.81   ·   ComfyUI","Native   ·   On this PC"];
     static readonly string[] sizes=["512 × 512","512 × 320","320 × 512","768 × 512","512 × 768","1024 × 1024","1280 × 720","1536 × 1024","Custom size"];
@@ -29,25 +29,15 @@ public partial class MainWindow:Window
     static readonly string[] hints=[
         "Describe a subject, setting and light.","Describe the changes to make.","Describe camera movement and motion.","Try a color grade or describe a new style."
     ];
-    sealed class Draft(int workflow)
-    {
-        internal string Text="",Avoid="",Seed="",Steps="20",Cfg="7",Frames="33",Fps="12",Segments="1",File="",Track="",Width="512",Height="512";
-        internal int Renderer=3,Choice,Count=1,Size=workflow==2?1:0,Sound;
-        internal double Strength=workflow==1?25:workflow==3?80:35;
-        internal bool Fit,Keep=true,Restricted=true,Stabilize=true;
-        internal Job? Origin;
-        internal LibraryFile? LibrarySource;
-        internal BitmapSource? SourcePreview;
-        internal string Checkpoint="";
-        internal (long Length,DateTime Modified)? SourceStamp;
-    }
-    readonly Draft[] drafts=Enumerable.Range(0,4).Select(i=>new Draft(i)).ToArray();
+    readonly StudioWorkspace drafts = new();
+    int mode => drafts.Mode;
+    bool nativeBatchActive;
     readonly TrinityClient client;
     readonly CancellationTokenSource lifetime=new();
     readonly DispatcherTimer clock=new(){Interval=TimeSpan.FromSeconds(1)};
     readonly Stopwatch watch=new();
     readonly bool offscreen;
-    int mode,epoch;
+    int epoch;
     bool busy,rendering,stopping,updating,connected,checking,closing,allowClose,loadingJobs;
     string? activeId;
     Job? displayed;
@@ -55,7 +45,7 @@ public partial class MainWindow:Window
     bool choosingCheckpoint;
     CancellationTokenSource? inspect,operation;
     IReadOnlyList<Job> jobs=[];
-    Draft Current=>drafts[mode];
+    Draft Current=>drafts.Current;
     string Engine=>engines[Math.Max(0,Renderer.SelectedIndex)];
     bool Direct=>Engine=="native";
     bool AI=>Engine!="java" && (!Direct || mode<2);
@@ -70,7 +60,8 @@ public partial class MainWindow:Window
         InitializeComponent();
         Width=Math.Min(1660,Math.Min(SystemParameters.WorkArea.Width,Math.Max(980,SystemParameters.WorkArea.Width*.85)));
         Height=Math.Min(1130,Math.Min(SystemParameters.WorkArea.Height,Math.Max(725,SystemParameters.WorkArea.Height*.89)));
-        Landscape.Source=Nightscape.Scene;
+        SetRainPaused(!offscreen && MotionPreference.IsPaused());
+        InitializeWorkspace();
         Fit.Checked+=(_,_)=>DiscardProof();Fit.Unchecked+=(_,_)=>DiscardProof();
         CustomWidth.TextChanged+=(_,_)=>DiscardProof();CustomHeight.TextChanged+=(_,_)=>DiscardProof();
         Pixels.ItemsSource=sizes;
@@ -82,9 +73,9 @@ public partial class MainWindow:Window
         LoadDraft(0);
         SetJobs([]);
         ((FrameworkElement)Content).SizeChanged+=(_,size)=>{
-            History.MaxWidth=size.NewSize.Width<1150?152:236;
             ArrangeStrip();
-            ReleaseBadge.Visibility=CaptureLabel.Visibility=Visible(size.NewSize.Width>=1020);
+            Badge.Visibility=Visible(size.NewSize.Width>=1020);
+            FitWorkspace(size.NewSize);
         };
         UpdateButtons();
     }
@@ -115,12 +106,17 @@ public partial class MainWindow:Window
     };
     void Message(string text,bool warning=false){
         if(closing)return;
-        Status.Text=text;Status.Foreground=ColorOf(warning?"Warn":"Soft");
+        Status.Text=text;Status.ToolTip=text;Status.Foreground=ColorOf(warning?"Warn":"Soft");
     }
     bool Confirm(string question,string message)=>!offscreen && MessageBox.Show(this,message,question+" – Trinity",
         MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes;
     void UpdateButtons(){
-        Strip.IsEnabled=StripToggle.IsEnabled=Form.IsEnabled=Refresh.IsEnabled=History.IsEnabled=Commands.IsEnabled=ReloadJobs.IsEnabled=!busy;
+        Strip.IsEnabled=StripToggle.IsEnabled=Refresh.IsEnabled=History.IsEnabled=Commands.IsEnabled=ReloadJobs.IsEnabled=!busy;
+        Form.IsEnabled=!busy || nativeBatchActive;
+        Modes.IsEnabled=InputPanel.IsEnabled=OpenRecipeButton.IsEnabled=Models.IsEnabled=
+            Renderer.IsEnabled=ProofButton.IsEnabled=DraftButton.IsEnabled=!busy;
+        DraftButton.Visibility=Visible(displayed!=null || proof);
+        CanvasAction.IsEnabled=!busy;
         Capture.IsEnabled=!busy;
         FilesButton.IsEnabled=UpscaleFile.IsEnabled=!busy;
         Start.Visibility=Visible(!Direct && !connected || client.OwnsEngine);
@@ -137,19 +133,21 @@ public partial class MainWindow:Window
             0=>"Generate image",1=>"Apply changes",2=>"Generate video",_=>AI?"Restyle video":"Grade full video"
         };
     }
-    void StoreDraft(){
+    void StoreDraft(bool includeRenderer=true){
         var d=Current;
         d.Choice=Math.Max(0,Treatment.SelectedIndex);d.Fit=Fit.IsChecked==true;
         d.Count=Batch.SelectedIndex+1;d.Keep=OriginalSound.IsChecked==true;
         d.Text=Prompt.Text;d.Avoid=Negative.Text;d.Seed=Seed.Text;d.Steps=Steps.Text;d.Cfg=Cfg.Text;
-        d.Renderer=Renderer.SelectedIndex;d.Size=Pixels.SelectedIndex;d.Strength=Strength.Value;
+        if(includeRenderer)d.Renderer=Renderer.SelectedIndex;
+        d.Advanced=Advanced.Visibility==Visibility.Visible;
+        d.Size=Pixels.SelectedIndex;
+        d.Strength=Strength.Value;
         d.Frames=Frames.Text;d.Fps=Fps.Text;d.Segments=Segments.Text;d.Width=CustomWidth.Text;d.Height=CustomHeight.Text;
         d.Restricted=LocalOnly.IsChecked==true;d.Stabilize=Stabilize.IsChecked==true;d.Sound=Math.Max(0,Sound.SelectedIndex);
     }
     internal void LoadDraft(int index){
         DiscardProof();updating=true;
-        mode=index;
-        var d=Current;
+        var d=drafts.Activate(index);
         foreach(var b in Modes.Children.OfType<Button>()){
             bool active=(string)b.Tag==mode.ToString();
             b.Background=ColorOf(active?"Selected":"Surface");
@@ -175,6 +173,9 @@ public partial class MainWindow:Window
         Scroll.ScrollToTop();
         SourceText();ControlsForRenderer();
         Strength.Value=d.Strength;Percent.Text=$"{Strength.Value:0}%";
+        Advanced.Visibility=Visible(d.Advanced);
+        OptionsText.Text=d.Advanced?"Advanced settings  ⌄":"Advanced settings  ›";
+        RefreshSummary();
         updating=false;
         if(displayed==null)ShowDraftSource();
         UpdateButtons();
@@ -213,16 +214,21 @@ public partial class MainWindow:Window
     }
     async Task Switch(int i){
         if(i==mode || busy || closing)return;
-        StoreDraft();LoadDraft(i);
+        StoreDraft();
+        LoadDraft(i);
+        ReturnToDraft();
+        FocusSourceEditor();
         if(!offscreen)await CheckEngine(false);
     }
     async void SwitchWorkflow(object sender,RoutedEventArgs e)=>await Switch(int.Parse((string)((Button)sender).Tag));
     async void EngineChanged(object sender,SelectionChangedEventArgs e){
         if(updating || Renderer.SelectedIndex<0)return;
-        DiscardProof();
-        ControlsForRenderer();SourceText();
-        Strength.Value=AI?(mode==1?25:35):80;
-        UpdateButtons();
+        StoreDraft(includeRenderer:false);
+        Current.ChangeRenderer(Renderer.SelectedIndex);
+        LoadDraft(mode);
+        ReturnToDraft();
+        if (Direct != (jobs.FirstOrDefault()?.Renderer == "native")) SetJobs([]);
+        if (Direct) SessionJobs("");
         if(!offscreen)await CheckEngine(false);
     }
     void PromptChanged(object sender,TextChangedEventArgs e){
@@ -539,7 +545,7 @@ public partial class MainWindow:Window
         try{
             jobs=list;
             ArrangeStrip(id);
-            History.ItemsSource=list.Count==0?new[]{"No jobs yet"}:list.Select(JobTitle).Prepend("Choose a job…").ToArray();
+            History.ItemsSource=list.Count==0?new[]{"No jobs yet"}:list.Select(JobTitle).Prepend("Current draft").ToArray();
             int idx=list.ToList().FindIndex(item=>item.Id==id);
             History.SelectedIndex=idx+1;
             History.IsHitTestVisible=list.Count>0;
@@ -560,8 +566,10 @@ public partial class MainWindow:Window
         if(!busy && !closing && jobs.Count>0){History.Focus();History.IsDropDownOpen=true;}
     }
     async void SelectJob(object sender,SelectionChangedEventArgs e){
-        if(loadingJobs || busy || offscreen || History.SelectedIndex<1 || History.SelectedIndex>jobs.Count)return;
+        if (loadingJobs || busy || closing || History.SelectedIndex<0 || History.SelectedIndex>jobs.Count) return;
+        if (History.SelectedIndex==0) { ReturnToDraft(); return; }
         var job=jobs[History.SelectedIndex-1];
+        if (offscreen && job.Renderer!="native") return;
         Busy(true);
         try{
             PhaseText("Opening job…");
@@ -574,8 +582,21 @@ public partial class MainWindow:Window
                 Message($"{latest.Status}   ·   {Short(latest.Detail,125)}   ·   Refresh with F5.",!latest.Terminal || latest.Status=="failed");
                 loadingJobs=true;History.SelectedIndex=-1;loadingJobs=false;
             }
-        }catch(Exception ex){Message(Error(ex),true);}
+        }catch(Exception ex){
+            ReturnToDraft();
+            Message(Error(ex),true);
+        }
         finally{Busy(false);}
+    }
+    void ReturnToDraft(){
+        ClearView();
+        SetJobs(jobs);
+    }
+    void ShowDraft(object? sender,RoutedEventArgs? e){
+        if (busy || closing) return;
+        ReturnToDraft();
+        FocusSourceEditor();
+        Message("Your draft is ready. Earlier results are in Recent jobs.");
     }
     void ClearView(){
         proof=false;displayed=null;Output.Source=null;ResultActions.Visibility=Visibility.Collapsed;Movie.Visibility=Commands.Visibility=Visibility.Collapsed;
@@ -659,8 +680,21 @@ public partial class MainWindow:Window
         if(busy || displayed is not {Mode:"text-to-image",PrivateSource:false} item)return;
         StoreDraft();
         var draft=drafts[0];
-        if(!string.IsNullOrWhiteSpace(draft.Text) && !Confirm("Prepare a variation?",
+        if(draft.HasEdits && !Confirm("Prepare a variation?",
             "Use the result’s prompt and renderer with a new random seed? This replaces the text-to-image draft. Review the settings before you generate."))return;
+        if (item.Renderer == "native"){
+            try {
+                var recipe = Recipe.From(FindNative(item).Plan);
+                PrepareVariation(recipe);
+                var target = Current;
+                if(!offscreen)await CheckEngine(false);
+                if (Current != target || closing || busy) return;
+                bool changed = nativeModel?.FileName != recipe.Model;
+                Message(changed ? "The model changed. Review Models before generating a variation." :
+                    "Settings restored. Generate one new variation with a random seed.", changed);
+            } catch (Exception ex) { Message(Error(ex),true); }
+            return;
+        }
         draft.Renderer=Array.IndexOf(engines,item.Renderer);
         if(draft.Renderer<0)draft.Renderer=0;
         draft.Text=item.Prompt;draft.Avoid="";draft.Seed="";
@@ -725,6 +759,7 @@ public partial class MainWindow:Window
         if(closing)return;
         if(Keyboard.Modifiers==ModifierKeys.Control){
             switch(e.Key){
+                case Key.D:ShowDraft(null,null);break;
                 case Key.Enter:if(!busy)Run(null,null);break;
                 case Key.D1:case Key.D2:case Key.D3:case Key.D4:
                     e.Handled=true;await Switch(e.Key-Key.D1);return;
@@ -742,6 +777,7 @@ public partial class MainWindow:Window
                 default:return;
             }
         }else if(Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift) && e.Key==Key.S)SaveRecipe(null,null);
+        else if(Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift) && e.Key==Key.M && RainButton.IsVisible)ToggleRain(this,e);
         else if(e.Key==Key.F5)Check(null,null);
         else if(e.Key==Key.Escape && rendering)Run(null,null);
         else return;

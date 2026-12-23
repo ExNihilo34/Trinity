@@ -79,17 +79,24 @@ public partial class FrameWindow : Window
     }
     async void Save(object sender,RoutedEventArgs e)=>await Commit(ReferenceEquals(sender,EditButton));
     internal async Task Commit(bool refine){
-        if(staged==null)return;
+        if(staged==null || lifetime.IsCancellationRequested)return;
+        // The copy owns the temporary PNG until its file handle closes, even if the dialog closes first.
+        string frame=staged;
+        staged=null;
         Timeline.IsEnabled=SaveButton.IsEnabled=EditButton.IsEnabled=false;
         try{
             var target=Path.Combine(library.EnsureOutputFolder(),"Frame-"+Guid.NewGuid().ToString("N")+".png");
-            await UpscaleWindow.SaveNew(staged,target,lifetime.Token);
+            await UpscaleWindow.SaveNew(frame,target,lifetime.Token);
             if(lifetime.IsCancellationRequested)return;
             Saved=target;Edit=refine;
             if(IsVisible)DialogResult=true;
         }catch(Exception ex){
+            if(lifetime.IsCancellationRequested)return;
+            staged=frame; // Keep the selection available for another save attempt.
             Report(ex);
             Timeline.IsEnabled=SaveButton.IsEnabled=EditButton.IsEnabled=true;
+        }finally{
+            if(staged!=frame)Delete(frame);
         }
     }
     static void Delete(string? file){
@@ -98,6 +105,7 @@ public partial class FrameWindow : Window
     }
     void Dismissed(object? sender,EventArgs e)=>ReleaseFrame();
     internal void ReleaseFrame(){
-        lifetime.Cancel();locked?.Dispose();Delete(staged);lifetime.Dispose();
+        if(lifetime.IsCancellationRequested)return;
+        lifetime.Cancel();locked?.Dispose();Delete(staged);staged=null;lifetime.Dispose();
     }
 }

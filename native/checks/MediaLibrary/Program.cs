@@ -61,6 +61,17 @@ try
     Check(items.Single(f => f.Video).FullPath == clip, "video detection");
     var photo = items.Single(f => f.FullPath == picture);
     Check(photo.Title == "one.PNG" && !photo.Favorite, "initial name");
+    var named = photo with {
+        Label = "Northern lights", ModifiedUtc = new DateTime(2025, 6, 18, 12, 0, 0, DateTimeKind.Utc)
+    };
+    Check(new LibrarySearch("  PNG  2025-06 \t LIGHTS   image v2.81   north ").Matches(named),
+          "search across nonadjacent label, filename, type, version, and local date terms");
+    Check(!new LibrarySearch("lights Video").Matches(named) && !new LibrarySearch("image 2023").Matches(named),
+          "all search words required");
+    Check(new LibrarySearch(" \t ").Matches(named) && new LibrarySearch("video TWO mp4").Matches(items.Single(f => f.Video)),
+          "empty and video search");
+    Check(!new LibrarySearch("install").Matches(named) && !new LibrarySearch(".*").Matches(named),
+          "only public file attributes searched, terms are literal");
     Check(!File.Exists(metadata), "read-only scan");
     try { library.Scan(new CancellationToken(true)); throw new InvalidOperationException("cancellation"); }
     catch (OperationCanceledException) { }
@@ -91,8 +102,69 @@ try
     Rejected(() => library.Update(photo, true, "After"), "missing file");
     File.WriteAllText(metadata, "{");
     Check(library.Scan().Count == 4, "damaged catalog does not hide outputs");
+    Check(library.ScanWithStatus().SkippedNativeCatalog, "warn about an unreadable native catalog");
     Rejected(() => library.Update(items.Single(f => f.Video), true, "Clip"), "preserve damaged catalog");
     Check(File.ReadAllText(metadata) == "{", "original catalog retained");
+
+    // Java catalogs belong to one release and never become writable Native metadata.
+    var archive = Path.Combine(sandbox.FullName, "legacy-fixture");
+    string versionA = Path.Combine(archive, "Trinity-v2.80.0");
+    string versionB = Path.Combine(archive, "Trinity-v2.81.0");
+    string outputA = Path.Combine(versionA, "output"), outputB = Path.Combine(versionB, "output");
+    string starsA = Path.Combine(versionA, "library-stars.json"), starsB = Path.Combine(versionB, "library-stars.json");
+    string localNotes = Path.Combine(sandbox.FullName, "preferences", "native-fixture.json");
+    var mixed = new MediaLibrary(archive, localNotes);
+    Rejected(() => new MediaLibrary(archive, starsA), "cannot accidentally use the Java catalog to store Native metadata");
+    string a = new('a', 32), b = new('b', 32);
+    string still = Fixture(outputA, $"Trinity-{a}-1.png");
+    string movie = Fixture(outputA, $"Trinity-{b}-1.mp4");
+    string otherRelease = Fixture(outputB, $"Trinity-{a}-1.png");
+    Fixture(outputA, $"Trinity-{a}-2.png");
+    Fixture(outputA, $"Trinity-{a}-1.jpg");
+    Fixture(outputA, $"Copy-Trinity-{a}-1.png");
+    string javaJson = $$"""{"version":1,"ids":["{{a}}","{{b}}"]}""";
+    File.WriteAllText(starsA, javaJson);
+    var beforeStars = File.GetLastWriteTimeUtc(starsA);
+    var combined = mixed.ScanWithStatus();
+    Check(combined.Files.Count == 6 && combined.SkippedJavaCatalogs == 0 && !combined.SkippedNativeCatalog &&
+          !File.Exists(localNotes) && !File.Exists(starsB), "reading Java does not create a catalog");
+    Check(combined.Files.Count(f => f.AnyFavorite) == 2 &&
+          combined.Files.Single(f => f.FullPath == movie).JavaFavorite &&
+          !combined.Files.Single(f => f.FullPath == otherRelease).JavaFavorite &&
+          !combined.Files.Any(f => f.Favorite), "Java stars only match exact filenames in the right release");
+    var oldStill = combined.Files.Single(f => f.FullPath == still);
+    Check(oldStill.JavaFavorite, "recognized legacy picture");
+    var labelOnly = mixed.Update(oldStill, false, "Old photo");
+    Check(!labelOnly.Favorite && labelOnly.JavaFavorite && labelOnly.AnyFavorite &&
+          !File.ReadAllText(localNotes).Contains("JavaFavorite"), "label cannot copy a legacy star");
+    var both = mixed.Update(labelOnly, true, labelOnly.Label);
+    Check(both.JavaFavorite && both.Favorite && mixed.Scan().Contains(both), "independent stars may coexist");
+    var nativeCleared = mixed.Update(both, false, labelOnly.Label);
+    Check(mixed.Scan().Contains(nativeCleared) && nativeCleared == labelOnly, "clear only the Native favorite");
+    Check(File.ReadAllText(starsA) == javaJson && File.GetLastWriteTimeUtc(starsA) == beforeStars,
+          "preserve original Java catalog bytes and timestamp");
+    mixed.Update(nativeCleared, true, "Still here");
+    File.WriteAllText(starsB, javaJson);
+    foreach (string corrupt in new[] {
+        "", "{", "null", "[]", "{}", """{"version":"1","ids":[]}""",
+        """{"version":1,"version":1,"ids":[]}""", """{"version":1,"ids":[false]}""",
+        """{"version":1,"ids":["\uD800"]}""", javaJson.Replace("1,", "2,"),
+        javaJson.Replace(b, "../no"), javaJson.Replace(b, b.ToUpperInvariant()), new string(' ', 1048577)
+    })
+    {
+        File.WriteAllText(starsA, corrupt);
+        var damaged = mixed.ScanWithStatus();
+        var kept = damaged.Files.Single(f => f.FullPath == still);
+        Check(damaged.Files.Count == 6 && damaged.SkippedJavaCatalogs == 1 && !damaged.SkippedNativeCatalog &&
+              kept is { Favorite:true, JavaFavorite:false, Label:"Still here" } &&
+              damaged.Files.Single(f => f.JavaFavorite).FullPath == otherRelease, "isolate each unreadable Java catalog");
+        Check(File.ReadAllText(starsA) == corrupt, "malformed catalog remains intact");
+    }
+    File.WriteAllText(starsA, javaJson);
+    using (var locked = File.Open(starsA, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        Check(mixed.ScanWithStatus() is { SkippedJavaCatalogs:1, Files.Count:6 }, "locked catalog does not hide media");
+    Check(mixed.ScanWithStatus().SkippedJavaCatalogs == 0 && mixed.Scan().Count(f => f.JavaFavorite) == 3,
+          "refresh recovers Java favorites");
 
     if (OperatingSystem.IsWindows())
     {
@@ -101,6 +173,9 @@ try
         {
             Check(library.Scan().Count == 3, "both hard links skipped");
             Rejected(() => library.Validate(items.Single(f => f.Video)), "link added after scan");
+            File.Delete(linked);
+            Check(CreateHardLink(linked, starsA, IntPtr.Zero), "create linked Java catalog fixture");
+            Check(mixed.ScanWithStatus().SkippedJavaCatalogs == 1, "do not open a hard-linked stars file");
             File.Delete(linked);
         }
         else if (Marshal.GetLastWin32Error() == 5) Console.WriteLine("Permission to create test hard links denied.");
@@ -114,7 +189,7 @@ try
     }
     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
     { Console.WriteLine("Symbolic links unavailable on this machine."); }
-    Console.WriteLine("Media library checks passed.");
+    Console.WriteLine("Media library checks passed, including multi-word search and read-only Java favorites.");
 }
 finally
 {

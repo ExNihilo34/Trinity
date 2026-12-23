@@ -1,0 +1,99 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace TrinityNative;
+
+public partial class MainWindow
+{
+    void InitializeWorkspace()
+    {
+        foreach (TextBox field in new[] { CustomWidth, CustomHeight, Frames, Fps, Segments, Steps })
+            field.TextChanged += (_, _) => RefreshSummary();
+        foreach (ComboBox option in new[] { Pixels, Sound, Batch, Treatment })
+            option.SelectionChanged += (_, _) => RefreshSummary();
+        foreach (CheckBox option in new[] { OriginalSound, Fit })
+        {
+            option.Checked += (_, _) => RefreshSummary();
+            option.Unchecked += (_, _) => RefreshSummary();
+        }
+        CanvasHost.SizeChanged += (_, e) =>
+        {
+            bool shortView = e.NewSize.Height < 365;
+            WelcomeMark.Visibility = Visible(!shortView);
+            WelcomePanel.Padding = shortView ? new Thickness(18, 8, 18, 11) : new Thickness(26, 20, 26, 22);
+            Welcome.FontSize = shortView ? 20 : 26;
+            Invitation.Visibility = Visible(e.NewSize.Height > 204);
+            RainButton.Margin = new Thickness(shortView ? 7 : 14);
+            MotionText.Visibility = Visible(!shortView && e.NewSize.Width > 545);
+            MotionIcon.Margin = new Thickness(0, 0, MotionText.Visibility == Visibility.Visible ? 6 : 0, 0);
+        };
+    }
+
+    void SetRainPaused(bool paused)
+    {
+        Rain.Paused = paused;
+        bool available = SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast;
+        RainButton.Visibility = Visible(available);
+        MotionIcon.Text = paused ? "\uE768" : "\uE769";
+        MotionText.Text = paused ? "Resume rain" : "Pause rain";
+        RainButton.ToolTip = MotionText.Text + "   ·   Ctrl+Shift+M";
+        System.Windows.Automation.AutomationProperties.SetName(RainButton, MotionText.Text);
+    }
+
+    void ToggleRain(object sender, RoutedEventArgs e)
+    {
+        SetRainPaused(!Rain.Paused);
+        if (!offscreen && !MotionPreference.Save(Rain.Paused))
+            Message("The rain setting changed for this session. Check access to your Trinity settings folder to keep it.", true);
+    }
+
+    void FitWorkspace(Size size)
+    {
+        bool compact = size.Height < 710;
+        bool narrow = size.Width < 1000;
+        EditorPanel.Padding = CanvasPanel.Padding = new Thickness(compact ? 10 : 15);
+        Navigation.Margin = new Thickness(0, compact ? 8 : 13, 0, compact ? 8 : 13);
+        Modes.Height = compact ? 35 : 41;
+        Prompt.Height = compact ? 78 : 106;
+        Caption.MaxHeight = compact ? 19 : 38;
+        CaptureLabel.Visibility = Visibility.Visible;
+        DraftButton.Content = narrow ? "Draft" : "Back to draft";
+        History.MaxWidth = narrow ? 136 : size.Width < 1200 ? 178 : 282;
+        ReloadJobs.Content = narrow ? "Recent" : "Recent jobs";
+        StripToggle.Content = narrow ? "Show" : "Previews";
+        Status.MaxHeight = compact ? 54 : 91;
+        Status.TextTrimming = TextTrimming.CharacterEllipsis;
+        Status.ToolTip = new ToolTip { Content = Status.Text };
+    }
+
+    void RefreshSummary()
+    {
+        if (OutputNote == null || Pixels.SelectedIndex < 0) return;
+        PromptHeader.Margin = new Thickness(0, mode == 0 ? 0 : 12, 0, 0);
+        string dimensions = Pixels.SelectedIndex == sizes.Length - 1
+            ? $"{CustomWidth.Text} × {CustomHeight.Text}" : sizes[Pixels.SelectedIndex];
+        string sound = Sound.SelectedItem as string ?? "";
+        string text;
+        if (mode < 2)
+        {
+            int count = Direct ? Math.Max(1, Batch.SelectedIndex + 1) : 1;
+            text = $"{count} {(count == 1 ? "image" : "images")}   ·   {dimensions}";
+            if (AI) text += $"   ·   {Steps.Text} steps";
+        }
+        else if (mode == 2)
+        {
+            int segments = Direct ? 1 : int.TryParse(Segments.Text, out int n) ? n : 0;
+            int limit = Direct ? 600 : 81;
+            string duration = int.TryParse(Frames.Text, out var frames) && frames > 0 && frames <= limit &&
+                segments is >= 1 and <= 12 && int.TryParse(Fps.Text, out int fps) && fps is >= 1 and <= 60
+                ? $"{(1 + (frames - 1) * segments) / (double)fps:0.##} s" : "Check timing";
+            text = $"{dimensions}   ·   {duration}   ·   {(Direct ? "Silent" : sound)}";
+        }
+        else text = Direct
+            ? $"MP4   ·   {(OriginalSound.IsChecked == true ? "Keep available audio" : "Muted")}"
+            : $"{(MovieGrade ? "Full length" : "AI restyle")}   ·   {sound}";
+        OutputNote.Text = text;
+        OutputNote.ToolTip = text;
+    }
+}

@@ -45,11 +45,15 @@ internal sealed record NativePlan(
     }
 }
 
-internal sealed record NativeResult(Job Job,string File,MediaInfo Info,NativePlan Plan);
+internal sealed record NativeResult(Job Job,string File,MediaInfo Info,NativePlan Plan)
+{
+    internal bool CleanupPending { get; init; }
+}
 
 internal sealed partial class NativeRender
 {
     readonly MediaTools tools=new(MediaTools.Installed);
+    internal const string CleanupWarning="Some temporary files remain. Check the .work folder inside output after closing Trinity.";
     internal InstalledModel? Selected()=>new ModelLibrary().Installed().SingleOrDefault(m=>m.Selected);
     internal bool HasMedia=>tools.HasVideoTools;
     internal bool HasAi=>tools.HasDiffusion;
@@ -109,6 +113,8 @@ internal sealed partial class NativeRender
             throw new TrinityException("Free up at least the size of your video plus 128 MiB before grading.");
         if(original!=null && original.Video!=(p.Mode=="video-to-video"))
             throw new TrinityException("Choose the correct source type for this workflow.");
+        NativeResult completed;
+        bool clean;
         Directory.CreateDirectory(scratch);
         try{
             if(p.Still)await Still(p,scratch,result,progress,ct,batch);
@@ -127,33 +133,48 @@ internal sealed partial class NativeRender
             File.Move(result,final,false);
             var job=new Job(id,p.Mode,"native","completed","Saved",p.Still?p.Prompt:p.Treatment,
                 info.Width,info.Height,p.Seed!.Value,p.Source!=null){Model=p.Still?p.Model:p.Treatment,Route="local"};
-            return new(job,final,info,p);
+            completed=new(job,final,info,p);
         }finally{
-            await ClearScratch(scratch,Path.GetFileName(result));
+            // Cleanup cannot undo publication or replace the original error or cancellation.
+            clean=await ClearScratch(scratch,Path.GetFileName(result));
+            if(!clean)progress.Report(CleanupWarning);
         }
+        return completed with {CleanupPending=!clean};
     }
 
     // Windows may hold the encoder's last file handle briefly after cancellation.
     // Only retry the specific files owned by this job, even when its token is cancelled.
-    static async Task ClearScratch(string scratch,string name){
+    static async Task<bool> ClearScratch(string scratch,string name){
+        List<string> files=["source.png","result.png",name];
         for(int attempt=0;attempt<8;attempt++){
+            if(attempt>0)await Task.Delay(40*attempt).ConfigureAwait(false);
             try{
-                foreach(string item in new[]{"source.png","result.png",name})
-                    File.Delete(Path.Combine(scratch,item));
+                if(File.GetAttributes(scratch).HasFlag(FileAttributes.ReparsePoint))return false;
+                for(int i=files.Count-1;i>=0;i--){
+                    try{
+                        File.Delete(Path.Combine(scratch,files[i]));
+                        files.RemoveAt(i);
+                    }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){}
+                }
                 Directory.Delete(scratch);
-                return;
-            }catch(DirectoryNotFoundException){return;}
-             catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){
-                if(attempt==7)throw new TrinityException("A temporary render is still locked. Check the .work folder inside output.");
-                await Task.Delay(40*(attempt+1)).ConfigureAwait(false);
-            }
+                return true;
+            }catch(Exception ex) when(ex is DirectoryNotFoundException or FileNotFoundException){return true;}
+             catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){}
         }
+        return false;
     }
 
     static string Frame(int width,int height,bool fit){
         string dim=$"{width}:{height}";
         return fit?$"scale={dim}:force_original_aspect_ratio=decrease:flags=lanczos,pad={dim}:(ow-iw)/2:(oh-ih)/2:black,setsar=1":
             $"scale={dim}:force_original_aspect_ratio=increase:flags=lanczos,crop={dim},setsar=1";
+    }
+
+    // Compose at the requested size. The final crop removes only the model's extra padding.
+    internal static string StillFilter(NativePlan plan,int modelWidth,int modelHeight){
+        string filter=Frame(plan.Width,plan.Height,plan.Fit)+",format=rgb24";
+        return plan.Width==modelWidth && plan.Height==modelHeight ? filter :
+            filter+$",pad={modelWidth}:{modelHeight}:(ow-iw)/2:(oh-ih)/2:black";
     }
 
     async Task Still(NativePlan p,string folder,string result,IProgress<string> progress,CancellationToken ct,BatchModel? batch)
@@ -184,7 +205,7 @@ internal sealed partial class NativeRender
             if(!string.IsNullOrWhiteSpace(p.Negative))args.AddRange(["-n",p.Negative.Trim()]);
             if(p.Source!=null){
                 progress.Report("Preparing the source image…");
-                string filter=Frame(w,h,p.Fit)+",format=rgb24";
+                string filter=StillFilter(p,w,h);
                 await tools.Encode([..Upscaler.Input(p.Source),"-vf",filter,..Png(Path.Combine(folder,"source.png"))],ct);
                 args.AddRange(["-i","source.png","--strength",Decimal(p.Strength)]);
             }

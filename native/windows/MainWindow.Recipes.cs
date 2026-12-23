@@ -42,6 +42,13 @@ public partial class MainWindow
         }catch(Exception ex){Message(Error(ex),true);}
     }
 
+    internal void PrepareVariation(Recipe recipe){
+        if (recipe.Workflow != "text-to-image") throw new TrinityException("Select a generated picture first.");
+        ApplyRecipe(recipe);
+        Seed.Clear();
+        Current.Seed="";
+    }
+
     internal void ApplyRecipe(Recipe item){
         int index=Array.IndexOf(modes,item.Workflow);
         if(index<0)throw new TrinityException("Unknown recipe workflow.");
@@ -53,7 +60,7 @@ public partial class MainWindow
             Fps=item.Fps.ToString(),Frames=item.Frames.ToString(),
             Choice=index<2?0:Array.IndexOf(index==2?NativePlan.Moves:NativePlan.Grades,item.Effect)
         };
-        drafts[index]=d;
+        drafts.Replace(index,d);
         LoadDraft(index);ClearView();SessionJobs("");
         if(index<2)Prompt.Focus();else Treatment.Focus();
     }

@@ -1,8 +1,12 @@
-# Trinity for Windows v2.0.0
+# Trinity for Windows v3.0.0
 
-Launch **Trinity-Windows-v2.0.0.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
+Launch **Trinity-Windows-v3.0.0.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
 
 ## Native studio
+
+The blue Matrix canvas has a **Pause rain** button. Press it again to resume. Windows reduced motion takes priority. Only the preference is saved in `%LOCALAPPDATA%\Trinity\code-rain.txt`.
+
+While a native image renders you can type the next prompt. The running job keeps the settings you started with. Choose **Back to draft** to see your original source again. Renderer-specific settings return when you switch back. Files shows Java favorites separately so you can change your own local stars without editing the earlier library.
 
 Each workflow keeps a separate draft in memory. Switching workflows restores your settings. Close the window to forget the drafts. Drop a single file on the canvas or use **Ctrl+O** in a source workflow. Images up to 128 MiB and clips up to 1 GiB are accepted for editing. Use PNG, JPEG, or H.264/HEVC SDR MP4.
 
@@ -77,4 +81,5 @@ Launch with --no-connect to postpone the first setup check. Use --start-engine t
 | Ctrl+G / Ctrl+M / Ctrl+U | Files / Models / Upscale |
 | Ctrl+S / Ctrl+Shift+S / Ctrl+R | Save a copy / save a recipe / open a recipe |
 | Ctrl+H / Ctrl+T | Recent jobs / toggle native thumbnails |
+| Ctrl+D / Ctrl+Shift+M | Back to draft / pause or resume the blue rain on the empty canvas |
 | F5 | Recheck the renderer and results |
