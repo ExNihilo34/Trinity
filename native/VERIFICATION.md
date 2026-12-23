@@ -2,6 +2,13 @@
 
 For v3, see the [current record in the full checkout](../PROGRESS.md), [checklist](CHECKLIST.md) and [changelog](CHANGELOG.md). The source ZIP contains the native project only. The [Windows desktop check](checks/Desktop/README.md) uses the running executable.
 
+## Current v3.4.0 candidate
+
+- The packaged Windows check opened a separate studio with local test tools. It browsed examples in both directions, inserted the previewed prompt, searched for tools, checked setup and exercised all four workflow forms. It also checked Models, Upscale, normal exit and closing during local generation.
+- The offscreen suite uses actual WPF controls. It checks the four example texts at five sizes, wraps in both directions, preserves a draft after a declined replacement and removes example controls from source workflows. The main navigation suite covers thirteen resizes up to 3440 × 1440.
+- File and rendering checks use controlled material. The personal library was left in place. Compatibility with every existing personal project, physical device and external service remains unverified. Keep the previous release until your own projects open correctly.
+- Screenshots show test sessions. The controls are native Windows controls. A setup check reports files it finds. A successful render is a separate check.
+
 ## Historical v2.0.0 baseline
 
 Development and review ran on Windows 11 x64 with .NET 10 and an RTX 4060. Checks used synthetic inputs and isolated output folders. Five local source checkpoints cover the core renderer, integrated studio, batches and recipes, clip preview and capture, then packaging and review. Intermediate ZIPs and binaries are excluded from source control.

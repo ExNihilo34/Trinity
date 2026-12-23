@@ -1,8 +1,8 @@
-# Trinity Native v3.3.4
+# Trinity Native v3.4.0
 
 A Windows image and video studio with a native WPF interface. Write a prompt, refine a picture, animate a still or grade a clip. Everything in **Native** renders on the PC. No embedded browser, Java service, remote account or model subscription is involved in this path.
 
-![Trinity Native on Windows](examples/Trinity-Windows-v3.0.0-native-1360.png)
+![Trinity Native on Windows](examples/Trinity-Windows-v3.4.0-native-1360.png)
 
 [First picture](START%20HERE.md) · [Desktop guide](windows/README.md) · [Design and sources](DESIGN-RESEARCH.md) · [Checks and limitations](VERIFICATION.md)
 
@@ -12,15 +12,16 @@ The rebuilt studio separates your draft from the current render and from the res
 
 | Area | Native v3 |
 | --- | --- |
-| Canvas | Blue Matrix rain, pause control, keyboard workflow switching and a live summary |
+| Canvas | Blue Matrix rain, motion controls, four prompt previews, keyboard navigation and a live summary |
+| Finding your way | Search for a tool with Ctrl+K, check Native setup with F6 and find active folders through Files |
 | Pictures | Direct SD 1.5 generation and refinement, one to four variations, selectable framing, explicit seeds |
 | Motion | Five camera choices, adjustable duration, start and end comparison |
 | Color | Five grades with a first-frame preview, source timing and optional audio |
 | Reuse | Recent thumbnails, portable result recipes and full-size frame extraction |
-| Storage | Checked outputs in Files, new filenames, local favorites, labels and copies |
+| Storage | Searchable Files, zoomable previews, local favorites, labels and copies |
 | Compatibility | Optional Trinity 2.81 routes and the separate [Companion](mobile/README.md) |
 
-[Variations](examples/Trinity-Windows-v2.0.0-batch-1440.png) · [Compare a grade](examples/Trinity-Windows-v2.0.0-grade-proof-1360.png) · [Frame selection](examples/Trinity-Windows-v2.0.0-frame-910.png)
+[Variations](examples/Trinity-Windows-v3.4.0-batch-1440.png) · [Compare a grade](examples/Trinity-Windows-v3.4.0-grade-proof-1360.png) · [Frame selection](examples/Trinity-Windows-v3.4.0-frame-910.png)
 
 ## Build on Windows 11 x64
 
@@ -32,7 +33,7 @@ Use PowerShell 7.4+ and the .NET 10 SDK with Windows Desktop and ASP.NET Core ta
 .\Package.ps1
 ```
 
-This runs the standard offline checks and builds the desktop app and Companion in `../releases/Trinity-Native-v3.3.4`. It verifies every file inside three ZIPs in `../Backups/Trinity-Native-v3.3.4` using SHA-256. These archives cover the apps and [listed native source files](SOURCE-FILES.md). Keep a separate backup of your own work.
+This runs the standard offline checks and builds the desktop app and Companion in `../releases/Trinity-Native-v3.4.0`. It verifies every file inside three ZIPs in `../Backups/Trinity-Native-v3.4.0` using SHA-256. These archives cover the apps and [listed native source files](SOURCE-FILES.md). Keep a separate backup of your own work.
 
 Packaging stops if either version folder exists. To keep an earlier build, run `.\Package.ps1 -Destination D:\Builds\FreshFolder` with a new local folder of your choice. For a desktop-only development build use `.\windows\Build.ps1`. Running the desktop requires the x64 .NET 10 Desktop Runtime. The optional Companion requires the x64 ASP.NET Core 10 runtime.
 
@@ -66,7 +67,7 @@ For **pictures and video**, review the model and engine licenses, then run the f
 If you used a custom destination, include `-ReleaseFolder` on both commands. This example prepares media tools only, using local files in `D:\Tools\bin` and the custom destination above.
 
 ```powershell
-$release = 'D:\Builds\FreshFolder\releases\Trinity-Native-v3.3.4'
+$release = 'D:\Builds\FreshFolder\releases\Trinity-Native-v3.4.0'
 .\Prepare-Tools.ps1 -ReleaseFolder $release -MediaSource 'D:\Tools\bin'
 .\Prepare-Tools.ps1 -ReleaseFolder $release -VerifyOnly
 ```
@@ -76,8 +77,8 @@ Preparation copies missing media tools and leaves existing files in place. A dif
 The sibling folders below retain compatibility with existing file libraries. A Java runtime is optional for this layout.
 
 ```text
-Trinity-Native-v3.3.4/
-  Trinity-Windows-v3.3.4/Trinity-Windows-v3.3.4.exe
+Trinity-Native-v3.4.0/
+  Trinity-Windows-v3.4.0/Trinity-Windows-v3.4.0.exe
   Trinity-v2.81.0/bin/{ffmpeg.exe,ffprobe.exe}
   Trinity-v2.81.0/output/
   java-tools/trinity-ai/engine/sd-cli.exe   (with matching DLLs)

@@ -42,6 +42,38 @@ internal static partial class Layout
             }
         }
         Click(modes[0]);
+        foreach(var (width,height) in new[]{(877,578),(895,580),(1280,720),(1360,864),(3440,1440)})
+        {
+            for(int i=0;i<4;i++){
+                Click(w.NextIdea);
+                Draw(w,width,height,"idea",i==3?output:null);
+                Check(w.IdeaPosition.Text.Contains($"{i+1:00} / 04") && w.Prompt.Text.Length==0 &&
+                    Equals(w.CanvasAction.Content,"Use this prompt"),"browse without changing the draft");
+                foreach(var part in new FrameworkElement[]{w.PreviousIdea,w.NextIdea,w.Invitation,w.WelcomeMark,w.IdeaNumber}){
+                    var bounds=new Rect(part.TranslatePoint(new Point(),w.CanvasHost),part.RenderSize);
+                    Check(new Rect(w.CanvasHost.RenderSize).Contains(bounds) && bounds.Width>0 && bounds.Height>0,
+                        $"example {part.Name} fits at {width}, {bounds} in {w.CanvasHost.RenderSize}");
+                }
+            }
+        }
+        Click(w.NextIdea);
+        Check(w.Welcome.Text=="Cosmic drift","next wraps");
+        var previous=new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
+            new LayoutInput(),0,System.Windows.Input.Key.Left){RoutedEvent=System.Windows.Input.Keyboard.KeyDownEvent};
+        w.NextIdea.RaiseEvent(previous);
+        Check(previous.Handled && w.Welcome.Text=="Glass garden","keyboard wraps backwards");
+        Click(w.PreviousIdea);
+        var preview=w.Invitation.Text;
+        Click(w.CanvasAction);
+        Check(w.Prompt.Text==preview && preview.Contains("lighthouse"),"use the previewed prompt");
+        Click(w.PreviousIdea);
+        Click(w.CanvasAction);
+        Check(w.Prompt.Text==preview,"declining replacement keeps the edit");
+        w.Prompt.Clear();
+        Click(modes[1]);
+        Check(w.IdeaNumber.Visibility==Visibility.Collapsed && w.NextIdea.Visibility==Visibility.Collapsed &&
+            w.PreviousIdea.Visibility==Visibility.Collapsed,"source workflows reserve the canvas for files");
+        Click(modes[0]);
         Check(w.ExampleButton.Visibility==Visibility.Collapsed && Equals(w.CanvasAction.Content,"Try an example"),
             "single example button");
         Click(w.CanvasAction);

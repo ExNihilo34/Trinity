@@ -120,7 +120,7 @@ public partial class MainWindow:Window
             Renderer.IsEnabled=ProofButton.IsEnabled=DraftButton.IsEnabled=SwapDraftButton.IsEnabled=!busy;
         SwapDraftButton.Visibility=Visible(drafts.CanSwap);
         DraftButton.Visibility=Visible(displayed!=null || proof);
-        CanvasAction.IsEnabled=ExampleButton.IsEnabled=!busy;
+        PreviousIdea.IsEnabled=NextIdea.IsEnabled=CanvasAction.IsEnabled=ExampleButton.IsEnabled=!busy;
         SetupButton.IsEnabled=Inspect.IsEnabled=FindTools.IsEnabled=Capture.IsEnabled=!busy;
         FilesButton.IsEnabled=UpscaleFile.IsEnabled=!busy;
         Start.Visibility=Visible(!Direct && !connected || client.OwnsEngine);
@@ -209,6 +209,9 @@ public partial class MainWindow:Window
         DurationChanged(null,null);
     }
     void CanvasInvitation(bool selected){
+        ideaIndex=-1;
+        IdeaNumber.Visibility=Visibility.Collapsed;
+        PreviousIdea.Visibility=NextIdea.Visibility=Visible(mode==0 && !selected);
         ExampleButton.Visibility=Visible(mode!=0);
         ModeHint.Margin=new Thickness(mode==0?0:7,0,0,0);
         if(selected){
@@ -302,10 +305,37 @@ public partial class MainWindow:Window
         if(pick.ShowDialog(this)!=true)return;
         await ChooseAudio(pick.FileName);
     }
+    static readonly (string Title,string Prompt)[] ideas=[
+        ("Cosmic drift",examples[0]),
+        ("After the rain","A city tram at dusk, cobalt reflections in rain, warm light in the windows"),
+        ("First light","A white lighthouse above a sea of mist, peach sunrise, soft watercolor"),
+        ("Glass garden","A tiny fern in a glass sphere, silver dew, macro photograph, deep blue shadows")
+    ];
+    int ideaIndex=-1;
+    void BrowseIdeas(object sender,RoutedEventArgs e)=>PreviewIdea(sender==NextIdea?1:-1);
+    void IdeaKeys(object sender,KeyEventArgs e){
+        if(mode!=0 || Keyboard.Modifiers!=ModifierKeys.None || e.Key is not (Key.Left or Key.Right))return;
+        PreviewIdea(e.Key==Key.Right?1:-1);
+        e.Handled=true;
+    }
+    void PreviewIdea(int step){
+        if(busy || closing || mode!=0 || NextIdea.Visibility!=Visibility.Visible)return;
+        ideaIndex=ideaIndex<0 ? (step>0?0:ideas.Length-1) : (ideaIndex+step+ideas.Length)%ideas.Length;
+        IdeaPosition.Text=$"PROMPT  {ideaIndex+1:00} / {ideas.Length:00}";
+        IdeaNumber.Visibility=Visibility.Visible;
+        Welcome.Text=ideas[ideaIndex].Title;
+        Invitation.Text=ideas[ideaIndex].Prompt;
+        CanvasAction.Content="Use this prompt";
+    }
     void Example(object sender,RoutedEventArgs e){
         if(Direct && mode>=2 || ReferenceEquals(sender,CanvasAction) && mode!=0){ChooseSource(null,null);return;}
-        if(busy || (Prompt.Text.Length>0 && !Confirm("Use an example?","Replace this workflow’s draft prompt with an example?")))return;
-        Prompt.Text=examples[mode];Prompt.Focus();Prompt.CaretIndex=Prompt.Text.Length;
+        if(busy || closing)return;
+        var example=mode==0 && ideaIndex>=0 ? ideas[ideaIndex].Prompt : examples[mode];
+        if(Prompt.Text!=example){
+            if(Prompt.Text.Length>0 && !Confirm("Use an example?","Replace this workflow’s draft prompt with an example?"))return;
+            Prompt.Text=example;
+        }
+        Prompt.Focus();Prompt.CaretIndex=Prompt.Text.Length;
     }
     static string Short(string value,int max){
         string plain=string.Join(' ',value.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries));

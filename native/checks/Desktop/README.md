@@ -19,7 +19,7 @@ By default the script reads the versioned assembly name from the Windows project
 
 The launcher checks the build identity, stages a separate copy in `.runs\DesktopCheck-vX.Y.Z` and builds the test driver in `.runs\desktop`. Run one check at a time. The launcher passes --background-check to place the real windows beyond the monitors without activating them. The driver checks the main window location before doing anything. The driver checks the process ID, start time and executable path. It invokes controls through Windows UI Automation. The launcher allows 30 seconds for the basic check. It never forces a process to exit. If a process remains open, the script warns you and keeps its temporary files.
 
-The basic check exercises the release badge, example, four workflow buttons, draft prompts, seed, video settings, duration feedback, invalid render attempts, model library and catalog tabs, upscale dialog and normal exit. It uses synthetic text and skips actual renders. Neither check opens the machine's media catalog, invokes system file pickers, downloads files, uses external services, captures screenshots or sends global input.
+The basic check exercises the release badge, example previews and insertion, tool search, setup status, four workflow buttons, draft prompts, seed, video settings, duration feedback, invalid render attempts, model library and catalog tabs, upscale dialog and normal exit. It uses synthetic text and skips actual renders. Neither check opens the machine's media catalog, invokes system file pickers, downloads files, uses external services, captures screenshots or sends global input.
 
 ## Optional cancellation check
 

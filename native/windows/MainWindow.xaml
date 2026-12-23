@@ -1,5 +1,5 @@
 <Window xmlns:local="clr-namespace:TrinityNative" x:Class="TrinityNative.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Trinity   ·   Windows v3.3.4" Icon="{StaticResource Brand}" Width="1400" Height="910" MinWidth="895" MinHeight="625"
+    Title="Trinity   ·   Windows v3.4.0" Icon="{StaticResource Brand}" Width="1400" Height="910" MinWidth="895" MinHeight="625"
     Background="{StaticResource Bg}" Foreground="{StaticResource Fg}" FontFamily="{StaticResource StudioText}" FontSize="14" TextOptions.TextFormattingMode="Display"
     WindowStartupLocation="CenterScreen" UseLayoutRounding="True" Loaded="OnOpen" PreviewKeyDown="Keys" Closing="OnClose">
     <Window.Resources>
@@ -63,7 +63,7 @@
                     <Image Source="{StaticResource Brand}" Width="33" Height="29"/>
                     <TextBlock Text="T R I N I T Y" AutomationProperties.Name="Trinity" FontFamily="Consolas" FontSize="21" FontWeight="Bold" Margin="10,0,12,0" VerticalAlignment="Center"/>
                     <Border x:Name="Badge" Background="#162B46" Padding="7,3" CornerRadius="4" VerticalAlignment="Center">
-                        <TextBlock x:Name="ReleaseBadge" Text="v3.3.4" Foreground="{StaticResource Ice}" FontSize="11" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="ReleaseBadge" Text="v3.4.0" Foreground="{StaticResource Ice}" FontSize="11" FontWeight="SemiBold"/>
                     </Border>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
@@ -395,11 +395,26 @@
                                                 <Image Source="{StaticResource Brand}" Height="65" Width="76" Margin="0,0,0,3"/>
                                             </Grid>
                                         </Viewbox>
+                                        <StackPanel x:Name="IdeaNumber" Orientation="Horizontal" Margin="0,11,0,0" HorizontalAlignment="Center" Visibility="Collapsed">
+                                            <Rectangle Height="1" Width="28" Fill="#795BACE8" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="IdeaPosition" Margin="10,0" FontFamily="{StaticResource StudioMono}" FontSize="11" Foreground="{StaticResource Ice}"/>
+                                            <Rectangle Height="1" Width="28" Fill="#795BACE8" VerticalAlignment="Center"/>
+                                        </StackPanel>
                                         <TextBlock x:Name="Welcome" FontFamily="{StaticResource StudioDisplay}" FontSize="25" FontWeight="SemiBold" Text="Start with an idea"
                                                    TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,6"/>
-                                        <TextBlock x:Name="Invitation" TextAlignment="Center" TextWrapping="Wrap" Foreground="#D7EBFF" LineHeight="20"/>
-                                        <Button x:Name="CanvasAction" Click="Example" Content="Try an example" Foreground="{StaticResource Ice}"
-                                                Margin="0,17,0,0" Padding="19,8" Background="{StaticResource Selected}" BorderBrush="#3F86BE" FontSize="14" HorizontalAlignment="Center"/>
+                                        <TextBlock x:Name="Invitation" TextAlignment="Center" TextWrapping="Wrap" Foreground="#D7EBFF" LineHeight="20" AutomationProperties.LiveSetting="Polite"/>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,17,0,0" KeyDown="IdeaKeys">
+                                            <Button x:Name="PreviousIdea" Click="BrowseIdeas" Width="38" Padding="0" Margin="0,0,9,0"
+                                                    ToolTip="Preview previous example" AutomationProperties.Name="Previous example" Background="#BE0B1F3E">
+                                                <Path Stroke="{StaticResource Ice}" StrokeThickness="1.7" Data="M9,1 L3,7 9,13"/>
+                                            </Button>
+                                            <Button x:Name="CanvasAction" Click="Example" Content="Try an example" Foreground="{StaticResource Ice}"
+                                                    MinWidth="146" Padding="14,8" Background="{StaticResource Selected}" BorderBrush="#3F86BE" FontSize="14"/>
+                                            <Button x:Name="NextIdea" Click="BrowseIdeas" Width="38" Padding="0" Margin="9,0,0,0"
+                                                    ToolTip="Preview next example" AutomationProperties.Name="Next example" Background="#BE0B1F3E">
+                                                <Path Stroke="{StaticResource Ice}" StrokeThickness="1.7" Data="M3,1 L9,7 3,13"/>
+                                            </Button>
+                                        </StackPanel>
                                     </StackPanel>
                                 </Border>
                             </Grid>

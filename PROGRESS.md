@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current tested candidate is v3.3.4 after 26 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
+The current tested candidate is v3.4.0 after 27 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
 
 ## Review before the first design
 
@@ -22,7 +22,7 @@ Preserve existing workflows and file formats, local labels, favorites, models an
 
 ## Next ideas
 
-Give beginners a way to preview several ideas before replacing a prompt and update the illustrated release guides.
+Complete clean installation, archive, regression and privacy checks. Keep v2 available for rollback until personal library and device compatibility are confirmed.
 
 ## Preflight and short plan
 
@@ -184,3 +184,7 @@ Created 28 PNG files and filtered to 27. Checked sampled pixels, sorted order, r
 ## v3.3.4 · Check local tools from the studio
 
 Tested missing components, video only, no selected model, a full setup, a failed read, retry, F6, search, dismissal during a check and late responses. The initial 877-pixel check caught the Refresh button crossing the right edge. Shortened the start label independently of engine ownership and passed at six widths. Inspected four setup states. Two packaged desktop launches found the isolated media tools and kept the draft. Normal close, active cancellation, offline tests, real video processing, Java, Companion and layout checks passed. Standard sandbox runs skip optional hard-link fixtures.
+
+## v3.4.0 · Preview four prompts on the blue Matrix canvas
+
+Read every preview at five sizes and checked the full navigation at thirteen sizes including 3440 × 1440. Verified backward and forward wraparound, the keyboard route, exact text, declined replacement and changing workflow. The packaged desktop browsed both ways, loaded the fern example, tested search, setup, invalid requests and two exit paths. The GPU generated two lighthouse images and an edit. The media suite produced camera and color results. Offline, Java, companion and desktop suites passed with optional hard-link cases skipped in the sandbox. Inspected the new canvas, compact controls and four illustrations. Checked the source packaging list against all 134 native files.

@@ -36,6 +36,10 @@ Only these files go into the Native source backup. Review every addition before 
 - examples/Trinity-Windows-v2.0.0-grade-proof-1360.png
 - examples/Trinity-Windows-v2.0.0-native-1360.png
 - examples/Trinity-Windows-v3.0.0-native-1360.png
+- examples/Trinity-Windows-v3.4.0-batch-1440.png
+- examples/Trinity-Windows-v3.4.0-frame-910.png
+- examples/Trinity-Windows-v3.4.0-grade-proof-1360.png
+- examples/Trinity-Windows-v3.4.0-native-1360.png
 - mobile/Build.ps1
 - mobile/Check-Web.cjs
 - mobile/Check.ps1

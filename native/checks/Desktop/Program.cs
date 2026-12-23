@@ -155,8 +155,14 @@ internal sealed partial class DesktopChecks(Process app)
         Require(Element(window, "ReleaseBadge").Current.Name == $"v{version}", "Incorrect release badge.");
         Require(Editor(window, "Prompt").Current.Value == "", "Expected a fresh, empty prompt.");
         Reject(window, "describe");
+        Click(window, "NextIdea");
+        Wait(() => Element(window, "Welcome").Current.Name == "Cosmic drift", "first example preview");
+        Click(window, "PreviousIdea");
+        Wait(() => Element(window, "Welcome").Current.Name == "Glass garden", "last example preview");
+        Require(Editor(window, "Prompt").Current.Value == "", "Preview changed the draft.");
         Click(window, "CanvasAction");
         Wait(() => Editor(window, "Prompt").Current.Value.Length > 0, "example prompt");
+        Require(Editor(window, "Prompt").Current.Value.Contains("fern"), "Expected the previewed prompt.");
         Enter(window, "Prompt", "A lighthouse at sunrise");
         Enter(window, "Seed", "1234");
 

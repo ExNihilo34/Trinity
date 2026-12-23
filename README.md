@@ -1,12 +1,12 @@
 # Trinity
 
-## Trinity Native v3.3.4 for Windows
+## Trinity Native v3.4.0 for Windows
 
-The [new native studio](native/README.md) runs generation, editing, camera moves and color grades directly on Windows. Its WPF desktop uses the local GPU and media tools without an embedded browser. Choose a batch of variations, compare edits, capture a video frame and save a reusable recipe.
+The [native studio](native/README.md) runs generation, editing, camera moves and color grades directly on Windows. Its WPF desktop uses the local GPU and media tools without an embedded browser. Preview a prompt, generate variations, compare edits and keep a reusable recipe. **Ctrl+K** finds a tool. **F6** checks your setup.
 
 [Build and setup](native/README.md#build-on-windows-11-x64) · [First picture](native/START%20HERE.md) · [Controls](native/windows/README.md) · [Verification](native/VERIFICATION.md)
 
-![Native studio with blue Matrix rain](native/examples/Trinity-Windows-v3.0.0-native-1360.png)
+![Native studio with blue Matrix rain](native/examples/Trinity-Windows-v3.4.0-native-1360.png)
 
 Native and Java have independent version numbers. The existing Java project remains at the repository root. The optional service routes in Native require an existing Java 2.81 installation. Native rendering works independently.
 

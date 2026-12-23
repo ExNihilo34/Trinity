@@ -146,3 +146,8 @@
 
 - Click the engine status, press F6 or search for setup to see which tools are present. Check again after adding files. This check does not download tools, load weights or start a render.
 - The status panel explains missing components and leads to Models. The compact Start 2.81 button keeps Refresh in reach on narrow screens.
+
+## v3.4.0
+
+- Read four starting ideas with the arrow buttons on Text to image. Use the keyboard's left and right arrows while focused there. Use this prompt puts the previewed words in the editor. A different existing prompt still requires confirmation.
+- Refined the canvas controls, prompt position indicator and first-picture guide. Replaced the old illustration links with four reviewed Windows screenshots from the test studio.

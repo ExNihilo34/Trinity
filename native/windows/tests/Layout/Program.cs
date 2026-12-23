@@ -300,6 +300,7 @@ internal static partial class Layout
         string? output=args.Length>0?args[0]:null;
         if(output!=null)Icon(app,output);
         if(args.Contains("--files")){TestFiles(client,output);return;}
+        if(args.Contains("--ideas")){TestNavigation(client,output);return;}
         TestComposition(client,output);
         TestDetailView(client,output);
         TestNavigation(client,output);

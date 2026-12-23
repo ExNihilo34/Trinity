@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using TrinityNative.Core;
 
-Console.WriteLine("TRINITY   /   Private companion   /   3.3.4");
+Console.WriteLine("TRINITY   /   Private companion   /   3.4.0");
 if(args.Length!=0 && !args.SequenceEqual(new[]{"--local-test"}))return 2;
 var testing=args.Length==1;
 try{

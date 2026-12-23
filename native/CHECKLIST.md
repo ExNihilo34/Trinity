@@ -4,6 +4,8 @@ This is the baseline inventory from the v2 application, source and guides. Evide
 
 ## Desktop
 
+- **Prompt examples** on the Text to image canvas. Check both arrows, keyboard wraparound, exact prompt insertion, declining a replacement and leaving the workflow. Confirm that previewing an idea never changes the prompt or starts a render.
+
 - **Native setup** via F6, engine status and tool search. Check missing tools, video only, missing selection, full setup, failed probes, late replies, recovery and closing without losing edits.
 
 - **Gallery inspection** includes filtered order, crossing page boundaries, rapid changes, missing files, pinned labels, closing while loading and returning to the selected picture.

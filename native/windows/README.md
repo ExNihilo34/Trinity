@@ -1,8 +1,10 @@
-# Trinity for Windows v3.3.4
+# Trinity for Windows v3.4.0
 
-Launch **Trinity-Windows-v3.3.4.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
+Launch **Trinity-Windows-v3.4.0.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
 
 ## Native studio
+
+On the empty **Text to image** canvas, **Try an example** fills the prompt directly. To read the choices first, click either arrow beside it. You can also tab to the button and press the left and right arrow keys. **Use this prompt** puts the displayed example in the editor. If you already have a different prompt, Trinity asks before replacing it. You decide when to generate.
 
 Click the engine status or press **F6** to check Native setup. The panel checks files for video, picture generation, the selected model and optional AI enlargement. **Found** means the files are present. Test a small render to check that they run on your PC. Use **Check again** after adding files or **Esc** to return to your draft.
 
