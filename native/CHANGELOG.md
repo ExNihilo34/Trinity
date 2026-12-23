@@ -34,3 +34,9 @@
 
 - The canvas labels identify the visible halves. Buttons at the ends of the slider now show the full result or original. The labels also follow the start and end of a camera move or a color grade.
 - Studio and Upscale share a cyan divider handle, keyboard controls and a clear full view without a divider. Move the slider with the arrow keys. Home and End show the two pictures and Space restores a fifty-fifty split.
+
+## v3.0.6
+
+- Files now keeps a visible warning and Retry button when the catalog cannot be opened. Browsing and safe copies stay available. Problems reading older Java stars leave the Native labels and stars editable.
+- Damaged, ambiguous or newer notes block edits before any rewrite. A save keeps the selected file open while publishing. Separate messages cover busy files and write permissions. The v2 note format is unchanged.
+- Rounded image tiles show a clear selection mark. The full-width blue Matrix empty view offers Add a copy or Clear filters as appropriate. The Files guide explains recovery.

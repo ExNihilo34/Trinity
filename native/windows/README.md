@@ -1,6 +1,6 @@
-# Trinity for Windows v3.0.5
+# Trinity for Windows v3.0.6
 
-Launch **Trinity-Windows-v3.0.5.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
+Launch **Trinity-Windows-v3.0.6.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
 
 ## Native studio
 
@@ -37,7 +37,13 @@ Filling a different aspect ratio crops the edges. **Fit whole picture** pads the
 - **Frame** opens an MP4 directly. Drag to seek or use the arrow keys. The position is a time, with arrow steps based on average frame duration. Variable frame rates can skip or repeat pictures. **Save and refine** keeps the full-size PNG and opens the editing workflow.
 - **Files** opens your local gallery. The render folder is `Trinity-v2.81.0\output` inside the selected installation. Rendering and previews stay local in Native. Temporary files can remain after a crash or forced shutdown. Keep credentials out of prompts.
 
-### Organize and copy
+### Files guide
+
+If a warning appears, you can keep browsing, saving copies and opening pictures or videos. Close other copies of Trinity and select **Retry**. A warning about Java favorites alone leaves Native labels and stars available.
+
+If Retry still fails, keep `%LOCALAPPDATA%\Trinity\media-library.json` in place. In File Explorer you can paste `%LOCALAPPDATA%\Trinity` in the address bar to find it. If you last edited labels in a newer version, open them there. Otherwise check whether your Windows account can read the file. If the file is damaged, use a known good backup of the catalog for recovery and keep the damaged version separate. Do not delete it to clear the warning. Your pictures and videos are stored separately.
+
+#### Organize and copy
 
 - Click the **star** to keep a favorite. Click **Label** or press **F2** for a friendly name and press Enter to apply. An empty label restores the filename. These changes only affect the local catalog in `%LOCALAPPDATA%\Trinity\media-library.json`. They leave the original filename and bytes alone.
 - **Add a copy** brings an existing local PNG, JPEG or MP4 into the current output folder. **Save a copy** exports the selected file under a new name. **Show in folder** selects the original in File Explorer. Copies never overwrite existing files. Files has no delete command.

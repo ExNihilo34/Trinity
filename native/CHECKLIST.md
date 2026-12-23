@@ -4,6 +4,8 @@ This is the baseline inventory from the v2 application, source and guides. Evide
 
 ## Desktop
 
+- **Library recovery** keeps media browsable when notes cannot be read, distinguishes Java and Native problems and retries in place. Verify damaged and newer entries, simultaneous saves, locked files and recovery without overwriting stored notes.
+
 - **Compare** includes image edits, camera start and end, color grades and enlargements. Check both full views, keyboard and pointer positioning, portrait gutters, unequal shapes and the visible pixels on both sides.
 
 - **Source checks** include private previews, draft recovery, unsupported formats, damaged and missing files, cancelling and dropping one file at a time. Check both native formats and the additional service types.

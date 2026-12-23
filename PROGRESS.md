@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current tested candidate is v3.0.5 after 6 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
+The current tested candidate is v3.0.6 after 7 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
 
 ## Review before the first design
 
@@ -22,7 +22,7 @@ Preserve existing workflows and file formats, local labels, favorites, models an
 
 ## Next ideas
 
-Protect labels and favorites from incompatible or damaged catalogs. Then handle interrupted downloads, review compact navigation and give the canvas more room.
+Protect same-name media across installations and keep label drafts while filtering. Recheck download recovery and the laptop and ultrawide editor.
 
 ## Preflight and short plan
 
@@ -72,3 +72,9 @@ Used Microsoft guidance on [Windows type](https://learn.microsoft.com/en-us/wind
 The first test used the wrong WPF command names. The next measured a collapsed original at zero. Fixed the test to use the documented commands and keep the full pointer path constant. Verified 101 positions, both buttons, Space, arrow and endpoint commands, real displayed colors at 0%, 50% and 100%, and labels over portrait and mismatched images. Inspected both endpoints, compact and ultrawide comparisons, AI edits, camera and grade previews, plus both enlargement layouts. No physical mouse drag or assistive device was used. Passed offline tests, desktop launch and cancellation, GPU render and edit, video, companion and Java jobs. Windows link fixtures remain limited.
 
 Consulted Microsoft's [slider guidelines](https://learn.microsoft.com/en-us/windows/apps/design/controls/slider), [WPF control and commands](https://learn.microsoft.com/en-us/dotnet/api/system.windows.controls.slider?view=windowsdesktop-10.0) and the W3C [slider keyboard conventions](https://www.w3.org/WAI/ARIA/apg/patterns/slider/).
+
+## v3.0.6 · Keep the gallery usable when notes cannot be read
+
+Verified bad and duplicate fields, missing and unknown data, invalid text, locked writers, blocked publication, stale windows, clean retry, a read-only catalog and an older v2 note with Unicode. Windows sometimes reports a sharing failure as access denied, so the message covers both. The offscreen recovery test first measured an empty preview after Retry. It now calls the same decoder as a real selection and verifies a frozen picture from disk while the catalog remains invalid. Checked persistent warnings, Retry after restoration with preserved selection and search, and inspected gallery, video, label, no results and recovery screenshots. Checked both older public media examples and both synthetic catalogs for byte-level preservation. Client, desktop, native media, Java and companion checks passed. The OS link fixtures remain unavailable. Same-name files with identical size and timestamps in separate installations need stronger identity checks.
+
+Used Microsoft guidance on [duplicate properties](https://learn.microsoft.com/en-us/dotnet/api/system.text.json.jsonserializeroptions.allowduplicateproperties?view=net-10.0), [unknown fields](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/missing-members), [required parameters](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/required-properties) and [nullable values](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/nullable-annotations).

@@ -1,14 +1,16 @@
 using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
 using TrinityNative.Core;
 
 static void Check(bool ok, string name)
 {
     if (!ok) throw new InvalidOperationException(name);
 }
-static void Rejected(Action action, string name)
+static TrinityException Rejected(Action action, string name)
 {
     try { action(); }
-    catch (TrinityException) { return; }
+    catch (TrinityException ex) { return ex; }
     throw new InvalidOperationException(name);
 }
 
@@ -79,6 +81,11 @@ try
     Rejected(() => library.Validate(photo with { FullPath = previous }), "wrong release");
     Rejected(() => library.Update(photo, true, new string('a', 121)), "long label");
     Rejected(() => library.Update(photo, true, "two\nlines"), "multiline label");
+    Rejected(() => library.Update(photo, true, null!), "missing label");
+    Rejected(() => library.Update(photo, true, "\uD800"), "unpaired surrogate cannot silently change on disk");
+    Rejected(() => library.Update(photo with { ModifiedUtc = DateTime.SpecifyKind(photo.ModifiedUtc, DateTimeKind.Unspecified) },
+        true, "Invalid date"), "require UTC even when ticks are identical");
+    Check(!File.Exists(metadata), "invalid edits leave the catalog absent");
 
     var favorite = library.Update(photo, true, "  Night sky  ");
     Check(favorite.Label == "Night sky" && favorite.Title == "Night sky" && favorite.Favorite, "friendly label");
@@ -92,6 +99,96 @@ try
     Check(!Directory.EnumerateFiles(Path.GetDirectoryName(metadata)!, "*.tmp").Any(), "no leftover temp files");
     Check(File.ReadAllText(picture) == "synthetic fixture" && File.GetLastWriteTimeUtc(picture) == photo.ModifiedUtc,
           "original preserved");
+
+    // A single malformed row must never disappear in an unrelated save. Include
+    // a real, otherwise valid favorite to catch partial reads and partial repairs.
+    var catalog = File.ReadAllText(metadata);
+    var video = items.Single(f => f.Video);
+    var row = JsonSerializer.Serialize(new { photo.Size, photo.ModifiedUtc, Favorite = true, Label = "Night sky" });
+    string WithEntry(string key, string value) => catalog[..^1] + ",\"" + key + "\":" + value + "}";
+    string BadRow(string value) => WithEntry("1.0.0/offline.png", value);
+    void RejectCatalog(byte[] data, string reason)
+    {
+        File.WriteAllBytes(metadata, data);
+        var timestamp = File.GetLastWriteTimeUtc(metadata);
+        var scan = library.ScanWithStatus();
+        Check(scan.SkippedNativeCatalog && scan.Files.Count == items.Count &&
+              scan.Files.All(f => !f.Favorite && f.Label == ""), "ignore entire damaged catalog: " + reason);
+        Rejected(() => otherWindow.Update(video, true, "Do not write"), "refuse catalog rewrite: " + reason);
+        Check(File.ReadAllBytes(metadata).SequenceEqual(data) && File.GetLastWriteTimeUtc(metadata) == timestamp,
+            "damaged bytes and timestamp preserved: " + reason);
+    }
+    foreach (var (reason, text) in new (string, string)[] {
+        ("empty", ""), ("null root", "null"), ("wrong root", "[]"), ("trailing data", catalog + "{}"),
+        ("duplicate ID", WithEntry(photo.Id, row)),
+        ("escaped duplicate ID", WithEntry(photo.Id.Replace("/", @"\u002f"), row)),
+        ("duplicate field", BadRow(row[..^1] + ",\"Label\":\"Other\"}")),
+        ("escaped duplicate field", BadRow(row[..^1] + ""","Lab\u0065l":"Other"}""")),
+        ("future field", BadRow(row[..^1] + ",\"Rating\":3}")),
+        ("null note", BadRow("null")), ("empty note", BadRow("{}")),
+        ("missing size", BadRow(JsonSerializer.Serialize(new { photo.ModifiedUtc, Favorite = true, Label = "" }))),
+        ("missing date", BadRow(JsonSerializer.Serialize(new { photo.Size, Favorite = true, Label = "" }))),
+        ("missing star", BadRow(JsonSerializer.Serialize(new { photo.Size, photo.ModifiedUtc, Label = "Text" }))),
+        ("missing label", BadRow(JsonSerializer.Serialize(new { photo.Size, photo.ModifiedUtc, Favorite = true }))),
+        ("null label", BadRow(row.Replace("\"Night sky\"", "null"))),
+        ("control character", BadRow(row.Replace("Night sky", @"two\nlines"))),
+        ("invalid Unicode", BadRow(row.Replace("Night sky", @"\uD800"))),
+        ("long label", BadRow(row.Replace("Night sky", new string('a', 121)))),
+        ("nonpositive size", BadRow(JsonSerializer.Serialize(new { Size = 0, photo.ModifiedUtc, Favorite = true, Label = "" }))),
+        ("ambiguous time", BadRow(JsonSerializer.Serialize(new { photo.Size, ModifiedUtc = "2024-01-01", Favorite = true, Label = "" }))),
+        ("wrong star type", BadRow(row.Replace("true", "1"))),
+        ("invalid release", WithEntry("v1.0.0/file.png", row)), ("unknown media", WithEntry("1.0.0/file.txt", row)),
+        ("nested path", WithEntry("1.0.0/dir/file.png", row)), ("relative path", WithEntry(@"1.0.0/..\\file.png", row)),
+        ("missing release", WithEntry("file.png", row)), ("invalid ID", WithEntry(@"1.0.0/\uD800.png", row))
+    }) RejectCatalog(Encoding.UTF8.GetBytes(text), reason);
+    RejectCatalog([0xff, 0xfe], "invalid UTF-8");
+    RejectCatalog(new byte[8 * 1024 * 1024 + 1], "too large");
+
+    const string offlineId = "1.0.0/été 🌙.JPEG";
+    File.WriteAllText(metadata, WithEntry(offlineId, row), Encoding.UTF8);
+    Check(!library.ScanWithStatus().SkippedNativeCatalog && library.Scan().Contains(favorite), "valid v2 and offline notes");
+    var validBefore = File.ReadAllBytes(metadata);
+    void BusySave(string reason)
+    {
+        var error = Rejected(() => otherWindow.Update(video, true, "Later"), reason);
+        Check(error.Message.Contains("busy", StringComparison.OrdinalIgnoreCase), "clear busy message: " + reason);
+    }
+    using (var held = File.Open(metadata + ".lock", FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        BusySave("second writer blocked");
+    using (var held = File.Open(metadata, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+    {
+        Check(library.ScanWithStatus().SkippedNativeCatalog, "busy catalog warning");
+        BusySave("catalog unavailable");
+    }
+    if (OperatingSystem.IsWindows())
+    {
+        using (var held = File.Open(metadata, FileMode.Open, FileAccess.Read, FileShare.Read))
+            BusySave("blocked atomic replacement");
+        var originalAttributes = File.GetAttributes(metadata);
+        try
+        {
+            File.SetAttributes(metadata, originalAttributes | FileAttributes.ReadOnly);
+            var denied = Rejected(() => otherWindow.Update(video, true, "Later"), "read-only metadata");
+            Check(denied.Message.Contains("permission", StringComparison.OrdinalIgnoreCase), "clear permission message");
+        }
+        finally { File.SetAttributes(metadata, originalAttributes); }
+        using var writer = File.Open(clip, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+        Rejected(() => otherWindow.Update(video, true, "Later"), "cannot label a source already open for writing");
+    }
+    Check(File.ReadAllBytes(metadata).SequenceEqual(validBefore) &&
+          !Directory.EnumerateFiles(Path.GetDirectoryName(metadata)!, "*.tmp").Any(), "failed saves preserve bytes and clean pending writes");
+    var noted = otherWindow.Update(video, false, "Clip 🎞️");
+    Check(library.Scan().Contains(noted) && library.Scan().Contains(favorite), "retry merges edits to separate items");
+    using (var saved = JsonDocument.Parse(File.ReadAllBytes(metadata)))
+    {
+        var offline = saved.RootElement.GetProperty(offlineId);
+        Check(offline.GetProperty("Label").GetString() == "Night sky" &&
+              offline.EnumerateObject().Count() == 4, "preserve offline notes and v2 row shape");
+    }
+    using (var exclusive = File.Open(clip, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+    Check(otherWindow.Update(noted, false, "") == video, "remove only the new note");
+    Console.WriteLine("Passed strict Native catalog, blocked writes, retries and compatibility with v2 notes.");
+
     Check(library.Update(favorite, false, "") == photo && library.Scan().Contains(photo), "clear metadata");
     Rejected(() => otherWindow.Update(favorite, true, "Old label"), "stale window cannot restore cleared notes");
     library.Update(photo, true, "Before");

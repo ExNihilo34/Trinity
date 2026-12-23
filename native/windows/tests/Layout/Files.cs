@@ -13,7 +13,8 @@ internal static partial class Layout
             root.Measure(new Size(width,height));root.Arrange(new Rect(0,0,width,height));root.UpdateLayout();
             Check(!w.IsLoaded && !w.IsVisible,"Files check remains offscreen");
             foreach(var element in new FrameworkElement[]{w.Query,w.Kind,w.Release,w.Sort,w.Favorites,w.Gallery,w.Refresh,w.Add,w.DoneButton,
-                w.Picture,w.Edit,w.Animate,w.Restyle,w.Upscale,w.Export,w.RevealButton,w.Star,w.JavaNote,w.LabelButton,w.LabelText,w.Notice}){
+                w.Picture,w.Edit,w.Animate,w.Restyle,w.Upscale,w.Export,w.RevealButton,w.Star,w.JavaNote,w.LabelButton,w.LabelText,w.Notice,
+                w.CatalogWarning,w.Empty,w.FirstCopy}){
                 if(element.Visibility==Visibility.Collapsed ||
                     element==w.LabelText && w.LabelEditor.Visibility==Visibility.Collapsed ||
                     w.Details.Visibility==Visibility.Collapsed && element.IsDescendantOf(w.Details))continue;
@@ -32,6 +33,54 @@ internal static partial class Layout
             if(width<1600)SaveScreen(root,width,height,"files-"+state,output);
         }
     }
+    static void TestCatalogWarning(FilesWindow window,MediaLibrary library,string metadata,string photo,
+        BitmapSource image,string? output)
+    {
+        byte[] saved=File.ReadAllBytes(metadata);
+        File.WriteAllText(metadata,"{");
+        window.DisplayScan(library.ScanWithStatus(),photo,true);
+        Check(window.CatalogWarning.Visibility==Visibility.Visible && !window.Star.IsEnabled &&
+            !window.LabelButton.IsEnabled && window.Edit.IsEnabled && window.Refresh.IsEnabled,
+            "catalog problems disable only unsafe changes");
+        window.Query.Text="png";
+        Click(window.Star);
+        Click(window.LabelButton);
+        Check(window.LabelEditor.Visibility==Visibility.Collapsed && window.CatalogReason.Text.Contains("Native") &&
+            File.ReadAllText(metadata)=="{","filtering and shortcuts cannot dismiss or overwrite broken notes");
+        foreach(FilesWindow.Tile tile in window.Gallery.Items)tile.Thumbnail=image;
+        window.Picture.Source=image;
+        window.PreviewHint.Text="";
+        DrawFiles(window,"protected",output);
+        async Task Retry()
+        {
+            Click(window.RetryNotes);
+            using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            while(!window.Refresh.IsEnabled) await Task.Delay(10,timeout.Token);
+        }
+        Pump(Retry);
+        Check(window.CatalogReason.Text.Contains("media-library.json") && File.ReadAllText(metadata)=="{",
+            "persistent issue shows recovery guidance without rewriting metadata");
+        Pump(window.LoadSelectedPreview);
+        Check(window.Picture.Source is BitmapSource {IsFrozen:true} && window.PreviewHint.Text=="",
+            "decode the selected PNG from disk while notes remain unavailable");
+        foreach(FilesWindow.Tile tile in window.Gallery.Items)tile.Thumbnail=image;
+        DrawFiles(window,"recovery",output);
+        File.WriteAllBytes(metadata,saved);
+        Pump(Retry);
+        Check(window.Star.IsEnabled && window.LabelButton.IsEnabled && window.CatalogWarning.Visibility==Visibility.Collapsed &&
+            window.Selected is {Favorite:true,Label:"Northern lights"} && window.Query.Text=="png",
+            "retry reloads restored notes and preserves filter and selection");
+        var scan=library.ScanWithStatus();
+        window.DisplayScan(scan with {SkippedJavaCatalogs=1},photo,true);
+        Check(window.CatalogWarning.Visibility==Visibility.Visible && window.CatalogReason.Text.Contains("Java") &&
+            window.Star.IsEnabled && window.LabelButton.IsEnabled,"Java problems leave Native labels available");
+        window.Query.Text="nothing here";
+        DrawFiles(window,"java-missing",output);
+        Check(window.Reset.IsEnabled && window.CatalogWarning.Visibility==Visibility.Visible,
+            "empty search keeps catalog warning");
+        Click(window.Reset);
+        window.DisplayScan(scan,photo,true);
+    }
     static void TestFiles(TrinityClient client,string? output){
         var root=Directory.CreateTempSubdirectory("trinity-files-");
         try{
@@ -42,6 +91,9 @@ internal static partial class Layout
             windows.Display(library.Scan());
             Check(windows.Empty.Visibility==Visibility.Visible,"empty folder state");
             DrawFiles(windows,"empty",output);
+            Check(windows.FirstCopy.Visibility==Visibility.Visible && windows.FirstCopy.IsEnabled &&
+                windows.Inspector.Visibility==Visibility.Collapsed && Grid.GetColumnSpan(windows.MediaPane)==3,
+                "an empty library offers import without a redundant inspector");
             Directory.CreateDirectory(Path.Combine(root.FullName,"Trinity-v2.81.0"));
             string folder=library.EnsureOutputFolder();
             string previous=Directory.CreateDirectory(Path.Combine(root.FullName,"Trinity-v1.0.0","output")).FullName;
@@ -103,6 +155,7 @@ internal static partial class Layout
             Check(windows.Gallery.Items.Count==0,"require every search word on the same file");
             windows.Query.Text="no match";
             Check(windows.Details.Visibility==Visibility.Collapsed && windows.Reset.Visibility==Visibility.Visible,"zero results");
+            DrawFiles(windows,"no-results",output);
             Click(windows.Reset);
             windows.Kind.SelectedIndex=2;
             Check(windows.Selected==clip && windows.Edit.Visibility==Visibility.Collapsed && windows.Animate.Visibility==Visibility.Collapsed &&
@@ -118,10 +171,11 @@ internal static partial class Layout
             foreach(FilesWindow.Tile tile in windows.Gallery.Items)tile.Thumbnail=tile.File.Video?other:picture;
             windows.Picture.Source=picture;windows.PreviewHint.Text="";
             DrawFiles(windows,"gallery",output);
+            TestCatalogWarning(windows,library,Path.Combine(root.FullName,"test.json"),original,picture,output);
             var javaStars=Path.Combine(Path.GetDirectoryName(folder)!,"library-stars.json");
             const string catalog="""{"version":1,"ids":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}""";
             File.WriteAllText(javaStars,catalog);
-            windows.Display(library.Scan(),original,true);
+            windows.DisplayScan(library.ScanWithStatus(),original,true);
             windows.Favorites.IsChecked=true;
             Check(windows.Selected is { Favorite:true, JavaFavorite:true } && windows.Gallery.Items.Count==1 &&
                   ((FilesWindow.Tile)windows.Gallery.SelectedItem).Star.Contains("Both") &&

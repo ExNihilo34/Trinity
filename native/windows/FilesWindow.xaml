@@ -1,6 +1,6 @@
 <Window xmlns:local="clr-namespace:TrinityNative" x:Class="TrinityNative.FilesWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="Files   ·   Trinity" Icon="{StaticResource Brand}" Width="1240" Height="825" MinWidth="860" MinHeight="560"
-    Background="{StaticResource Bg}" Foreground="{StaticResource Fg}" FontFamily="Segoe UI" FontSize="14"
+    Background="{StaticResource Bg}" Foreground="{StaticResource Fg}" FontFamily="{StaticResource StudioText}" FontSize="14"
     WindowStartupLocation="CenterOwner" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
     Loaded="Opened" Closing="ClosingFiles" Closed="ClosedFiles" PreviewKeyDown="Keys">
     <Window.Resources>
@@ -12,14 +12,23 @@
             <Setter Property="AutomationProperties.ItemStatus" Value="{Binding FavoriteStatus}"/>
             <Setter Property="Template"><Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">
-                    <Border x:Name="Card" Background="{StaticResource Side}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10" Padding="6">
-                        <ContentPresenter/>
+                    <Border x:Name="Card" Background="{StaticResource PanelDepth}" BorderBrush="{StaticResource PanelLine}" BorderThickness="1" CornerRadius="12" Padding="6">
+                        <Grid>
+                            <ContentPresenter/>
+                            <Border x:Name="Check" Width="21" Height="21" CornerRadius="11" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                    Background="{StaticResource Ice}" BorderBrush="#EDFAFF" BorderThickness="1" Margin="0,79,6,0"
+                                    Visibility="Collapsed" IsHitTestVisible="False">
+                                <Path Stroke="#04162F" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round" Data="M4.5,10 L8,13.5 L14.5,6"/>
+                            </Border>
+                        </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource Soft}"/></Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Card" Property="Background" Value="{StaticResource Selected}"/>
                             <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource Ice}"/>
+                            <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Card" Property="BorderBrush" Value="White"/></Trigger>
                     </ControlTemplate.Triggers>
@@ -29,19 +38,28 @@
     </Window.Resources>
     <Grid Margin="20,15,20,12" Background="{StaticResource Bg}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <local:MatrixRain Opacity=".74" Margin="0,0,0,2"/>
-        <DockPanel Margin="0,0,0,14">
+        <local:MatrixRain Opacity=".8" Margin="0,0,0,2">
+            <local:MatrixRain.OpacityMask>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                    <GradientStop Color="Transparent" Offset=".16"/><GradientStop Color="Black" Offset=".39"/>
+                    <GradientStop Color="Black" Offset=".56"/><GradientStop Color="Transparent" Offset=".8"/>
+                </LinearGradientBrush>
+            </local:MatrixRain.OpacityMask>
+        </local:MatrixRain>
+        <DockPanel Margin="0,0,0,13" Height="40">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button Click="AddCopy" x:Name="Add" Content="Add a copy…" Foreground="{StaticResource Ice}" Margin="0,0,8,0" ToolTip="Copy an existing PNG, JPEG or MP4 into Files"/>
+                <Button Click="AddCopy" x:Name="Add" AutomationProperties.Name="Add a copy" Foreground="{StaticResource Ice}" Margin="0,0,8,0" ToolTip="Copy an existing PNG, JPEG or MP4 into Files">
+                    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Symbol}" Text="&#xE710;" Width="15" FontSize="13"/><TextBlock Text="Add a copy…"/></StackPanel>
+                </Button>
                 <Button Click="RefreshFiles" x:Name="Refresh" ToolTip="Check for new files   ·   F5" Style="{StaticResource Bare}" Margin="0,0,8,0">
                     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Symbol}" Text="&#xE72C;"/><TextBlock Text="Refresh"/></StackPanel>
                 </Button>
                 <Button x:Name="DoneButton" Click="Done" Content="Done" MinWidth="78" ToolTip="Return to the studio   ·   Esc"/>
             </StackPanel>
             <Image Source="{StaticResource Brand}" Width="31" Height="29" Margin="0,0,12,0"/>
-            <TextBlock Text="Files" FontWeight="SemiBold" FontSize="25" VerticalAlignment="Center" Margin="0,0,16,0"/>
+            <TextBlock Text="Files" FontFamily="{StaticResource StudioDisplay}" FontWeight="SemiBold" FontSize="24" VerticalAlignment="Center" Margin="0,0,16,0"/>
             <TextBlock x:Name="Totals" FontSize="13" Foreground="{StaticResource Soft}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
         </DockPanel>
         <Grid x:Name="Filters" Grid.Row="1" Margin="0,0,0,15">
@@ -62,9 +80,19 @@
             <CheckBox x:Name="Favorites" Grid.Column="4" Content="Favorites" VerticalAlignment="Center" Margin="6,0,0,0" Checked="FilterChanged" Unchecked="FilterChanged"
                       ToolTip="Show Native and Java favorites. You can change Native stars here."/>
         </Grid>
-        <Grid Grid.Row="2">
+        <Border Grid.Row="2" x:Name="CatalogWarning" Visibility="Collapsed" Margin="0,0,0,12" Background="#231E22" BorderBrush="#846037"
+                CornerRadius="9" BorderThickness="1" Padding="10,7">
+            <DockPanel>
+                <TextBlock Style="{StaticResource Symbol}" Text="&#xE7BA;" Foreground="{StaticResource Warn}"/>
+                <Button x:Name="RetryNotes" DockPanel.Dock="Right" Click="RefreshFiles" Style="{StaticResource Bare}" Foreground="{StaticResource Warn}"
+                        Content="Retry" Margin="12,0,0,0" IsEnabled="{Binding IsEnabled,ElementName=Refresh}"/>
+                <TextBlock x:Name="CatalogReason" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="13"
+                           VerticalAlignment="Center" Foreground="#FFDEA8" AutomationProperties.LiveSetting="Assertive"/>
+            </DockPanel>
+        </Border>
+        <Grid Grid.Row="3">
             <Grid.ColumnDefinitions><ColumnDefinition Width="57*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="43*" MinWidth="345"/></Grid.ColumnDefinitions>
-            <Grid>
+            <Grid x:Name="MediaPane" Grid.ColumnSpan="3">
                 <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <ListBox x:Name="Gallery" Background="Transparent" BorderThickness="0" Padding="0" Tag="165" ItemContainerStyle="{StaticResource Tile}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
@@ -85,7 +113,9 @@
                                             </Style>
                                         </TextBlock.Style>
                                     </TextBlock>
-                                    <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                    <Border CornerRadius="7" RenderOptions.BitmapScalingMode="HighQuality">
+                                        <Border.Background><ImageBrush ImageSource="{Binding Thumbnail}" Stretch="UniformToFill"/></Border.Background>
+                                    </Border>
                                     <Border VerticalAlignment="Top" HorizontalAlignment="Left" Margin="5" Padding="6,2" Background="#DC051427" CornerRadius="5">
                                         <TextBlock Text="{Binding Format}" Foreground="{StaticResource Fg}" FontSize="10.5" FontWeight="SemiBold"/>
                                     </Border>
@@ -107,18 +137,35 @@
                         </StackPanel>
                     </DataTemplate></ListBox.ItemTemplate>
                 </ListBox>
-                <StackPanel x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="18">
-                    <TextBlock x:Name="EmptyTitle" Text="Looking for files…" TextAlignment="Center" FontSize="20" FontWeight="SemiBold"/>
-                    <TextBlock x:Name="EmptyHint" Style="{StaticResource Hint}" Margin="0,6,0,14" TextAlignment="Center" MaxWidth="310"/>
-                    <Button x:Name="Reset" Content="Clear filters" Click="ResetFilters" Visibility="Collapsed" HorizontalAlignment="Center"/>
-                </StackPanel>
+                <Border x:Name="Empty" BorderThickness="1" BorderBrush="{StaticResource PanelLine}" CornerRadius="16">
+                    <Border.Background>
+                        <RadialGradientBrush Center=".5,.4" GradientOrigin=".5,.4" RadiusX=".62" RadiusY=".9">
+                            <GradientStop Color="#0A284D" Offset="0"/><GradientStop Color="#05152E" Offset=".52"/>
+                            <GradientStop Color="#030A18" Offset="1"/>
+                        </RadialGradientBrush>
+                    </Border.Background>
+                    <Grid Margin="10">
+                        <local:MatrixRain Opacity=".6"/>
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Border Background="#DB102F53" Width="61" Height="58" CornerRadius="18" BorderBrush="#42729F" BorderThickness="1" Margin="0,0,0,14">
+                                <TextBlock x:Name="EmptyIcon" Style="{StaticResource Symbol}" FontSize="26" Width="28" Margin="0" HorizontalAlignment="Center"
+                                           Text="&#xE8B7;" Foreground="{StaticResource Ice}"/>
+                            </Border>
+                            <TextBlock x:Name="EmptyTitle" Text="Looking for files…" TextAlignment="Center" FontFamily="{StaticResource StudioDisplay}" FontSize="23" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="EmptyHint" Style="{StaticResource Hint}" Margin="0,6,0,17" FontSize="14" TextAlignment="Center" MaxWidth="380"/>
+                            <Button x:Name="Reset" Content="Clear filters" Click="ResetFilters" Style="{StaticResource Primary}" Visibility="Collapsed" HorizontalAlignment="Center"/>
+                            <Button x:Name="FirstCopy" Content="Add a copy…" Click="AddCopy" Style="{StaticResource Primary}" IsEnabled="{Binding IsEnabled,ElementName=Add}"
+                                    Visibility="Collapsed" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
                 <DockPanel Grid.Row="1" x:Name="Pager" Margin="0,7,10,0" Visibility="Collapsed">
                     <Button x:Name="Next" DockPanel.Dock="Right" Click="ChangePage" Content="Next" Width="78" Margin="6,0,0,0"/>
                     <Button x:Name="Previous" DockPanel.Dock="Right" Click="ChangePage" Content="Previous" Width="84"/>
                     <TextBlock x:Name="PageCount" VerticalAlignment="Center" Foreground="{StaticResource Soft}"/>
                 </DockPanel>
             </Grid>
-            <Border Grid.Column="2" Style="{StaticResource Panel}" Padding="13">
+            <Border x:Name="Inspector" Grid.Column="2" Style="{StaticResource Panel}" Padding="13" Visibility="Collapsed">
                 <Grid>
                     <TextBlock Text="Select a file to preview it here" Style="{StaticResource Hint}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <Grid x:Name="Details" Visibility="Collapsed" Background="{StaticResource Side}">
@@ -164,6 +211,6 @@
                 </Grid>
             </Border>
         </Grid>
-        <TextBlock Grid.Row="3" x:Name="Notice" Style="{StaticResource Hint}" Margin="0,12,0,0" AutomationProperties.LiveSetting="Polite"/>
+        <TextBlock Grid.Row="4" x:Name="Notice" Style="{StaticResource Hint}" Margin="0,12,0,0" AutomationProperties.LiveSetting="Polite"/>
     </Grid>
 </Window>

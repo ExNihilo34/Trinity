@@ -1,6 +1,7 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Microsoft.Win32.SafeHandles;
 
@@ -224,8 +225,7 @@ public sealed class MediaLibrary
                         var item = Inspect(file, version);
                         if (item.Size == 0) continue;
                         if (JavaStarred(item.Name, stars)) item = item with { JavaFavorite = true };
-                        if (notes.TryGetValue(item.Id, out var note) && note != null &&
-                            note.Matches(item) && ValidLabel(note.Label))
+                        if (notes.TryGetValue(item.Id, out var note) && note.Matches(item))
                             item = item with { Favorite = note.Favorite, Label = note.Label };
                         results.Add(item);
                     }
@@ -240,16 +240,39 @@ public sealed class MediaLibrary
 
     public void Validate(LibraryFile item)
     {
-        if (VersionNumber(item.Version) && Supported(item.Name) && item.Size > 0 &&
+        using var source = OpenValidated(item);
+    }
+
+    static bool Busy(IOException error) => (error.HResult & 0xffff) is 32 or 33;
+
+    SafeFileHandle OpenValidated(LibraryFile item)
+    {
+        if (ValidNoteId(item.Id) && item.Size > 0 && item.ModifiedUtc.Kind == DateTimeKind.Utc &&
             Path.Combine(root, Prefix + item.Version, "output", item.Name).Equals(item.FullPath, StringComparison.OrdinalIgnoreCase))
         {
+            SafeFileHandle? source = null;
             try
             {
                 CheckPath(item.FullPath);
-                var current = Inspect(item.FullPath, item.Version);
-                if (current.Size == item.Size && current.ModifiedUtc == item.ModifiedUtc) return;
+                source = File.OpenHandle(item.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                CheckHandle(source);
+                if (RandomAccess.GetLength(source) == item.Size && File.GetLastWriteTimeUtc(source) == item.ModifiedUtc)
+                {
+                    var verified = source;
+                    source = null; // The caller owns the same checked handle until the operation finishes.
+                    return verified;
+                }
+            }
+            catch (IOException ex) when (Busy(ex))
+            {
+                throw new TrinityException("Another program is using this file. Close it there, then refresh Files.");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                throw new TrinityException("Trinity cannot read this file. Check its permissions, then refresh Files.");
             }
             catch (Exception ex) when (Unavailable(ex)) { }
+            finally { source?.Dispose(); }
         }
         throw new TrinityException("This file changed or is unavailable. Refresh Files and choose it again.");
     }
@@ -258,36 +281,94 @@ public sealed class MediaLibrary
     {
         public bool Matches(LibraryFile file) => file.Size == Size && file.ModifiedUtc == ModifiedUtc;
     }
-    static bool ValidLabel(string label) => label is { Length: <= 120 } && !label.Any(char.IsControl) && !Protocol.Sensitive(label);
+    static bool ValidLabel(string label)
+    {
+        if (label is not { Length: <= 120 } || Protocol.Sensitive(label)) return false;
+        for (int i = 0; i < label.Length; i++)
+        {
+            if (char.IsControl(label[i])) return false;
+            if (!char.IsSurrogate(label[i])) continue;
+            if (!char.IsSurrogatePair(label, i)) return false;
+            i++;
+        }
+        return true;
+    }
+
+    // A save rewrites the whole catalog. Reject anything that could be silently
+    // discarded, defaulted or overwritten, including notes for files now offline.
+    static readonly JsonSerializerOptions CatalogOptions = new()
+    {
+        MaxDepth = 3,
+        AllowDuplicateProperties = false,
+        RespectNullableAnnotations = true,
+        RespectRequiredConstructorParameters = true,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
+    };
+    static readonly char[] InvalidNameChars = Path.GetInvalidFileNameChars();
+    static bool ValidNoteId(string id)
+    {
+        int split = id.IndexOf('/');
+        if (split <= 0 || !VersionNumber(id[..split])) return false;
+        var name = id[(split + 1)..];
+        return name.IndexOfAny(InvalidNameChars) < 0 && !name.Contains('\\') && Supported(name);
+    }
 
     Dictionary<string, Note> ReadNotes()
     {
         CheckPath(metadata);
-        if (!File.Exists(metadata)) return [];
-        using var file = new FileStream(metadata, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-        CheckHandle(file.SafeFileHandle);
-        if (file.Length > MaxCatalogBytes) throw new TrinityException("The library catalog is too large to open.");
-        return JsonSerializer.Deserialize<Dictionary<string, Note>>(file) ?? throw new JsonException();
+        // File.Exists also returns false on some access failures. Only a genuinely
+        // absent catalog may be treated as a new one.
+        FileStream file;
+        try { file = new FileStream(metadata, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete); }
+        catch (FileNotFoundException) { return []; }
+        catch (DirectoryNotFoundException) { return []; }
+        using (file)
+        {
+            CheckHandle(file.SafeFileHandle);
+            if (file.Length > MaxCatalogBytes) throw new TrinityException("The library catalog is too large to open.");
+            var notes = JsonSerializer.Deserialize<Dictionary<string, Note>>(file, CatalogOptions) ?? throw new JsonException();
+            foreach (var (id, note) in notes)
+                if (!ValidNoteId(id) || note == null || note.Size <= 0 ||
+                    note.ModifiedUtc.Kind != DateTimeKind.Utc || !ValidLabel(note.Label))
+                    throw new JsonException();
+            return notes;
+        }
     }
 
     public LibraryFile Update(LibraryFile item, bool favorite, string label)
     {
-        Validate(item);
-        label = label.Trim();
-        if (!ValidLabel(label))
+        using var source = OpenValidated(item);
+        var normalized = label?.Trim();
+        if (normalized == null || !ValidLabel(normalized))
             throw new TrinityException("Use a single line of up to 120 characters without private credentials.");
+        try { return SaveNote(item, favorite, normalized); }
+        catch (JsonException)
+        {
+            throw new TrinityException("Trinity cannot safely read the labels and favorites. Restore a compatible catalog and refresh Files. Nothing was overwritten.");
+        }
+        catch (IOException ex) when (Busy(ex))
+        {
+            throw new TrinityException("The library catalog is busy. Wait a moment and try saving again.");
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Windows can also report access denied when a reader forbids replacement.
+            throw new TrinityException("The library catalog may be busy or read-only. Close other editors and check write permissions, then try saving again.");
+        }
+    }
+
+    LibraryFile SaveNote(LibraryFile item, bool favorite, string label)
+    {
         CheckPath(metadata);
         Directory.CreateDirectory(Path.GetDirectoryName(metadata)!);
         // Serialize updates from multiple studio windows and replace only after a complete write.
         CheckPath(metadata + ".lock");
         using var held = new FileStream(metadata + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         CheckHandle(held.SafeFileHandle);
-        Dictionary<string, Note> notes;
-        try { notes = ReadNotes(); }
-        catch (JsonException) { throw new TrinityException("The library catalog is damaged. Your media files are unchanged."); }
+        var notes = ReadNotes();
         // A second open window may have changed the label while this one was editing a favorite, or vice versa.
         var current = notes.GetValueOrDefault(item.Id);
-        if (current != null && (!current.Matches(item) || !ValidLabel(current.Label))) current = null;
+        if (current != null && !current.Matches(item)) current = null;
         if (item.Favorite != (current?.Favorite ?? false) || item.Label != (current?.Label ?? ""))
             throw new TrinityException("The label or favorite changed in another window. Refresh Files, then try again.");
         if (favorite || label.Length != 0) notes[item.Id] = new(item.Size, item.ModifiedUtc, favorite, label);
@@ -300,7 +381,7 @@ public sealed class MediaLibrary
             using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 created = true;
-                JsonSerializer.Serialize(output, notes);
+                JsonSerializer.Serialize(output, notes, CatalogOptions);
                 if (output.Length > MaxCatalogBytes) throw new TrinityException("The library catalog is full.");
                 output.Flush(true);
             }

@@ -55,6 +55,7 @@ public partial class FilesWindow : Window
     bool updating=true,scanning;
     internal LibraryFile? Selected=>(Gallery.SelectedItem as Tile)?.File;
     bool Editing=>LabelEditor.Visibility==Visibility.Visible;
+    bool notesPaused;
     bool OfflineTest=>Application.Current is App {LayoutOnly:true};
     static Visibility Show(bool yes)=>yes?Visibility.Visible:Visibility.Collapsed;
 
@@ -96,11 +97,7 @@ public partial class FilesWindow : Window
         try{
             var scan=await Task.Run(()=>library.ScanWithStatus(token),token);
             if(token.IsCancellationRequested)return;
-            Display(scan.Files,select,reset);
-            if(scan.SkippedNativeCatalog)
-                Message("Native labels and favorites could not be read. Check the catalog and refresh. Your files are unchanged.",true);
-            else if(scan.SkippedJavaCatalogs>0)
-                Message("Some Java favorites could not be read. Refresh after closing the older studio. Your files are unchanged.",true);
+            DisplayScan(scan,select,reset);
         }catch(OperationCanceledException) when(token.IsCancellationRequested){}
         catch(Exception ex){
             EmptyTitle.Text="Could not open Files";
@@ -108,6 +105,24 @@ public partial class FilesWindow : Window
         }finally{
             scanning=false;Interactive(true);
         }
+    }
+
+    internal void DisplayScan(LibrarySnapshot scan,string? select=null,bool reset=false)
+    {
+        bool repeated=notesPaused && scan.SkippedNativeCatalog;
+        notesPaused=scan.SkippedNativeCatalog;
+        Star.IsEnabled=LabelButton.IsEnabled=!notesPaused;
+        bool java=scan.SkippedJavaCatalogs>0;
+        CatalogWarning.Visibility=Show(notesPaused || java);
+        CatalogReason.Text=(repeated,notesPaused,java) switch
+        {
+            (true,_,_)=>"Labels and favorites still unavailable. Keep media-library.json safe. See the Files guide for recovery steps.",
+            (_,true,true)=>"Labels and favorites unavailable. Close other copies of Trinity and retry. You can still browse your media.",
+            (_,true,_)=>"Native labels and favorites unavailable. Close other copies of Trinity and retry. You can still browse your media.",
+            (_,_,true)=>"Some Java favorites are unavailable. Close the older studio, then retry. Native favorites still work.",
+            _=>""
+        };
+        Display(scan.Files,select,reset);
     }
 
     internal void Display(IReadOnlyList<LibraryFile> list,string? select=null,bool reset=false){
@@ -176,13 +191,17 @@ public partial class FilesWindow : Window
         Next.IsEnabled=(page+1)*PageSize<matches.Count;
         PageCount.Text=$"Page {page+1} of {(matches.Count+PageSize-1)/PageSize}";
         Empty.Visibility=Show(tiles.Length==0);
+        Inspector.Visibility=Show(tiles.Length!=0);
+        Grid.SetColumnSpan(MediaPane,tiles.Length==0?3:1);
         EmptyTitle.Text=files.Count==0?"No saved files yet":"No matching files";
-        EmptyHint.Text=files.Count==0?"Choose Add a copy for an existing file, generate in Trinity, or use Save to Files in Upscale.":"Try another name, version or media type.";
+        EmptyHint.Text=files.Count==0?"Save a result in Trinity or bring in a picture or video. Your original stays where it is.":"Try a different name, date or media type.";
+        EmptyIcon.Text=files.Count==0?"\uE8B7":"\uE721";
+        FirstCopy.Visibility=Show(files.Count==0);
         Reset.Visibility=Show(files.Count>0);
         Gallery.ItemsSource=tiles;
         Details.Visibility=Show(tiles.Length!=0);
         LabelEditor.Visibility=Visibility.Collapsed;
-        Message("Browse saved results from this PC. Choose a file to continue in another tool.");
+        Message(tiles.Length==0?"Your pictures and videos stay on this PC.":"Browse saved results from this PC. Choose a file to continue in another tool.");
         if(tiles.Length==0)return;
         Gallery.SelectedIndex=index;
         Gallery.ScrollIntoView(tiles[index]);
@@ -235,7 +254,7 @@ public partial class FilesWindow : Window
         if(Selected is not LibraryFile item)return;
         FileTitle.Text=item.Title;FileTitle.ToolTip=item.Title;
         Star.Content=item.Favorite?"★":"☆";
-        string action=item.Favorite?"Remove from Native favorites":"Add to Native favorites";
+        string action=notesPaused?"Native favorites unavailable":item.Favorite?"Remove from Native favorites":"Add to Native favorites";
         Star.ToolTip=action+"   ·   Space in the gallery";
         System.Windows.Automation.AutomationProperties.SetName(Star,action);
         Star.Foreground=item.Favorite?Brushes.Gold:(Brush)FindResource("Soft");
@@ -248,7 +267,12 @@ public partial class FilesWindow : Window
         Message(item.Video?"Restyle the video, or enlarge a copy. The preview shows the first frame.":
             "Edit or animate this image, or enlarge a copy. Your original stays in place.");
         PreviewHint.Text="Loading preview…";
-        if(OfflineTest)return;
+        if(!OfflineTest)await LoadSelectedPreview();
+    }
+
+    internal async Task LoadSelectedPreview(){
+        if(Selected is not { } item)return;
+        Cancel(ref preview);
         preview=new();
         var ct=preview.Token;
         try{
@@ -272,7 +296,7 @@ public partial class FilesWindow : Window
     };
 
     void ToggleStar(object? sender,RoutedEventArgs? e){
-        if(Selected is not { } item)return;
+        if(notesPaused || Selected is not { } item)return;
         var draft=Editing?LabelText.Text:null;
         UpdateNote(item,!item.Favorite,item.Label);
         if(draft!=null && Selected?.FullPath==item.FullPath){
@@ -282,7 +306,7 @@ public partial class FilesWindow : Window
         }
     }
     void EditLabel(object? sender,RoutedEventArgs? e){
-        if(Selected is not { } item)return;
+        if(notesPaused || Selected is not { } item)return;
         LabelEditor.Visibility=Visibility.Visible;
         LabelText.Text=item.Label;
         LabelText.Focus();LabelText.SelectAll();
@@ -296,6 +320,7 @@ public partial class FilesWindow : Window
         if(Selected is { } item)UpdateNote(item,item.Favorite,LabelText.Text);
     }
     void UpdateNote(LibraryFile item,bool favorite,string label){
+        if(notesPaused)return;
         try{
             var updated=library.Update(item,favorite,label);
             files=files.Select(f=>f==item?updated:f).ToArray();
