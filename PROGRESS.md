@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current tested candidate is v3.0.10 after 11 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
+The current tested candidate is v3.1.0 after 12 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
 
 ## Review before the first design
 
@@ -22,7 +22,7 @@ Preserve existing workflows and file formats, local labels, favorites, models an
 
 ## Next ideas
 
-Refine the main workspace at ultrawide and laptop sizes, then improve progress and compact result actions.
+Make live progress and the next draft clear. Recover usable canvas space in laptop result views.
 
 ## Preflight and short plan
 
@@ -100,3 +100,9 @@ Used [Windows handle-based file operations](https://learn.microsoft.com/en-us/wi
 In a temporary library, selected and verified a generated 1.5 GB zero-filled test file in the native interface. Replaced it while keeping size, filename and modification time. The Verified badge cleared. Checked damaged headers, invalid selection, another file held open, missing and damaged descriptions, stale removal, retry, cancellation and interrupted publication. Inspected warnings, checked, selected and repair cards. The first repair design repeated the name, so it now appears once in a selectable field. Hard-link test passed on an approved rerun. Release, native studio, video, client, desktop startup and active cancellation, companion and Java tests passed. No real installed models were changed. Same-file edits that also preserve size and time still require another Verify.
 
 Used [Microsoft's inline warning guidance](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/infobar), [Windows file identity](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfileinformationbyhandleex) and [non-overwriting moves](https://learn.microsoft.com/en-us/dotnet/api/system.io.file.move?view=net-10.0).
+
+## v3.1.0 · A responsive blue Matrix studio
+
+The compact comparison test detected a two-pixel divider error after the layout changed. Fixed the rounding in the program and preserved the test tolerance. Checked the four workflow indicators and shortcuts, labels, examples, action bounds, prompt height and navigation width through 13 resizes from 877 × 578 to 3440 × 1440. Inspected laptop, mid-size and ultrawide canvas, source, camera and comparison views. Passed 320 rapid switches, video, local GPU, normal launch and close during an active render, client, Java and companion tests. WPF screenshot tests used 96 dpi. Other physical display scaling and a screen reader were not tested.
+
+Used Microsoft's [responsive design guidance](https://learn.microsoft.com/en-us/windows/apps/design/layout/screen-sizes-and-breakpoints-for-responsive-design), [Windows typography](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/typography), [WPF keyboard focus](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/focus-overview), [layout rounding](https://learn.microsoft.com/en-us/dotnet/api/system.windows.frameworkelement.uselayoutrounding?view=windowsdesktop-10.0) and [DPI lookup](https://learn.microsoft.com/en-us/dotnet/api/system.windows.media.visualtreehelper.getdpi?view=windowsdesktop-10.0).

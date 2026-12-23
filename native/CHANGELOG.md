@@ -63,3 +63,9 @@
 - A blocked model, damaged selection or unreadable description no longer hides other readable models. The manager warns you if the saved choice is missing and asks you to choose a model.
 - The Verified badge follows the file that passed. A failed integrity check shows the exact filename and steps to replace it safely. The original stays in place.
 - An interrupted installation can finish without overwriting its existing description.
+
+## v3.1.0
+
+- The four workflows stay together on an ultrawide display. The active workflow has a blue underline, keyboard focus gets a separate outline and shortcut hints appear only with room to spare.
+- The prompt expands on tall displays. The opening canvas has a scalable Trinity mark with a fine blue ring, one example action and a direct file choice in source workflows. You can refresh recent jobs before you have any.
+- Adjusted the comparison divider to follow how Windows rounds image sizes on the display.

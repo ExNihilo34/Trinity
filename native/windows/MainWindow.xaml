@@ -1,7 +1,54 @@
 <Window xmlns:local="clr-namespace:TrinityNative" x:Class="TrinityNative.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Trinity   ·   Windows v3.0.10" Icon="{StaticResource Brand}" Width="1400" Height="910" MinWidth="895" MinHeight="625"
+    Title="Trinity   ·   Windows v3.1.0" Icon="{StaticResource Brand}" Width="1400" Height="910" MinWidth="895" MinHeight="625"
     Background="{StaticResource Bg}" Foreground="{StaticResource Fg}" FontFamily="{StaticResource StudioText}" FontSize="14" TextOptions.TextFormattingMode="Display"
     WindowStartupLocation="CenterScreen" UseLayoutRounding="True" Loaded="OnOpen" PreviewKeyDown="Keys" Closing="OnClose">
+    <Window.Resources>
+        <Style x:Key="Workflow" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border x:Name="Tile" Background="{TemplateBinding Background}" CornerRadius="9"
+                                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}">
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Orientation="Horizontal">
+                                    <ContentPresenter VerticalAlignment="Center"/>
+                                    <Border x:Name="Shortcut" Margin="14,0,0,0" Padding="5,2" CornerRadius="4" Background="#6F020D20"
+                                            Visibility="Collapsed">
+                                        <TextBlock Text="{TemplateBinding AutomationProperties.AcceleratorKey}" Foreground="{StaticResource Soft}"
+                                                   FontSize="11" FontFamily="{StaticResource StudioMono}" VerticalAlignment="Center"/>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                            <Border x:Name="Underline" HorizontalAlignment="Center" VerticalAlignment="Bottom" Height="3"
+                                    Width="54" Background="{StaticResource Sky}" CornerRadius="2" Visibility="Collapsed"/>
+                            <Border x:Name="FocusOutline" BorderBrush="White" BorderThickness="2" CornerRadius="11"
+                                    IsHitTestVisible="False" Margin="-2" Visibility="Collapsed"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="local:MainWindow.ShowWorkflowKey" Value="True">
+                                <Setter TargetName="Shortcut" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="AutomationProperties.ItemStatus" Value="Selected">
+                                <Setter TargetName="Underline" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Tile" Property="BorderBrush" Value="{StaticResource Ice}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="FocusOutline" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Tile" Property="Opacity" Value=".78"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Tile" Property="Opacity" Value=".56"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
     <Grid Background="{StaticResource Bg}">
     <Grid Background="{StaticResource Bg}" Margin="16,0,16,14" x:Name="StudioRoot">
         <Grid.RowDefinitions>
@@ -16,7 +63,7 @@
                     <Image Source="{StaticResource Brand}" Width="33" Height="29"/>
                     <TextBlock Text="T R I N I T Y" AutomationProperties.Name="Trinity" FontFamily="Consolas" FontSize="21" FontWeight="Bold" Margin="10,0,12,0" VerticalAlignment="Center"/>
                     <Border x:Name="Badge" Background="#162B46" Padding="7,3" CornerRadius="4" VerticalAlignment="Center">
-                        <TextBlock x:Name="ReleaseBadge" Text="v3.0.10" Foreground="{StaticResource Ice}" FontSize="11" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="ReleaseBadge" Text="v3.1.0" Foreground="{StaticResource Ice}" FontSize="11" FontWeight="SemiBold"/>
                     </Border>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
@@ -38,39 +85,41 @@
                 </StackPanel>
             </DockPanel>
         </Border>
-        <DockPanel x:Name="Navigation" Grid.Row="1" Margin="0,13,0,13">
+        <Grid Grid.Row="1">
+        <DockPanel x:Name="Navigation" Margin="0,13,0,13" HorizontalAlignment="Left" MaxWidth="1408"
+                   Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}">
             <Button x:Name="OpenRecipeButton" DockPanel.Dock="Right" Click="OpenRecipe" Margin="12,0,0,0" Padding="12,7"
                     ToolTip="Open settings from a saved recipe   ·   Ctrl+R" AutomationProperties.Name="Open recipe">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE8E5;" Style="{StaticResource Symbol}"/><TextBlock Text="Open recipe"/>
                 </StackPanel>
             </Button>
-            <Grid x:Name="Modes" Height="41">
+            <Grid x:Name="Modes" Height="42" KeyboardNavigation.DirectionalNavigation="Cycle">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/>
                 </Grid.ColumnDefinitions>
-                <Button x:Name="Mode0" Grid.Column="0" Tag="0" Margin="0,0,4,0" Padding="5,6" FontSize="14"
+                <Button x:Name="Mode0" Style="{StaticResource Workflow}" Grid.Column="0" Tag="0" Margin="0,0,4,0" Padding="5,6" FontSize="14"
                         ToolTip="Text to image   ·   Ctrl+1" AutomationProperties.Name="Text to image" AutomationProperties.AcceleratorKey="Ctrl+1" Click="SwitchWorkflow">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE91B;" Style="{StaticResource Symbol}"/>
                         <TextBlock Text="Text to image"/>
                     </StackPanel>
                 </Button>
-                <Button x:Name="Mode1" Grid.Column="1" Tag="1" Margin="4,0,4,0" Padding="5,6" FontSize="14"
+                <Button x:Name="Mode1" Style="{StaticResource Workflow}" Grid.Column="1" Tag="1" Margin="4,0,4,0" Padding="5,6" FontSize="14"
                         ToolTip="Image to image   ·   Ctrl+2" AutomationProperties.Name="Image to image" AutomationProperties.AcceleratorKey="Ctrl+2" Click="SwitchWorkflow">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE70F;" Style="{StaticResource Symbol}"/>
                         <TextBlock Text="Image to image"/>
                     </StackPanel>
                 </Button>
-                <Button x:Name="Mode2" Grid.Column="2" Tag="2" Margin="4,0,4,0" Padding="5,6" FontSize="14"
+                <Button x:Name="Mode2" Style="{StaticResource Workflow}" Grid.Column="2" Tag="2" Margin="4,0,4,0" Padding="5,6" FontSize="14"
                         ToolTip="Image to video   ·   Ctrl+3" AutomationProperties.Name="Image to video" AutomationProperties.AcceleratorKey="Ctrl+3" Click="SwitchWorkflow">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE714;" Style="{StaticResource Symbol}"/>
                         <TextBlock Text="Image to video"/>
                     </StackPanel>
                 </Button>
-                <Button x:Name="Mode3" Grid.Column="3" Tag="3" Margin="4,0,0,0" Padding="5,6" FontSize="14"
+                <Button x:Name="Mode3" Style="{StaticResource Workflow}" Grid.Column="3" Tag="3" Margin="4,0,0,0" Padding="5,6" FontSize="14"
                         ToolTip="Video to video   ·   Ctrl+4" AutomationProperties.Name="Video to video" AutomationProperties.AcceleratorKey="Ctrl+4" Click="SwitchWorkflow">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE8B2;" Style="{StaticResource Symbol}"/>
@@ -79,6 +128,7 @@
                 </Button>
             </Grid>
         </DockPanel>
+        </Grid>
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="32*" MinWidth="340" MaxWidth="458"/>
@@ -264,10 +314,10 @@
                     <DockPanel Margin="0,0,0,10">
                         <Button x:Name="StripToggle" Visibility="Collapsed" DockPanel.Dock="Right" Style="{StaticResource Bare}" Content="Previews" Click="ToggleStrip" ToolTip="Show previews   ·   Ctrl+T"/>
                         <Button x:Name="ReloadJobs" DockPanel.Dock="Right" Style="{StaticResource Bare}" Content="Recent jobs" Click="Recent" ToolTip="Reload this engine session’s jobs   ·   Ctrl+H"/>
-                        <ComboBox x:Name="History" DockPanel.Dock="Right" MinWidth="132" MaxWidth="250" SelectionChanged="SelectJob" AutomationProperties.Name="Recent jobs"/>
+                        <ComboBox x:Name="History" Visibility="Collapsed" DockPanel.Dock="Right" MinWidth="132" MaxWidth="250" SelectionChanged="SelectJob" AutomationProperties.Name="Recent jobs"/>
                         <Button x:Name="DraftButton" Click="ShowDraft" DockPanel.Dock="Right" Content="Back to draft" Margin="0,0,8,0"
                                 ToolTip="Show your source and draft   ·   Ctrl+D" Visibility="Collapsed" Foreground="{StaticResource Ice}" Style="{StaticResource Bare}"/>
-                        <TextBlock x:Name="Heading" Text="Canvas" VerticalAlignment="Center" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,9,0"/>
+                        <TextBlock x:Name="Heading" Text="Canvas" FontFamily="{StaticResource StudioDisplay}" VerticalAlignment="Center" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,9,0"/>
                     </DockPanel>
                     <Border Grid.Row="1" Background="{StaticResource Bg}" CornerRadius="10" AllowDrop="True" DragOver="SourceDrag" Drop="SourceDrop" DragLeave="SourceDragEnd">
                         <Grid x:Name="CanvasHost" ClipToBounds="True" MouseLeftButtonDown="BeginSplit" MouseMove="MoveSplit" MouseLeftButtonUp="EndSplit">
@@ -292,16 +342,33 @@
                                     </Button>
                                 </Grid>
                                 <Border x:Name="WelcomePanel" Grid.Row="1"
-                                        Padding="24,19" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="358" Margin="12,0">
+                                        Padding="24,19" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="410" Margin="12,0">
                                     <StackPanel HorizontalAlignment="Center">
-                                        <Image x:Name="WelcomeMark" Source="{StaticResource Brand}" Height="58" Width="68" Margin="0,0,0,8">
-                                            <Image.Effect><DropShadowEffect ShadowDepth="0" BlurRadius="24" Color="#168BFF" Opacity=".86"/></Image.Effect>
-                                        </Image>
+                                        <Viewbox x:Name="WelcomeMark" Width="124" Height="124" HorizontalAlignment="Center"
+                                                 IsHitTestVisible="False" RenderOptions.BitmapScalingMode="HighQuality">
+                                            <Grid Width="144" Height="144">
+                                                <Ellipse Margin="6" Stroke="#335DABF5" StrokeThickness="1"/>
+                                                <Ellipse Margin="11" Stroke="#695BAAEF" StrokeDashArray="1,8.6" StrokeThickness="1"/>
+                                                <Path Stroke="{StaticResource Sky}" StrokeThickness="1.6" Opacity=".75"
+                                                      Data="M 40,14 A 66,66 0 0 1 91,9 M 138,72 A 66,66 0 0 1 121,116 M 51,135 A 66,66 0 0 1 13,102"/>
+                                                <Path Fill="{StaticResource Ice}" Data="M72,2 L76,6 72,10 68,6 Z M10,105 L14,101 18,105 14,109 Z M126,105 L130,101 134,105 130,109 Z"/>
+                                                <Ellipse Margin="3">
+                                                    <Ellipse.Fill>
+                                                        <RadialGradientBrush>
+                                                            <GradientStop Color="#B5168BFF" Offset=".1"/>
+                                                            <GradientStop Color="#341C64FC" Offset=".63"/>
+                                                            <GradientStop Color="#001C64FC" Offset="1"/>
+                                                        </RadialGradientBrush>
+                                                    </Ellipse.Fill>
+                                                </Ellipse>
+                                                <Image Source="{StaticResource Brand}" Height="65" Width="76" Margin="0,0,0,3"/>
+                                            </Grid>
+                                        </Viewbox>
                                         <TextBlock x:Name="Welcome" FontFamily="{StaticResource StudioDisplay}" FontSize="25" FontWeight="SemiBold" Text="Start with an idea"
                                                    TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,6"/>
                                         <TextBlock x:Name="Invitation" TextAlignment="Center" TextWrapping="Wrap" Foreground="#D7EBFF" LineHeight="20"/>
                                         <Button x:Name="CanvasAction" Click="Example" Content="Try an example" Foreground="{StaticResource Ice}"
-                                                Margin="0,14,0,0" Padding="17,8" Background="#123655" BorderBrush="#387DB0" HorizontalAlignment="Center"/>
+                                                Margin="0,17,0,0" Padding="19,8" Background="{StaticResource Selected}" BorderBrush="#3F86BE" FontSize="14" HorizontalAlignment="Center"/>
                                     </StackPanel>
                                 </Border>
                             </Grid>

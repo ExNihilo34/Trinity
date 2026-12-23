@@ -6,6 +6,12 @@ namespace TrinityNative;
 
 public partial class MainWindow
 {
+    public static readonly DependencyProperty ShowWorkflowKeyProperty =
+        DependencyProperty.RegisterAttached("ShowWorkflowKey",typeof(bool),typeof(MainWindow),new PropertyMetadata(false));
+
+    public static bool GetShowWorkflowKey(DependencyObject button) => (bool)button.GetValue(ShowWorkflowKeyProperty);
+    public static void SetShowWorkflowKey(DependencyObject button,bool value) => button.SetValue(ShowWorkflowKeyProperty,value);
+
     async void SwapDraft(object sender, RoutedEventArgs e)
     {
         if (busy || closing || !drafts.CanSwap) return;
@@ -24,6 +30,15 @@ public partial class MainWindow
 
     void InitializeWorkspace()
     {
+        Modes.SizeChanged += (_,e) =>
+        {
+            // Key hints are useful only when the full workflow labels fit beside them.
+            foreach(var button in Modes.Children.OfType<Button>())
+            {
+                SetShowWorkflowKey(button,e.NewSize.Width>=928);
+                button.FontSize=e.NewSize.Width>=800 ? 15 : 14;
+            }
+        };
         LocalOnly.Checked += (_, _) => UpdateTrack();
         LocalOnly.Unchecked += (_, _) => UpdateTrack();
         foreach (TextBox field in new[] { CustomWidth, CustomHeight, Frames, Fps, Segments, Steps })
@@ -38,9 +53,13 @@ public partial class MainWindow
         CanvasHost.SizeChanged += (_, e) =>
         {
             bool shortView = e.NewSize.Height < 365;
-            WelcomeMark.Visibility = Visible(!shortView);
+            bool tallView = e.NewSize.Height >= 720 && e.NewSize.Width >= 800;
+            WelcomeMark.Visibility = Visible(e.NewSize.Height >= 270);
+            WelcomeMark.Height = WelcomeMark.Width = tallView ? 158 : shortView ? 76 : e.NewSize.Height < 470 ? 90 : 124;
             WelcomePanel.Padding = shortView ? new Thickness(18, 8, 18, 11) : new Thickness(26, 20, 26, 22);
-            Welcome.FontSize = shortView ? 20 : 26;
+            Welcome.FontSize = shortView ? 20 : tallView ? 34 : 28;
+            Invitation.FontSize = tallView ? 16 : 14;
+            Invitation.LineHeight = tallView ? 24 : 20;
             Invitation.Visibility = Visible(e.NewSize.Height > 204);
             RainButton.Margin = new Thickness(shortView ? 7 : 14);
             MotionText.Visibility = Visible(!shortView && e.NewSize.Width > 545);
@@ -72,8 +91,9 @@ public partial class MainWindow
         bool narrow = size.Width < 1000;
         EditorPanel.Padding = CanvasPanel.Padding = new Thickness(compact ? 10 : 15);
         Navigation.Margin = new Thickness(0, compact ? 8 : 13, 0, compact ? 8 : 13);
-        Modes.Height = compact ? 35 : 41;
-        Prompt.Height = compact ? 78 : 106;
+        Modes.Height = compact ? 35 : 42;
+        Prompt.Height = compact ? 78 : Math.Clamp(106+(size.Height-900)*.23,106,176);
+        Prompt.FontSize = size.Height >= 960 ? 16 : 15;
         Caption.MaxHeight = compact ? 19 : 38;
         CaptureLabel.Visibility = Visibility.Visible;
         DraftButton.Content = narrow ? "Draft" : "Back to draft";

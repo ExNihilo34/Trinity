@@ -75,7 +75,8 @@ internal static partial class Layout
                 "each badge stays on the correct side and handle is centered at "+width);
             Check(Near(line.X,expected) && Near(line.Y,area.Top) &&
                 Near(w.SplitLine.ActualHeight,area.Height) && frame.Clip is { } clip && Near(clip.Bounds.Width,area.Width*percent/100),
-                "divider and clip track the visible pictures at "+width);
+                $"divider and clip track the visible pictures at {width}. Line {line} height {w.SplitLine.ActualHeight}, " +
+                $"expected X {expected} / area {area} / clip {frame.Clip?.Bounds}");
             Check(Math.Abs(w.SplitPercent(expected)-percent)<1 && w.SplitPercent(-1)==0 &&
                 w.SplitPercent(w.CanvasHost.ActualWidth+1)==100,"drag maps to slider units at "+width);
         }

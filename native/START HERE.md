@@ -1,6 +1,6 @@
-# Trinity Native v3.0.10
+# Trinity Native v3.1.0
 
-Open **Trinity-Windows-v3.0.10** and double-click **Trinity-Windows-v3.0.10.exe**. Keep its files together. The separate Companion is optional.
+Open **Trinity-Windows-v3.1.0** and double-click **Trinity-Windows-v3.1.0.exe**. Keep its files together. The separate Companion is optional.
 
 ## First picture
 
@@ -24,4 +24,4 @@ The Windows app needs the .NET 10 Desktop Runtime for x64. It looks beside its f
 
 Use **Models** to choose an installed SD 1.5 model. Press **F5** after setup. The Windows folder's **README.md** has controls, file locations and setup details. The source guide explains how to prepare another PC.
 
-The optional **Trinity-Companion-v3.0.10** shares with one selected device through Tailscale. It needs the separate Trinity 2.81 engine. Launch it only when you want a remote session.
+The optional **Trinity-Companion-v3.1.0** shares with one selected device through Tailscale. It needs the separate Trinity 2.81 engine. Launch it only when you want a remote session.

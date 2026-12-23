@@ -120,7 +120,7 @@ public partial class MainWindow:Window
             Renderer.IsEnabled=ProofButton.IsEnabled=DraftButton.IsEnabled=SwapDraftButton.IsEnabled=!busy;
         SwapDraftButton.Visibility=Visible(drafts.CanSwap);
         DraftButton.Visibility=Visible(displayed!=null || proof);
-        CanvasAction.IsEnabled=!busy;
+        CanvasAction.IsEnabled=ExampleButton.IsEnabled=!busy;
         Capture.IsEnabled=!busy;
         FilesButton.IsEnabled=UpscaleFile.IsEnabled=!busy;
         Start.Visibility=Visible(!Direct && !connected || client.OwnsEngine);
@@ -208,6 +208,8 @@ public partial class MainWindow:Window
         DurationChanged(null,null);
     }
     void CanvasInvitation(bool selected){
+        ExampleButton.Visibility=Visible(mode!=0);
+        ModeHint.Margin=new Thickness(mode==0?0:7,0,0,0);
         if(selected){
             Welcome.Text=mode==3?"Video selected":"Picture selected";
             Invitation.Text="There’s no still preview for this source. Review your settings before generating.";
@@ -215,7 +217,7 @@ public partial class MainWindow:Window
             return;
         }
         Welcome.Text=mode switch{1=>"Refine a picture",2=>"Set a scene in motion",3=>"Give a clip a new look",_=>"Start with an idea"};
-        CanvasAction.Content=Direct && mode>=2?mode==2?"Choose a picture":"Choose a video":"Try an example";
+        CanvasAction.Content=mode switch{0=>"Try an example",3=>"Choose a video",_=>"Choose a picture"};
         Invitation.Text=mode switch{
             1=>"Choose a source picture and describe what should change.",
             2=>Direct?"Choose a picture, then pick a camera move and duration.":"Choose a source picture and describe camera movement or motion.",
@@ -300,8 +302,7 @@ public partial class MainWindow:Window
         await ChooseAudio(pick.FileName);
     }
     void Example(object sender,RoutedEventArgs e){
-        if(Direct && mode>=2 || ReferenceEquals(sender,CanvasAction) &&
-            (Current.Origin!=null || Current.File.Length>0)){ChooseSource(null,null);return;}
+        if(Direct && mode>=2 || ReferenceEquals(sender,CanvasAction) && mode!=0){ChooseSource(null,null);return;}
         if(busy || (Prompt.Text.Length>0 && !Confirm("Use an example?","Replace this workflow’s draft prompt with an example?")))return;
         Prompt.Text=examples[mode];Prompt.Focus();Prompt.CaretIndex=Prompt.Text.Length;
     }
@@ -584,6 +585,7 @@ public partial class MainWindow:Window
             int idx=list.ToList().FindIndex(item=>item.Id==id);
             History.SelectedIndex=idx+1;
             History.IsHitTestVisible=list.Count>0;
+            History.Visibility=Visible(list.Count>0);
             History.ToolTip=list.Count==0?"Generate your first result to start this session.":"Choose an item from this engine session.";
         }finally{loadingJobs=false;}
     }
@@ -599,6 +601,7 @@ public partial class MainWindow:Window
         if(busy || offscreen)return;
         await CheckEngine(true);
         if(!busy && !closing && jobs.Count>0){History.Focus();History.IsDropDownOpen=true;}
+        else if(!busy && !closing && connected)Message("No recent jobs for this renderer. Generate a result to start the list.");
     }
     async void SelectJob(object sender,SelectionChangedEventArgs e){
         if (loadingJobs || busy || closing || History.SelectedIndex<0 || History.SelectedIndex>jobs.Count) return;
@@ -651,6 +654,7 @@ public partial class MainWindow:Window
         Output.Source=picture;
         CompareWith(picture!=null && job.Mode=="image-to-image"?source:null);
         Empty.Visibility=Visibility.Collapsed;Movie.Visibility=Visible(job.Video);
+        ExampleButton.Visibility=Visibility.Visible;
         Summary.Text=$"{(job.Video?"MP4":"PNG")}    ·    {job.Renderer switch{"java"=>"Java","comfy"=>"ComfyUI","native"=>"Native",_=>"Local AI"}}    ·    Seed {job.Seed}"+(job.PrivateSource?"    ·    Private source":"");
         if(job.Renderer!="java" && job.Model.Length>0)Summary.Text+="    ·    "+job.Model;
         if(job.Renderer=="native" && job.Video)Summary.Text="MP4    ·    Native    ·    "+job.Model;

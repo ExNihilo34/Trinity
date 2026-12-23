@@ -252,10 +252,13 @@ public partial class MainWindow
         double w=CanvasHost.ActualWidth-inset.Left-inset.Right;
         double h=CanvasHost.ActualHeight-inset.Top-inset.Bottom;
         if(w<=0 || h<=0 || Original.Source==null || Output.Source==null)return Rect.Empty;
+        var dpi=VisualTreeHelper.GetDpi(CanvasHost);
+        double Snap(double value,double scale)=>CanvasHost.UseLayoutRounding?Math.Round(value*scale)/scale:value;
         Rect FitImage(ImageSource picture){
             double scale=Math.Min(w/picture.Width,h/picture.Height);
-            double width=picture.Width*scale,height=picture.Height*scale;
-            return new Rect(inset.Left+(w-width)/2,inset.Top+(h-height)/2,width,height);
+            // Round size, then centering offset, in device pixels just as WPF arranges the images.
+            double width=Snap(picture.Width*scale,dpi.DpiScaleX),height=Snap(picture.Height*scale,dpi.DpiScaleY);
+            return new Rect(Snap(inset.Left+(w-width)/2,dpi.DpiScaleX),Snap(inset.Top+(h-height)/2,dpi.DpiScaleY),width,height);
         }
         return Rect.Union(FitImage(Output.Source),FitImage(Original.Source));
     }

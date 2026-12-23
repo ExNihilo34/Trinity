@@ -284,6 +284,7 @@ internal static partial class Layout
         string? output=args.Length>0?args[0]:null;
         if(output!=null)Icon(app,output);
         TestComposition(client,output);
+        TestNavigation(client,output);
         CycleDrafts(client);
         TestReplacement(client,output);
         CheckSound(client,output);
