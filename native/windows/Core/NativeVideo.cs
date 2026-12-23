@@ -47,7 +47,7 @@ internal sealed partial class NativeRender
     }
 
     // Framing is independent of prompts, model availability and the editing strength.
-    internal async Task<byte[]> FramingPreview(string source,int width,int height,bool fit,CancellationToken ct)
+    internal async Task<byte[]> FramingPreview(string source,int width,int height,bool fit,CancellationToken ct,MediaStamp? expected=null)
     {
         ct.ThrowIfCancellationRequested();
         NativePlan.ValidateSize(width,height,false);
@@ -57,7 +57,7 @@ internal sealed partial class NativeRender
         using var limit=CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(TimeSpan.FromSeconds(30));
         try{
-            using var held=LockSource(source);
+            using var held=LockSource(source,expected);
             var media=await Upscaler.Inspect(tools,source,limit.Token).ConfigureAwait(false);
             if(media.Video)throw new TrinityException("Choose a still picture to preview the framing.");
             return await PreviewPng(source,media.Track,StillFrame(width,height,fit),limit.Token,(width,height))
@@ -103,7 +103,7 @@ internal sealed partial class NativeRender
     {
         plan.Validate();
         if(plan.Still)throw new TrinityException("Select a camera move or video grade first.");
-        using var locked=LockSource(plan.Source!);
+        using var locked=LockSource(plan.Source!,plan.ExpectedSource);
         var media=await Upscaler.Inspect(tools,plan.Source!,ct);
         if(media.Video==plan.Motion)throw new TrinityException("Check the source type.");
         Task<byte[]> RenderFrame(bool after){

@@ -336,10 +336,11 @@ public partial class FilesWindow : Window
             int mode=int.Parse((string)((Button)sender).Tag);
             var requested=selectedPreview;
             if(requested is {IsCompleted:false})Message("Preparing the source preview…");
-            var image=requested==null?null:(await requested)?.Image;
+            var decoded=requested==null?null:await requested;
             if(SavingNote || Filtering || !IsVisible || item!=Selected || requested!=selectedPreview || scanning || copy!=null)return;
             if(HasDraft){AskAboutLabel(Decision.Send,(Button)sender);return;}
-            if(studio.UseLibraryFile(library,item,mode,image,this)){
+            if(studio.UseLibraryFile(library,item,mode,decoded?.Image,this,
+                decoded==null?null:(decoded.Width,decoded.Height))){
                 EndLabel();
                 DialogResult=true;
             }

@@ -110,6 +110,7 @@ public partial class MainWindow
             ct.ThrowIfCancellationRequested();
             ClearView();SessionJobs("");
             proof=true;
+            AspectBadge.Visibility=Visibility.Collapsed;
             Output.Source=frames.After;Empty.Visibility=Visibility.Collapsed;
             CompareWith(frames.Before,plan.Motion?"Start":"Original",plan.Motion?"End":"Grade");
             Comparison.Value=50;
@@ -181,7 +182,8 @@ public partial class MainWindow
         var plan=new NativePlan(modes[mode],mode<2?r.Prompt:"",mode<2?r.NegativePrompt:"",
             mode>0?Current.File:null,r.Width??512,r.Height??512,r.Seed,r.Steps??20,r.Cfg??7,
             mode==1?Strength.Value/100:.25,r.Frames??48,r.Fps??24,(string)Treatment.SelectedItem,
-            OriginalSound.IsChecked==true,Fit.IsChecked==true,mode<2?nativeModel?.FileName??"":"");
+            OriginalSound.IsChecked==true,Fit.IsChecked==true,mode<2?nativeModel?.FileName??"":"")
+            {ExpectedSource=mode>0?Current.ExpectedSource:null};
         plan.Validate();
         return plan;
     }
@@ -289,15 +291,19 @@ public partial class MainWindow
     async void OpenCapture(object? sender,RoutedEventArgs? e){
         if(busy || closing || offscreen)return;
         try{
-            var pick=new OpenFileDialog{Title="Extract a frame – Trinity",Filter="MP4 video|*.mp4",AddToRecent=false};
+            var pick=new OpenFileDialog{Title="Extract a frame – Trinity",Filter="MP4 video|*.mp4",AddToRecent=false,DereferenceLinks=false};
             string source;
-            if(ReferenceEquals(sender,CaptureResult) && displayed is {Video:true, Renderer:"native"})
-                source=FindNative(displayed).File;
+            MediaStamp? expected=null;
+            if(ReferenceEquals(sender,CaptureResult) && displayed is {Video:true, Renderer:"native"}){
+                var entry=drafts.GetResult(displayed.Id);
+                source=entry.Result.File;
+                expected=entry.Stamp;
+            }
             else{
                 if(pick.ShowDialog(this)!=true)return;
                 source=pick.FileName;
             }
-            var dialog=new FrameWindow(source,library){Owner=this};
+            var dialog=new FrameWindow(source,library,expected){Owner=this};
             if(dialog.ShowDialog()==true && dialog.Saved is string file){
                 if(dialog.Edit)await OpenSource(file,1);
                 else BrowseFiles(file);

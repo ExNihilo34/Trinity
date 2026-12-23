@@ -20,7 +20,9 @@ public partial class FrameWindow : Window
     MediaInfo? info;
     internal string? Saved { get; private set; }
     internal bool Edit { get; private set; }
-    internal FrameWindow(string source,MediaLibrary catalog){
+    readonly MediaStamp? expected;
+    internal FrameWindow(string source,MediaLibrary catalog,MediaStamp? expected=null){
+        this.expected=expected;
         path=source;library=catalog;
         InitializeComponent();
         App.PlaceCheckWindow(this);
@@ -88,7 +90,7 @@ public partial class FrameWindow : Window
         if(locked!=null || lifetime.IsCancellationRequested)return;
         try
         {
-            locked=NativeRender.LockSource(path);
+            locked=NativeRender.LockSource(path,expected);
             var ct=lifetime.Token;
             var clip=await Task.Run(()=>Upscaler.InspectAsync(path,ct),ct);
             ct.ThrowIfCancellationRequested();

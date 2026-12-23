@@ -38,6 +38,7 @@ public partial class MainWindow
             if(Current.File.Length==0)throw new TrinityException("Choose a source picture to preview its framing.");
             CheckNativeSource();
             string source=Current.File;
+            var expected=Current.ExpectedSource;
             var (width,height)=RequestedSize();
             NativePlan.ValidateSize(width,height,false);
             bool fit=Fit.IsChecked==true;
@@ -45,12 +46,13 @@ public partial class MainWindow
             var ct=operation!.Token;
             PhaseText("Previewing framing…","Checking the source at the requested size.");
             var image=await Task.Run(async ()=>
-                Decode(await localRenderer.FramingPreview(source,width,height,fit,ct)),ct);
+                Decode(await localRenderer.FramingPreview(source,width,height,fit,ct,expected)),ct);
             ct.ThrowIfCancellationRequested();
             CheckNativeSource();
             ClearView();
             SessionJobs("");
             proof=true;
+            AspectBadge.Visibility=Visibility.Collapsed;
             Output.Source=image;
             Empty.Visibility=Visibility.Collapsed;
             FramingSize.Text=$"{width} × {height}";

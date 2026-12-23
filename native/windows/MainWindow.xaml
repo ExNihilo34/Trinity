@@ -1,5 +1,5 @@
 <Window xmlns:local="clr-namespace:TrinityNative" x:Class="TrinityNative.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Trinity   ·   Windows v3.2.0" Icon="{StaticResource Brand}" Width="1400" Height="910" MinWidth="895" MinHeight="625"
+    Title="Trinity   ·   Windows v3.2.1" Icon="{StaticResource Brand}" Width="1400" Height="910" MinWidth="895" MinHeight="625"
     Background="{StaticResource Bg}" Foreground="{StaticResource Fg}" FontFamily="{StaticResource StudioText}" FontSize="14" TextOptions.TextFormattingMode="Display"
     WindowStartupLocation="CenterScreen" UseLayoutRounding="True" Loaded="OnOpen" PreviewKeyDown="Keys" Closing="OnClose">
     <Window.Resources>
@@ -63,7 +63,7 @@
                     <Image Source="{StaticResource Brand}" Width="33" Height="29"/>
                     <TextBlock Text="T R I N I T Y" AutomationProperties.Name="Trinity" FontFamily="Consolas" FontSize="21" FontWeight="Bold" Margin="10,0,12,0" VerticalAlignment="Center"/>
                     <Border x:Name="Badge" Background="#162B46" Padding="7,3" CornerRadius="4" VerticalAlignment="Center">
-                        <TextBlock x:Name="ReleaseBadge" Text="v3.2.0" Foreground="{StaticResource Ice}" FontSize="11" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="ReleaseBadge" Text="v3.2.1" Foreground="{StaticResource Ice}" FontSize="11" FontWeight="SemiBold"/>
                     </Border>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
@@ -182,8 +182,8 @@
                                             </Border>
                                             <StackPanel VerticalAlignment="Center" Margin="0,0,32,0">
                                                 <TextBlock x:Name="PickedFile" Text="Choose a file" TextTrimming="CharacterEllipsis" FontSize="14"/>
-                                                <TextBlock x:Name="SourceDetail" Margin="0,3,0,0" FontWeight="Normal" FontSize="12"
-                                                           Foreground="#AED1F2" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock x:Name="SourceDetail" Margin="0,4,0,0" FontWeight="Normal" FontSize="12"
+                                                           Typography.NumeralAlignment="Tabular" Foreground="#ACE7FF" TextTrimming="CharacterEllipsis"/>
                                             </StackPanel>
                                         </DockPanel>
                                     </Button>
@@ -457,7 +457,21 @@
                             <Slider x:Name="Comparison" Margin="10,0" Minimum="0" Maximum="100" Value="0" SmallChange="1" LargeChange="10" IsMoveToPointEnabled="True"
                                     AutomationProperties.Name="Original percentage" ValueChanged="ComparisonMoved"/>
                         </DockPanel>
-                        <TextBlock x:Name="Summary" Text="Trinity Studio" FontWeight="SemiBold" Foreground="{StaticResource Ice}" TextTrimming="CharacterEllipsis"/>
+                        <DockPanel>
+                            <Border x:Name="AspectBadge" DockPanel.Dock="Right" Visibility="Collapsed" Margin="8,0,0,0"
+                                    CornerRadius="5" Background="{StaticResource SourceWell}" Padding="7,2">
+                                <StackPanel Orientation="Horizontal">
+                                    <Grid Width="18">
+                                        <Border x:Name="AspectOutline" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                CornerRadius="2" BorderBrush="{StaticResource Ice}" BorderThickness="1" Background="{StaticResource Selected}"/>
+                                    </Grid>
+                                    <TextBlock x:Name="AspectText" Margin="6,0,0,0" FontFamily="{StaticResource StudioMono}"
+                                               FontSize="12" Foreground="{StaticResource Ice}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock x:Name="Summary" Text="Trinity Studio" FontWeight="SemiBold" Foreground="{StaticResource Ice}"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
                         <TextBlock x:Name="Caption" Style="{StaticResource Hint}" Margin="0,4,0,0" Text="Renders use Trinity 2.81. Press Ctrl+M to choose or download an image model." MaxHeight="38" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                     <DockPanel Grid.Row="3" x:Name="ResultActions" Visibility="Collapsed" SizeChanged="ResultBarResized">

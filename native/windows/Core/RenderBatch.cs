@@ -22,7 +22,7 @@ internal sealed record RenderBatch(NativePlan Plan, int Count, InstalledModel? M
     {
         Validate();
         ct.ThrowIfCancellationRequested();
-        using var source = Plan.Source == null ? null : NativeRender.LockSource(Plan.Source);
+        using var source = Plan.Source == null ? null : NativeRender.LockSource(Plan.Source,Plan.ExpectedSource);
         using var verified = Count > 1 && Model != null
             ? await NativeRender.BatchModel.Open(Model, ct).ConfigureAwait(false)
             : null;

@@ -73,7 +73,7 @@ internal static partial class Layout
         var first = new Draft(1) { File="test.png", SourcePreview=picture };
         var edit = new NativeResult(result with{Mode="image-to-image"}, "result.png", new MediaInfo(512,512,false,false),
             new NativePlan("image-to-image", result.Prompt, Source:first.File));
-        var entry = new HistoryEntry(edit, (1,DateTime.UtcNow), new(picture));
+        var entry = new HistoryEntry(edit, new MediaStamp(1,DateTime.UtcNow,"synthetic"), new(picture));
         Check(entry.ComparisonFor(first) == picture, "use exact original object");
         var other = first.Fork();
         other.SourcePreview = Fixture(true);

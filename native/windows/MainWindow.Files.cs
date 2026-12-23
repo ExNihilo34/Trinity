@@ -27,7 +27,8 @@ public partial class MainWindow
     }
 
     // The Files window stays open if replacing an existing source is declined.
-    internal bool UseLibraryFile(MediaLibrary catalog,LibraryFile file,int target,BitmapSource? preview,Window? dialog=null){
+    internal bool UseLibraryFile(MediaLibrary catalog,LibraryFile file,int target,BitmapSource? preview,Window? dialog=null,
+        (int Width,int Height)? sourceSize=null){
         if(busy || closing || target is <1 or >3 || file.Video!=(target==3))return false;
         catalog.Validate(file);
         if(file.Size>(file.Video?1024L:128L)*1024*1024)
@@ -45,6 +46,7 @@ public partial class MainWindow
         draft.File=file.FullPath;
         draft.LibrarySource=file;
         draft.SourceStamp=null;
+        draft.SourceSize=sourceSize;
         draft.SourcePreview=preview;
         draft.Origin=null;
         draft.Restricted=true;
@@ -70,7 +72,24 @@ public partial class MainWindow
             Message(Direct?"Review your source and native settings before generating.":connected?"Source ready. Review the prompt and settings before you generate.":"Source ready. Start Trinity 2.81 to render.");
     }
 
+    internal static string Ratio(int width,int height){
+        int a=width,b=height;
+        while(b>0)(a,b)=(b,a%b);
+        if(width/a<=64 && height/a<=64)return $"{width/a}:{height/a}";
+        return width>=height?$"≈ {width/(double)height:0.00}:1":$"≈ 1:{height/(double)width:0.00}";
+    }
+    void ShowSourceShape(){
+        AspectBadge.Visibility=Visibility.Collapsed;
+        if(Current.SourceSize is not {Width:>0,Height:>0} pixels)return;
+        double scale=Math.Min(18d/pixels.Width,14d/pixels.Height);
+        AspectOutline.Width=Math.Max(3,Math.Round(scale*pixels.Width));
+        AspectOutline.Height=Math.Max(3,Math.Round(scale*pixels.Height));
+        AspectText.Text=Ratio(pixels.Width,pixels.Height);
+        AspectBadge.ToolTip=$"Source proportions   ·   {pixels.Width} × {pixels.Height} pixels";
+        AspectBadge.Visibility=Visibility.Visible;
+    }
     void ShowDraftSource(){
+        ShowSourceShape();
         var file=Current.LibrarySource;
         bool selected=Current.File.Length>0 || Current.Origin!=null;
         CanvasInvitation(selected);
@@ -111,14 +130,15 @@ public partial class MainWindow
             await OpenSource(items[0],SourceWorkflow(items[0],mode));
         }catch(Exception ex){Message(Error(ex),true);}
     }
-    internal static (long Length,DateTime Modified) Stamp(string path){
+    internal static MediaStamp Stamp(string path){
         if(!Path.IsPathFullyQualified(path) || path[1]!=':' || path.AsSpan(2).Contains(':') ||
            new DriveInfo(Path.GetPathRoot(path)!).DriveType==DriveType.Network)
             throw new TrinityException("Choose a local file saved on this PC.");
         var info=new FileInfo(path);
         if(!info.Exists || info.Attributes.HasFlag(FileAttributes.ReparsePoint) || Protocol.Sensitive(info.Name))
             throw new TrinityException("Choose an ordinary local file without private information in the name.");
-        return (info.Length,info.LastWriteTimeUtc);
+        using var held=NativeRender.LockSource(path);
+        return MediaStamp.Read(held);
     }
     bool readingSource;
 
@@ -131,10 +151,13 @@ public partial class MainWindow
             : new ImageBrush(d.SourcePreview) { Stretch = Stretch.UniformToFill };
         long bytes = d.LibrarySource?.Size ?? d.SourceStamp?.Length ?? 0;
         string size = bytes >= 1048576 ? $"{bytes / 1048576d:0.#} MiB" : $"{Math.Max(1, (bytes+1023)/1024):N0} KiB";
+        string format=Path.GetExtension(d.File).TrimStart('.').ToUpperInvariant();
         SourceDetail.Text = !selected ? "Browse or drop here   ·   Ctrl+O"
             : d.Origin != null ? $"{d.Origin.Width} × {d.Origin.Height}   ·   From recent jobs"
-            : $"{Path.GetExtension(d.File).TrimStart('.').ToUpperInvariant()}   ·   {size}   ·   Replace";
-        SourceDetail.ToolTip = SourceDetail.Text;
+            : d.SourceSize is {} pixels ? $"{format}  ·  {pixels.Width} × {pixels.Height}  ·  {size}"
+            : $"{format}   ·   {size}   ·   Replace";
+        SourceDetail.ToolTip = PickSource.ToolTip = !selected ? "Choose a file or drop it here   ·   Ctrl+O" :
+            $"{PickedFile.Text}\n{SourceDetail.Text}\nClick to replace   ·   Ctrl+O";
         AutomationProperties.SetName(PickSource, (selected ? "Replace " : "") + PickedFile.Text);
     }
 
@@ -168,9 +191,11 @@ public partial class MainWindow
             var tools = new MediaTools(MediaTools.Installed);
             if ((target==3 || serviceFormat) && !tools.HasVideoTools)
                 throw new TrinityException("Install Trinity’s local media tools to check this file. Your draft is unchanged.");
-            var picture = serviceFormat || (!native && target==3)
+            bool servicePreview=serviceFormat || (!native && target==3);
+            var details=servicePreview?null:await LibraryPreview.WithDetails(path,1600,token);
+            var picture=servicePreview
                 ? await Task.Run(async ()=>Decode(await ServicePreview.ReadAsync(tools,path,token)),token)
-                : await LibraryPreview.LoadAsync(path,1600,token);
+                : details?.Image;
             token.ThrowIfCancellationRequested();
             if (picture == null)
                 throw new TrinityException(target==3
@@ -186,6 +211,7 @@ public partial class MainWindow
             draft = current.Fork();
             draft.File = path;
             draft.SourceStamp = stamp;
+            draft.SourceSize = details==null?null:(details.Width,details.Height);
             draft.LibrarySource = null;
             draft.Origin = null;
             draft.Restricted = true;

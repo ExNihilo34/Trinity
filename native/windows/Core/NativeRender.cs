@@ -11,6 +11,8 @@ internal sealed record NativePlan(
     double Strength=.25,int Frames=48,int Fps=24,string Treatment="Push in",
     bool KeepAudio=true,bool Fit=false,string Model="")
 {
+    // Session-only. Do not serialize file identity to recipes or service requests.
+    internal MediaStamp? ExpectedSource {get;init;}
     internal bool Still => Mode is "text-to-image" or "image-to-image";
     internal bool Motion => Mode=="image-to-video";
     internal static readonly string[] Moves=["Push in","Pull back","Pan left","Pan right","Hold"];
@@ -64,7 +66,7 @@ internal sealed partial class NativeRender
     static string[] Png(string path)=>["-an","-map_metadata","-1","-frames:v","1","-c:v","png",
         "-threads","3","-f","image2","-update","1",path];
 
-    internal static FileStream LockSource(string path){
+    internal static FileStream LockSource(string path,MediaStamp? expected=null){
         if(!Path.IsPathFullyQualified(path) || path[1]!=':' || path.AsSpan(2).Contains(':') ||
             new DriveInfo(Path.GetPathRoot(path)!).DriveType==DriveType.Network)
             throw new TrinityException("Select a regular file on this PC.");
@@ -72,7 +74,13 @@ internal sealed partial class NativeRender
             if(File.GetAttributes(item).HasFlag(FileAttributes.ReparsePoint))
                 throw new TrinityException("Select a local source without file links.");
         var stream=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.Read);
-        try{MediaLibrary.CheckHandle(stream.SafeFileHandle);return stream;}
+        try{
+            if(expected is {} stamp){
+                if(MediaStamp.Read(stream)!=stamp)
+                    throw new TrinityException("This source changed. Choose the file again to review it.");
+            }else MediaLibrary.CheckHandle(stream.SafeFileHandle);
+            return stream;
+        }
         catch{stream.Dispose();throw;}
     }
 
@@ -110,7 +118,7 @@ internal sealed partial class NativeRender
         string result=Path.Combine(scratch,"finished"+ext);
         var p=input with {Seed=input.Still?input.Seed??RandomNumberGenerator.GetInt32(int.MaxValue):0};
         progress.Report("Checking source and output…");
-        using var locked=p.Source==null?null:LockSource(p.Source);
+        using var locked=p.Source==null?null:LockSource(p.Source,p.ExpectedSource);
         var original=p.Source==null?null:await Upscaler.Inspect(tools,p.Source,ct);
         if(original?.Video==true && new DriveInfo(Path.GetPathRoot(final)!).AvailableFreeSpace<locked!.Length+(128L<<20))
             throw new TrinityException("Free up at least the size of your video plus 128 MiB before grading.");

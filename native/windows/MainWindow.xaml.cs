@@ -293,7 +293,7 @@ public partial class MainWindow:Window
         _=OpenSource(pick.FileName,mode);
     }
     void ClearInput(object sender,RoutedEventArgs e){
-        Current.File="";Current.Origin=null;Current.LibrarySource=null;Current.SourcePreview=null;Current.SourceStamp=null;
+        Current.File="";Current.Origin=null;Current.LibrarySource=null;Current.SourcePreview=null;Current.SourceStamp=null;Current.SourceSize=null;
         LocalOnly.IsChecked=true;SourceText();if(displayed==null)ClearView();
     }
     async void PickAudio(object sender,RoutedEventArgs e){
@@ -630,6 +630,7 @@ public partial class MainWindow:Window
         img.EndInit();img.Freeze();return img;
     }
     internal void Present(Job job,BitmapSource? picture,BitmapSource? source=null){
+        AspectBadge.Visibility=Visibility.Collapsed;
         FramingBadge.Visibility=Visibility.Collapsed;
         CloseActions(false);
         proof=false;displayed=job;
@@ -679,9 +680,11 @@ public partial class MainWindow:Window
     }
     internal async Task PrepareResult(Job job,int target){
         StoreDraft();
-        string local=job.Renderer=="native"?FindNative(job).File:"";
+        var entry=job.Renderer=="native"?drafts.GetResult(job.Id):null;
+        string local=entry?.Result.File??"";
         var d=drafts[target].Fork();
-        d.File=local;d.Origin=local==""?job:null;d.LibrarySource=null;d.SourceStamp=local==""?null:Stamp(local);d.Restricted=true;
+        d.File=local;d.Origin=local==""?job:null;d.LibrarySource=null;d.SourceStamp=entry?.Stamp;d.Restricted=true;
+        d.SourceSize=(job.Width,job.Height);
         d.SourcePreview=job.Id==displayed?.Id && (local!="" || !job.Video)?Output.Source as BitmapSource:null;
         CompareWith(null);
         d.ChangeRenderer(local!=""?3:target==3?1:job.Renderer=="java"?1:job.Renderer=="comfy" && target==1?2:0);
@@ -750,7 +753,8 @@ public partial class MainWindow:Window
         if(busy || closing || offscreen)return;
         try{
             var selected=ReferenceEquals(sender,UpscaleResult)?displayed:null;
-            var dialog=selected?.Renderer=="native"?new UpscaleWindow(client,file:FindNative(selected).File):new UpscaleWindow(client,selected);
+            var entry=selected?.Renderer=="native"?drafts.GetResult(selected.Id):null;
+            var dialog=entry!=null?new UpscaleWindow(client,file:entry.Result.File,expected:entry.Stamp):new UpscaleWindow(client,selected);
             dialog.Owner=this;
             dialog.ShowDialog();
             if(dialog.LibraryCopy is string copy)BrowseFiles(copy);
@@ -769,7 +773,8 @@ public partial class MainWindow:Window
             if(job.Renderer=="native"){
                 if(!Path.GetExtension(save.FileName).Equals(job.Video?".mp4":".png",StringComparison.OrdinalIgnoreCase))
                     throw new TrinityException("Keep the original file extension.");
-                await UpscaleWindow.SaveNew(FindNative(job).File,save.FileName,operation!.Token);
+                var entry=drafts.GetResult(job.Id);
+                await MediaCopy.Save(entry.Result.File,save.FileName,operation!.Token,expected:entry.Stamp);
             }else await client.SaveAsync(job.Id,save.FileName,operation!.Token);
             Message("Saved a copy as "+Path.GetFileName(save.FileName));
         }catch(Exception ex){Message(Error(ex),true);}
@@ -786,8 +791,9 @@ public partial class MainWindow:Window
         Busy(true);PhaseText("Opening your video player…");
         try{
             if(video==null || video.Renderer=="native"){
-                string path=video==null?Current.File:FindNative(video).File;
-                using var handle=NativeRender.LockSource(path);
+                var entry=video==null?null:drafts.GetResult(video.Id);
+                string path=entry?.Result.File??Current.File;
+                using var handle=NativeRender.LockSource(path,entry?.Stamp??Current.ExpectedSource);
                 if(video==null){
                     if(Current.LibrarySource!=null)library.Validate(Current.LibrarySource);
                     else if(Current.SourceStamp!=Stamp(path))throw new TrinityException("The video changed. Select it again before playing.");

@@ -114,3 +114,9 @@
 - Upscale keeps both methods in view at the smallest supported size. A blue Matrix header, check marks, larger dimensions and a separate status row make the source, selected options and next action easier to see.
 - Upscale ties processing to the file you previewed. The window close button waits for cancellation and cleanup. Cancel alone returns you to the same picture.
 - Save to Files still creates a separate result. The comparison view and the original stay available after saving.
+
+## v3.2.1
+
+- Studio shows the original pixel dimensions and byte size for a locally decoded source. The canvas shows its shape and aspect ratio. Unknown dimensions stay hidden.
+- A draft, render batch, history entry, frame extraction and export check which file you reviewed. Replacing the file with another of identical size and timestamp now requires reviewing it again.
+- A saved recipe still carries no file identity or local path. File checks stay in memory.

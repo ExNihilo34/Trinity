@@ -9,11 +9,12 @@ internal static class MediaCopy
 {
     internal static Task<string> Save(string source, string? destination, CancellationToken token,
         MediaLibrary? library = null, LibraryFile? selected = null,
-        IProgress<(long Bytes, long Total)>? progress = null, Action<long,long>? checkpoint = null)
+        IProgress<(long Bytes, long Total)>? progress = null, Action<long,long>? checkpoint = null,
+        MediaStamp? expected = null)
         => Task.Run(() =>
         {
             token.ThrowIfCancellationRequested();
-            using var input = NativeRender.LockSource(source);
+            using var input = NativeRender.LockSource(source, expected);
             if (selected != null)
             {
                 if (selected.FullPath != source || library == null)

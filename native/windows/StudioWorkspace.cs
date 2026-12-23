@@ -50,7 +50,7 @@ internal sealed class StudioWorkspace
         return true;
     }
 
-    internal string? AddResult(NativeResult result, (long Length, DateTime Modified) stamp, BitmapSource? original)
+    internal string? AddResult(NativeResult result, MediaStamp stamp, BitmapSource? original)
     {
         history.Insert(0, new(result, stamp, original == null ? null : new(original)));
         if (history.Count <= 40) return null;
@@ -70,7 +70,7 @@ internal sealed class StudioWorkspace
 
 // History can compare against the exact preview used at submission. It must never substitute
 // another selection at the same path, nor retain 40 full-size private images in memory.
-internal sealed record HistoryEntry(NativeResult Result, (long Length, DateTime Modified) Stamp,
+internal sealed record HistoryEntry(NativeResult Result, MediaStamp Stamp,
                                     WeakReference<BitmapSource>? Original)
 {
     internal BitmapSource? ComparisonFor(Draft current) =>
@@ -91,7 +91,9 @@ internal sealed class Draft(int workflow)
     internal LibraryFile? LibrarySource;
     internal BitmapSource? SourcePreview;
     internal string Checkpoint = "";
-    internal (long Length, DateTime Modified)? SourceStamp;
+    internal MediaStamp? SourceStamp;
+    internal MediaStamp? ExpectedSource=>LibrarySource is {} item ? MediaStamp.From(item) : SourceStamp;
+    internal (int Width,int Height)? SourceSize;
 
     sealed record Tuning(int Size, string Width, string Height, string Steps, string Cfg,
                          string Frames, string Fps, string Segments, double Strength);
