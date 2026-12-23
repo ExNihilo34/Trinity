@@ -329,6 +329,7 @@ internal static partial class Layout
             CheckNoteSaving(client,library,copies[0],output);
             CheckFileCopies(client,Path.Combine(root.FullName,"copy-checks"),output);
             CheckLargeGallery(client,library,output);
+            CheckGalleryBrowse(client,Path.Combine(root.FullName,"browse-checks"),output);
             Console.WriteLine("Passed Files gallery, previews, resizing, search, filters, page navigation, labels, import, safe copies and private workflow handoffs.");
         }finally{
             if(root.Parent?.FullName==Path.TrimEndingDirectorySeparator(Path.GetTempPath()) &&

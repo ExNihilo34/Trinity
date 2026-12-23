@@ -19,6 +19,7 @@ public partial class DetailView : UserControl
     internal double Scale {get;private set;}=1;
     internal Rect Bounds {get;private set;}=Rect.Empty;
     internal bool Opened=>Visibility==Visibility.Visible;
+    internal event Action<int>? Browse;
     double Dpi=>VisualTreeHelper.GetDpi(Stage).DpiScaleX;
     double FitScale=>Math.Min(Stage.ActualWidth/Photo.Width,Stage.ActualHeight/Photo.Height)*Dpi;
     double Minimum=>Math.Min(1,FitScale);
@@ -47,9 +48,37 @@ public partial class DetailView : UserControl
         Stage.ReleaseMouseCapture();
         Visibility=Visibility.Collapsed;
         Photo.Source=primary=comparison=null;
+        Navigation.Visibility=PreviewStatus.Visibility=Visibility.Collapsed;
+        ZoomBar.IsEnabled=true;
         Bounds=Rect.Empty;
         if(previous is UIElement {IsVisible:true,IsEnabled:true} control)control.Focus();
         previous=null;
+    }
+
+    internal void Position(int index,int total){
+        Navigation.Visibility=Visibility.Visible;
+        PreviousFile.IsEnabled=index>0;
+        NextFile.IsEnabled=index+1<total;
+        IndexText.Text=$"{index+1:N0} / {total:N0}";
+        DetailClose.ToolTip="Return to Files   ·   Esc";
+    }
+    void Step(object sender,RoutedEventArgs e)=>Move(sender==PreviousFile?-1:1);
+    void Move(int step){
+        if(Navigation.Visibility==Visibility.Visible && (step<0?PreviousFile:NextFile).IsEnabled)Browse?.Invoke(step);
+    }
+    internal void GalleryPicture(string title,BitmapSource? picture,bool loading=false){
+        if(!Opened)return;
+        Stage.ReleaseMouseCapture();
+        DetailTitle.Text=first=title;
+        Photo.Source=primary=picture;
+        Bounds=Rect.Empty;
+        ZoomBar.IsEnabled=picture!=null;
+        PreviewStatus.Visibility=picture==null?Visibility.Visible:Visibility.Collapsed;
+        if(picture!=null){Display(true);return;}
+        Level.Text="—";
+        DetailSize.Text="Files";
+        StatusTitle.Text=loading?"Loading preview…":"Preview unavailable";
+        StatusHint.Text=loading?"":"Choose another file or return to Files and refresh.";
     }
 
     void Display(bool reset){
@@ -129,6 +158,8 @@ public partial class DetailView : UserControl
         if(!Opened)return false;
         switch(key){
             case Key.Escape:Close();break;
+            case Key.PageUp:Move(-1);break;
+            case Key.PageDown:Move(1);break;
             case Key.D0:case Key.NumPad0:Fit();break;
             case Key.D1:case Key.NumPad1:Zoom(1);break;
             case Key.OemPlus:case Key.Add:Zoom(Scale*1.5);break;

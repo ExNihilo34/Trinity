@@ -114,6 +114,7 @@ Only these files go into the Native source backup. Review every addition before 
 - windows/tests/Layout/Finder.cs
 - windows/tests/Layout/FrameChecks.cs
 - windows/tests/Layout/Framing.cs
+- windows/tests/Layout/GalleryBrowse.cs
 - windows/tests/Layout/Labels.cs
 - windows/tests/Layout/LargeGallery.cs
 - windows/tests/Layout/Layout.csproj

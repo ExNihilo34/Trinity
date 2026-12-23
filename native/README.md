@@ -1,4 +1,4 @@
-# Trinity Native v3.3.2
+# Trinity Native v3.3.3
 
 A Windows image and video studio with a native WPF interface. Write a prompt, refine a picture, animate a still or grade a clip. Everything in **Native** renders on the PC. No embedded browser, Java service, remote account or model subscription is involved in this path.
 
@@ -32,7 +32,7 @@ Use PowerShell 7.4+ and the .NET 10 SDK with Windows Desktop and ASP.NET Core ta
 .\Package.ps1
 ```
 
-This runs the standard offline checks and builds the desktop app and Companion in `../releases/Trinity-Native-v3.3.2`. It verifies every file inside three ZIPs in `../Backups/Trinity-Native-v3.3.2` using SHA-256. These archives cover the apps and [listed native source files](SOURCE-FILES.md). Keep a separate backup of your own work.
+This runs the standard offline checks and builds the desktop app and Companion in `../releases/Trinity-Native-v3.3.3`. It verifies every file inside three ZIPs in `../Backups/Trinity-Native-v3.3.3` using SHA-256. These archives cover the apps and [listed native source files](SOURCE-FILES.md). Keep a separate backup of your own work.
 
 Packaging stops if either version folder exists. To keep an earlier build, run `.\Package.ps1 -Destination D:\Builds\FreshFolder` with a new local folder of your choice. For a desktop-only development build use `.\windows\Build.ps1`. Running the desktop requires the x64 .NET 10 Desktop Runtime. The optional Companion requires the x64 ASP.NET Core 10 runtime.
 
@@ -66,7 +66,7 @@ For **pictures and video**, review the model and engine licenses, then run the f
 If you used a custom destination, include `-ReleaseFolder` on both commands. This example prepares media tools only, using local files in `D:\Tools\bin` and the custom destination above.
 
 ```powershell
-$release = 'D:\Builds\FreshFolder\releases\Trinity-Native-v3.3.2'
+$release = 'D:\Builds\FreshFolder\releases\Trinity-Native-v3.3.3'
 .\Prepare-Tools.ps1 -ReleaseFolder $release -MediaSource 'D:\Tools\bin'
 .\Prepare-Tools.ps1 -ReleaseFolder $release -VerifyOnly
 ```
@@ -76,8 +76,8 @@ Preparation copies missing media tools and leaves existing files in place. A dif
 The sibling folders below retain compatibility with existing file libraries. A Java runtime is optional for this layout.
 
 ```text
-Trinity-Native-v3.3.2/
-  Trinity-Windows-v3.3.2/Trinity-Windows-v3.3.2.exe
+Trinity-Native-v3.3.3/
+  Trinity-Windows-v3.3.3/Trinity-Windows-v3.3.3.exe
   Trinity-v2.81.0/bin/{ffmpeg.exe,ffprobe.exe}
   Trinity-v2.81.0/output/
   java-tools/trinity-ai/engine/sd-cli.exe   (with matching DLLs)

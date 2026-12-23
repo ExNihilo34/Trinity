@@ -191,6 +191,11 @@
                             <Grid>
                                 <TextBlock x:Name="PreviewHint" Style="{StaticResource Hint}" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="9" TextAlignment="Center"/>
                                 <Image x:Name="Picture" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="Selected file preview"/>
+                                <Button x:Name="InspectFile" Visibility="Collapsed" Click="InspectPicture" HorizontalAlignment="Right"
+                                        VerticalAlignment="Bottom" Margin="5" Padding="9,6" Background="#EC0C203B" BorderBrush="#487AB2"
+                                        AutomationProperties.Name="Inspect file preview" ToolTip="Inspect picture or first frame   ·   Ctrl+I">
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8A3;" Style="{StaticResource Symbol}" Foreground="{StaticResource Ice}"/><TextBlock Text="Inspect"/></StackPanel>
+                                </Button>
                                 <Button x:Name="PlayButton" Style="{StaticResource Primary}" Click="PlayVideo" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="5">
                                     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Symbol}" Text="&#xE768;"/><TextBlock Text="Play video"/></StackPanel>
                                 </Button>
@@ -283,6 +288,7 @@
             <TextBlock x:Name="Notice" Style="{StaticResource Hint}" AutomationProperties.LiveSetting="Polite" VerticalAlignment="Center"/>
         </DockPanel>
     </Grid>
+    <local:DetailView x:Name="Viewer"/>
     <Grid x:Name="LocationOverlay" Visibility="Collapsed" Background="#D8010712" KeyboardNavigation.TabNavigation="Cycle"
           KeyboardNavigation.ControlTabNavigation="Cycle" MouseDown="LocationOutside">
         <Border Style="{StaticResource Panel}" Padding="24,19,24,22" BorderBrush="#5082BB" VerticalAlignment="Center" MaxWidth="655" Margin="20">

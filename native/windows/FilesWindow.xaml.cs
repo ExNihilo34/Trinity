@@ -65,6 +65,7 @@ public partial class FilesWindow : Window
         this.client=client;this.library=library;initial=select;this.target=target;
         WriteNote=library.Update;
         InitializeComponent();
+        Viewer.Browse+=BrowseFile;
         App.PlaceCheckWindow(this);
         Width=Math.Min(1450,SystemParameters.WorkArea.Width*.9);
         Height=Math.Min(980,SystemParameters.WorkArea.Height*.9);
@@ -253,10 +254,32 @@ public partial class FilesWindow : Window
         catch(TrinityException){} // A stale file will be rechecked before any action.
     }
 
+    internal Task BrowseWork {get;private set;}=Task.CompletedTask;
+    int CurrentIndex=>page*PageSize+Gallery.SelectedIndex;
+    void InspectPicture(object? sender,RoutedEventArgs? e){
+        if(SavingNote || Filtering || copy!=null || scanning || Deciding || Viewer.Opened ||
+            Selected is not {} item || InspectFile.Visibility!=Visibility.Visible ||
+            Picture.Source is not BitmapSource image)return;
+        Viewer.Open(image,item.Title);
+        Viewer.Position(CurrentIndex,matches.Count);
+    }
+    void BrowseFile(int offset){
+        int next=CurrentIndex+offset;
+        if(!Viewer.Opened || next<0 || next>=matches.Count)return;
+        int nextPage=next/PageSize;
+        if(nextPage==page)Gallery.SelectedIndex=next%PageSize;
+        else{
+            page=nextPage;
+            ShowPage(next%PageSize);
+        }
+        RevealSelectionAfterLayout();
+    }
     async void SelectionChanged(object sender,SelectionChangedEventArgs e){
         Cancel(ref preview);
         selectedPreview=null;
         Picture.Source=null;
+        Picture.Visibility=Visibility.Visible;
+        InspectFile.Visibility=Visibility.Collapsed;
         Details.Visibility=Show(Selected!=null);
         if(Selected is not LibraryFile item)return;
         FileTitle.Text=item.Title;FileTitle.ToolTip=item.Title;
@@ -272,7 +295,11 @@ public partial class FilesWindow : Window
         Message(item.Video?"Restyle the video, or enlarge a copy. The preview shows the first frame.":
             "Edit or animate this image, or enlarge a copy. Your original stays in place.");
         PreviewHint.Text="Loading preview…";
-        if(!OfflineTest)await LoadSelectedPreview();
+        if(Viewer.Opened){
+            Viewer.Position(CurrentIndex,matches.Count);
+            Viewer.GalleryPicture(item.Title,null,true);
+            await (BrowseWork=LoadSelectedPreview());
+        }else if(!OfflineTest)await LoadSelectedPreview();
     }
 
     internal async Task LoadSelectedPreview(){
@@ -280,6 +307,7 @@ public partial class FilesWindow : Window
         Cancel(ref preview);
         preview=new();
         var ct=preview.Token;
+        InspectFile.Visibility=Visibility.Collapsed;
         try{
             library.Validate(item);
             Picture.Source=(Gallery.SelectedItem as Tile)?.Thumbnail;
@@ -291,10 +319,20 @@ public partial class FilesWindow : Window
             library.Validate(item);
             lastImage=image;lastKey=ImageKey(item);
             Picture.Source=image?.Image;
+            Picture.Visibility=Show(image!=null);
+            InspectFile.Visibility=Show(image!=null);
+            Viewer.GalleryPicture(item.Title,image?.Image);
             ShowProperties(item,image);
             PreviewHint.Text=image==null?"Preview unavailable":"";
         }catch(OperationCanceledException){}
-        catch(Exception ex){if(!ct.IsCancellationRequested){Picture.Source=null;PreviewHint.Text="Preview unavailable";Failure(ex);}}
+        catch(Exception ex){
+            if(!ct.IsCancellationRequested){
+                Picture.Source=null;
+                Picture.Visibility=Visibility.Collapsed;
+                Viewer.GalleryPicture(item.Title,null);
+                PreviewHint.Text="Preview unavailable";Failure(ex);
+            }
+        }
     }
     void ShowProperties(LibraryFile item,LibraryPreview.Decoded? preview)
     {
@@ -478,6 +516,13 @@ public partial class FilesWindow : Window
         if(e.OriginalSource==LocationOverlay){e.Handled=true;HideLocations(null,null);}
     }
     void Keys(object sender,KeyEventArgs e){
+        if(Viewer.Opened){
+            if(e.Key==Key.I && Keyboard.Modifiers==ModifierKeys.Control){
+                if(!e.IsRepeat)Viewer.Close();
+                e.Handled=true;
+            }else e.Handled=Viewer.HandleKey(e.Key);
+            return;
+        }
         if(LocationOverlay.Visibility==Visibility.Visible){
             if(e.Key==Key.Escape){HideLocations(null,null);e.Handled=true;}
             return;
@@ -518,6 +563,7 @@ public partial class FilesWindow : Window
         else if(e.Key==Key.Space && Keyboard.Modifiers==ModifierKeys.None && Gallery.IsKeyboardFocusWithin){
             if(!e.IsRepeat)ToggleStar(null,null);
         }
+        else if(Keyboard.Modifiers==ModifierKeys.Control && e.Key==Key.I){if(!e.IsRepeat)InspectPicture(null,null);}
         else if(Keyboard.Modifiers==ModifierKeys.Control && e.Key==Key.U)Enlarge(null,null);
         else if(Keyboard.Modifiers==ModifierKeys.Control && e.Key==Key.S)SaveCopy(null,null);
         else if(e.Key==Key.Enter && Gallery.IsKeyboardFocusWithin && Selected is { } item)
@@ -530,6 +576,7 @@ public partial class FilesWindow : Window
         if(copy!=null)CancelCopy();else Close();
     }
     internal void ClosingFiles(object? sender,CancelEventArgs e){
+        Viewer.Close();
         if(LocationOverlay.Visibility==Visibility.Visible)HideLocations(null,null);
         if(SavingNote){e.Cancel=true;DeferClose(true);return;}
         if(copy!=null){e.Cancel=true;closeAfterCopy=true;CancelCopy();return;}

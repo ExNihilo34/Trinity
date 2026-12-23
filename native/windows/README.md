@@ -1,8 +1,10 @@
-# Trinity for Windows v3.3.2
+# Trinity for Windows v3.3.3
 
-Launch **Trinity-Windows-v3.3.2.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
+Launch **Trinity-Windows-v3.3.3.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
 
 ## Native studio
+
+In **Files**, choose **Inspect** to see a larger picture or video frame. **Page Up** and **Page Down** follow the current filters and sort order, including across gallery pages. **Done** returns to the selected file. If you started writing a label, the editor keeps it attached to the original.
 
 Choose **Inspect** under a picture or press **Ctrl+I** to fill the window. Scroll to zoom toward the pointer, then drag or use the arrow keys. **0** fits the preview, **1** shows its pixels at 100%, and **C** switches between an edit and its original when available. Press **Esc** to return. Inspect uses the preview already on screen, which can be smaller than your saved file.
 

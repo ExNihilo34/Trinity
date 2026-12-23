@@ -136,3 +136,8 @@
 
 - Choose Inspect under a picture or use Ctrl+I for a window-filling view. The wheel zooms around the pointer. Drag or use arrows to pan. Press 0 to fit or 1 for one screen pixel per preview pixel.
 - Press C to switch comparison sides and Esc to return. The header identifies the preview and its actual pixel size. Inspect uses only the displayed bitmap, which may be smaller than the saved file.
+
+## v3.3.3
+
+- Open Inspect on a gallery preview or press Ctrl+I. The arrows and Page Up or Page Down follow the filtered list, even between pages. Done returns to the file in view.
+- The viewer clears the last image before trying the next file. If a picture has moved or changed, it offers recovery instructions and leaves the navigation available. Draft labels remain attached to the original item.

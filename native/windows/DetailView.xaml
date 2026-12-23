@@ -8,6 +8,11 @@
         <DockPanel VerticalAlignment="Center">
             <Image Source="{StaticResource Brand}" Width="31" Height="28" Margin="0,0,13,0"/>
             <Button x:Name="DetailClose" DockPanel.Dock="Right" Content="Done" MinWidth="83" Click="Exit" Style="{StaticResource Primary}" ToolTip="Return to the studio   ·   Esc"/>
+            <StackPanel x:Name="Navigation" Visibility="Collapsed" Orientation="Horizontal" DockPanel.Dock="Right" Margin="14,0,13,0">
+                <Button x:Name="PreviousFile" Click="Step" FontSize="17" Padding="11,3" Content="←" ToolTip="Previous file   ·   Page Up" AutomationProperties.Name="Previous file"/>
+                <TextBlock x:Name="IndexText" Margin="15,0" VerticalAlignment="Center" FontFamily="{StaticResource StudioMono}" Foreground="{StaticResource Ice}"/>
+                <Button x:Name="NextFile" Click="Step" FontSize="17" Padding="11,3" Content="→" ToolTip="Next file   ·   Page Down" AutomationProperties.Name="Next file"/>
+            </StackPanel>
             <Button x:Name="Other" DockPanel.Dock="Right" Margin="0,0,10,0" Click="Swap" Foreground="{StaticResource Ice}" ToolTip="Compare the other preview   ·   C"/>
             <StackPanel VerticalAlignment="Center">
                 <TextBlock x:Name="DetailTitle" FontFamily="{StaticResource StudioDisplay}" FontSize="19" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
@@ -21,7 +26,12 @@
                 <Image x:Name="Photo" Stretch="Fill" IsHitTestVisible="False" SnapsToDevicePixels="True"/>
             </Canvas>
         </Border>
-        <DockPanel Grid.Row="2" VerticalAlignment="Center">
+        <StackPanel Grid.Row="1" x:Name="PreviewStatus" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Image Source="{StaticResource Brand}" Width="44" Margin="0,0,0,16"/>
+            <TextBlock x:Name="StatusTitle" TextAlignment="Center" FontSize="20" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite"/>
+            <TextBlock x:Name="StatusHint" TextAlignment="Center" Style="{StaticResource Hint}" Margin="0,7,0,0"/>
+        </StackPanel>
+        <DockPanel x:Name="ZoomBar" Grid.Row="2" VerticalAlignment="Center">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <Button x:Name="FitView" Content="Fit" MinWidth="64" Click="FitPicture" ToolTip="Show the entire preview   ·   0"/>
                 <Button x:Name="ActualPixels" Content="100%" Margin="7,0,15,0" Click="Actual" ToolTip="One screen pixel per preview pixel   ·   1"/>
