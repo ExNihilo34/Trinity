@@ -20,7 +20,13 @@ public partial class UpscaleWindow : Window
     readonly HashSet<string> owned=new(StringComparer.OrdinalIgnoreCase);
     string? scratch, input, result;
     string title="",aiHint="Checking local availability…";
-    long sourceLength, sourceTime;
+    readonly MediaStamp? initialStamp;
+    MediaStamp sourceStamp;
+    bool closePending;
+    internal Task ProcessWork {get;private set;}=Task.CompletedTask;
+    internal Task SaveWork {get;private set;}=Task.CompletedTask;
+    internal MediaLibrary? SaveLibrary {get;init;}
+    internal Action? ProcessingCheckpoint {get;set;}
     MediaInfo? info;
     int scale=2,resultScale;
     bool neural,resultNeural,available,saved,inFiles,leave;
@@ -29,18 +35,33 @@ public partial class UpscaleWindow : Window
     bool dragging,panning;
     Point dragStart;
     string Ext=>info?.Video==true?".mp4":".png";
-    bool Busy=>active!=null;
+    internal bool Busy=>active!=null;
     internal string? LibraryCopy {get;private set;}
 
-    internal UpscaleWindow(TrinityClient client, Job? job=null, string? file=null)
+    internal UpscaleWindow(TrinityClient client, Job? job=null, string? file=null, MediaStamp? expected=null)
     {
-        this.client=client;initial=job;initialFile=file;
+        this.client=client;initial=job;initialFile=file;initialStamp=expected;
         InitializeComponent();
         new ComparisonControls(Split,ShowAfter,ShowBefore).Describe("Original","Result");
         App.PlaceCheckWindow(this);
         Width=Math.Min(Width,SystemParameters.WorkArea.Width*.95);
         Height=Math.Min(Height,SystemParameters.WorkArea.Height*.93);
         UpdateChoices();
+    }
+
+    void AdaptLayout(object sender,SizeChangedEventArgs e){
+        bool narrow=e.NewSize.Width<800,compact=e.NewSize.Height<560;
+        Grid.SetColumn(Actions,narrow?0:1);
+        Grid.SetRow(Actions,narrow?1:0);
+        Actions.Margin=narrow?new Thickness(0,6,0,0):default;
+        StatusPanel.Margin=narrow?default:new Thickness(0,0,14,0);
+        Notice.MaxHeight=narrow?36:56;
+        WelcomeIcon.Visibility=ClassicHint.Visibility=NeuralHint.Visibility=ShowIf(!compact);
+        MethodTips.Visibility=ShowIf(compact);
+        SettingsCard.Padding=new Thickness(compact?9:13);
+        SizeCard.Padding=compact?new Thickness(8,5,8,5):new Thickness(12,10,12,10);
+        SizeCard.Margin=new Thickness(0,compact?6:12,0,0);
+        MethodTitle.Margin=compact?new Thickness(0,7,0,4):new Thickness(0,16,0,7);
     }
 
     static Visibility ShowIf(bool show)=>show?Visibility.Visible:Visibility.Collapsed;
@@ -62,6 +83,8 @@ public partial class UpscaleWindow : Window
         b.Background=BrushFor(chosen?"Selected":"Surface");
         b.BorderBrush=BrushFor(chosen?"Ice":"Edge");
         b.Foreground=BrushFor(chosen?"Ice":"Fg");
+        var tick=b==DoubleSize?DoubleCheck:b==FourSize?FourCheck:b==Classic?ClassicCheck:NeuralCheck;
+        tick.Visibility=chosen?Visibility.Visible:Visibility.Hidden;
         AutomationProperties.SetItemStatus(b,chosen?"Selected":"");
     }
     void UpdateChoices(){
@@ -129,7 +152,7 @@ public partial class UpscaleWindow : Window
             try{return (Upscaler.AiAvailable,Upscaler.AiHint);}
             catch{return (false,"Could not verify the local AI model. Lanczos is still available.");}
         });
-        if(initial!=null || initialFile!=null)await ReadSource(initialFile,initial);
+        if(initial!=null || initialFile!=null)await ReadSource(initialFile,initial,initialStamp);
         var status=await check;
         if(!leave)AvailabilityChanged(status.Item1,status.Item2);
     }
@@ -157,7 +180,7 @@ public partial class UpscaleWindow : Window
     }
     CancellationTokenSource Begin(string detail){
         active=new CancellationTokenSource();
-        Meter.Value=0;Meter.IsIndeterminate=true;
+        Meter.Value=0;Meter.IsIndeterminate=SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast;
         Message(detail);
         UpdateChoices();
         return active;
@@ -166,6 +189,10 @@ public partial class UpscaleWindow : Window
         active?.Dispose();active=null;
         Meter.IsIndeterminate=false;
         UpdateChoices();
+        if(closePending){
+            closePending=false;
+            Close();
+        }
     }
     static async Task<BitmapSource?> Thumbnail(string source,CancellationToken token){
         try{
@@ -177,7 +204,8 @@ public partial class UpscaleWindow : Window
             return null;
         }
     }
-    async Task ReadSource(string? file,Job? job){
+    internal async Task ReadSource(string? file,Job? job,MediaStamp? expected=null){
+        if(Busy || leave)return;
         var current=Begin(job==null?"Reading local media…":"Copying the result from this session…");
         string? copy=null;
         try{
@@ -187,13 +215,18 @@ public partial class UpscaleWindow : Window
                 file=copy;
             }
             if(file==null)return;
-            var metadata=await Upscaler.InspectAsync(file,current.Token);
-            var stamp=new FileInfo(file);
-            long length=stamp.Length,time=stamp.LastWriteTimeUtc.Ticks;
-            var thumb=await Task.Run(()=>Thumbnail(file,current.Token),current.Token);
+            var (metadata,thumb,stamp)=await Task.Run(async ()=>{
+                using var held=NativeRender.LockSource(file);
+                var identity=MediaStamp.Read(held);
+                if(expected!=null && identity!=expected)
+                    throw new TrinityException("This file changed. Refresh Files and select it again.");
+                var details=await Upscaler.InspectAsync(file,current.Token);
+                var image=await Thumbnail(file,current.Token);
+                return (details,image,identity);
+            },current.Token);
             current.Token.ThrowIfCancellationRequested();
             RemoveTemporary(input);RemoveTemporary(result);
-            input=file;copy=null;sourceLength=length;sourceTime=time;
+            input=file;copy=null;sourceStamp=stamp;
             title=job==null?Path.GetFileNameWithoutExtension(file):"Trinity-"+job.Seed;
             SetInput(metadata,thumb,job==null?Path.GetFileName(file):$"Recent {(job.Video?"video":"image")}   ·   Seed {job.Seed}");
             Message(thumb==null?"Preview unavailable. You can still try upscaling this file.":
@@ -219,22 +252,33 @@ public partial class UpscaleWindow : Window
     void Report(CancellationTokenSource owner,double fraction,string label){
         if(active!=owner || owner.IsCancellationRequested)return;
         bool known=double.IsFinite(fraction) && fraction>=0;
-        Meter.IsIndeterminate=!known;
+        Meter.IsIndeterminate=!known && SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast;
         if(known)Meter.Value=Math.Clamp(fraction,0,1);
         Message(known?$"{Meter.Value:P0}    ·    {label}":label);
     }
-    async void Process(object? sender,RoutedEventArgs? e){
+    void Process(object? sender,RoutedEventArgs? e){
+        if(!Busy && !leave)ProcessWork=ProcessAsync();
+    }
+    async Task ProcessAsync(){
         if(input==null || info==null || Busy || !ProcessButton.IsEnabled || !MayDiscard("Compute another version?"))return;
         var current=Begin($"Preparing {scale}× {Algorithm(neural)}…");
         string? target=null;
         try{
-            var stamp=new FileInfo(input);
-            if(!stamp.Exists || stamp.Length!=sourceLength || stamp.LastWriteTimeUtc.Ticks!=sourceTime)
-                throw new TrinityException("This source changed or moved. Open it again before upscaling.");
             target=NewTemporary(Ext);
             var progress=new Progress<(double Fraction,string Detail)>(value=>Report(current,value.Fraction,value.Detail));
             string source=input;
-            await Task.Run(()=>Upscaler.RunAsync(source,target,scale,neural,progress,current.Token),current.Token);
+            var expected=sourceStamp;
+            var factor=scale;
+            var ai=neural;
+            var checkpoint=ProcessingCheckpoint;
+            await Task.Run(async ()=>{
+                using var held=NativeRender.LockSource(source);
+                if(MediaStamp.Read(held)!=expected)
+                    throw new TrinityException("This source changed. Open it again before upscaling.");
+                checkpoint?.Invoke();
+                current.Token.ThrowIfCancellationRequested();
+                await Upscaler.RunAsync(source,target,factor,ai,progress,current.Token);
+            },current.Token);
             current.Token.ThrowIfCancellationRequested();
             Report(current,-1,"Preparing comparison…");
             var preview=await Task.Run(()=>Thumbnail(target,current.Token),current.Token);
@@ -262,9 +306,11 @@ public partial class UpscaleWindow : Window
             $"Save the full {size} result to Files to use it in another workflow.",!both);
     }
 
-    async void Save(object? sender,RoutedEventArgs? e){
+    void Save(object? sender,RoutedEventArgs? e){
+        if(!Busy && !leave)SaveWork=SaveAsync(ReferenceEquals(sender,SaveFiles));
+    }
+    async Task SaveAsync(bool toFiles){
         if(result==null || info==null || Busy || leave)return;
-        bool toFiles=ReferenceEquals(sender,SaveFiles);
         if(toFiles && inFiles)return;
         string? destination=null;
         if(!toFiles){
@@ -279,7 +325,7 @@ public partial class UpscaleWindow : Window
         var current=Begin("Saving a new copy…");
         try{
             if(destination==null){
-                LibraryCopy=await SaveToFiles(result,resultScale,new MediaLibrary(),current.Token);
+                LibraryCopy=await SaveToFiles(result,resultScale,SaveLibrary??new MediaLibrary(),current.Token);
                 inFiles=true;
                 Message("Saved to Files as "+Path.GetFileName(LibraryCopy)+".");
             }else{
@@ -377,6 +423,7 @@ public partial class UpscaleWindow : Window
         }
     }
     void Keys(object sender,KeyEventArgs e){
+        if(e.IsRepeat && e.Key is Key.Escape or Key.Enter or Key.S or Key.O){e.Handled=true;return;}
         if(Keyboard.Modifiers==ModifierKeys.Control){
             if(e.Key==Key.O)OpenFile(null,null);
             else if(e.Key==Key.S)Save(null,null);
@@ -400,14 +447,14 @@ public partial class UpscaleWindow : Window
     }
     void Cancel(){
         active?.Cancel();
-        Message("Cancelling…");
+        Message(closePending?"Cancelling before closing…":"Cancelling…");
         UpdateChoices();
     }
     void Done(object? sender,RoutedEventArgs? e){
         if(Busy)Cancel();else Close();
     }
     void OnClose(object? sender,CancelEventArgs e){
-        if(Busy){e.Cancel=true;Cancel();return;}
+        if(Busy){e.Cancel=true;closePending=true;Cancel();return;}
         if(!MayDiscard("Close Upscale?")){e.Cancel=true;return;}
         leave=true;
         Before.Source=After.Source=null;

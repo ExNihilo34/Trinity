@@ -352,7 +352,7 @@ public partial class FilesWindow : Window
         if(SavingNote || Filtering || Selected is not { } item)return;
         try{
             library.Validate(item);
-            var dialog=new UpscaleWindow(client,file:item.FullPath){Owner=this};
+            var dialog=new UpscaleWindow(client,file:item.FullPath,expected:MediaStamp.From(item)){Owner=this};
             dialog.ShowDialog();
             if(dialog.LibraryCopy is string path){
                 await Reload(path,true);

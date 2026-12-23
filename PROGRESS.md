@@ -2,7 +2,7 @@
 
 ## Current state
 
-The current tested candidate is v3.1.7 after 19 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
+The current tested candidate is v3.2.0 after 20 runs. The rollback release remains v2.0.0 at 0726600. Times are Pacific. Stop feature work at 4:15 AM on December 23, 2026. Review every candidate commit before the 4:50 AM publication deadline. The complete private brief is in the local project record only.
 
 ## Review before the first design
 
@@ -22,7 +22,7 @@ Preserve existing workflows and file formats, local labels, favorites, models an
 
 ## Next ideas
 
-Make both enlargement methods easy to find, protect source identity and review the cancel and close paths.
+Extend source protection through Studio actions and show original dimensions before a render.
 
 ## Preflight and short plan
 
@@ -148,3 +148,9 @@ Used Microsoft's [file sharing rules](https://learn.microsoft.com/en-us/dotnet/a
 In a targeted run, 25,000 synthetic records already in memory took 33.4 ms for initial sort and display. Six narrow searches took 810.9 ms total including the 110 ms typing delay per search. These measurements exclude disk scanning and real thumbnail loading. Verified partial pages, combined filters, rapid edits and sorts, clearing, relabeled snapshots, small lists and closing during work. Inspected pending and completed layouts, then tightened the activity strip to reduce vertical movement. Checked the public sample PNG and MP4 with two synthetic catalogs. All four remained byte-identical. Passed desktop release, launch and active cancellation, service, companion, media and layout checks.
 
 Consulted [.NET cancellation guidance](https://learn.microsoft.com/en-us/dotnet/standard/threading/cancellation-in-managed-threads) and [WPF worker threads](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/threading-model).
+
+## v3.2.0 · A clearer Upscale window and safer enlargement
+
+The first integration build started before all the new controls existed. Completed the layout and rebuilt. Inspected empty, working, comparison, saved and video views at compact and normal sizes. Measured both method buttons within the scroll viewport. Exercised the real Upscale controls with a generated transparent PNG, processed it, saved to an isolated library and checked the output dimensions and transparency. A stalled worker refused writes to the previewed file. Verified Cancel, deferred close and rejection of a byte-identical replacement with the same timestamp. The separate engine tests passed for real local AI at 2× and 4×, transparency, rotation, 16-bit PNG, AAC, silent video and a two-frame 7680 × 4320 clip. Desktop build, launch, active cancellation, service, companion, media and layout checks passed.
+
+Used the Windows [responsive layout guidance](https://learn.microsoft.com/en-us/windows/apps/design/layout/responsive-design) for compact actions and the existing file identification checks. Native file dialogs and visual quality of long 8K films remain untested.

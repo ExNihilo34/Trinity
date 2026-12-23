@@ -108,3 +108,9 @@
 - Files indexes search text in memory, sorts and counts large selections off the interface thread, and reuses video totals when paging. Closing, refreshing or typing a new query retires the old results.
 - A blue search indicator shows when results are updating. The old gallery stays visible with file actions disabled while you keep typing.
 - Suppress the final copy-cancelled message after a deferred close.
+
+## v3.2.0
+
+- Upscale keeps both methods in view at the smallest supported size. A blue Matrix header, check marks, larger dimensions and a separate status row make the source, selected options and next action easier to see.
+- Upscale ties processing to the file you previewed. The window close button waits for cancellation and cleanup. Cancel alone returns you to the same picture.
+- Save to Files still creates a separate result. The comparison view and the original stay available after saving.

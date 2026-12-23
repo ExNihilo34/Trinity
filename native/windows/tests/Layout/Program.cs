@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -54,7 +55,7 @@ internal static partial class Layout
             root.Measure(new Size(width,height));root.Arrange(new Rect(0,0,width,height));root.UpdateLayout();
             Check(!w.IsLoaded && !w.IsVisible,"upscale tests remain offscreen");
             foreach(var elem in new FrameworkElement[]{w.Choose,w.View,w.ProcessButton,w.Dismiss,w.SaveCopy,w.SaveFiles,
-                w.SettingsScroller,w.DoubleSize,w.FourSize,w.Notice,w.Compare,w.ZoomPanel}){
+                w.SettingsScroller,w.DoubleSize,w.FourSize,w.Classic,w.Neural,w.Notice,w.Compare,w.ZoomPanel}){
                 if(elem.Visibility==Visibility.Collapsed || elem.Parent is FrameworkElement {Visibility:Visibility.Collapsed} || elem.Name=="Prompt" && elem.Parent is FrameworkElement panel && panel.Parent is FrameworkElement {Visibility:Visibility.Collapsed})continue;
                 var p=elem.TranslatePoint(new Point(),root);
                 Check(elem.ActualWidth>=35 && elem.ActualHeight>=10 && p.X>=0 && p.Y>=0 &&
@@ -62,13 +63,23 @@ internal static partial class Layout
                     "upscale "+state+" "+elem.Name+" at "+width+", "+p+" "+elem.RenderSize);
             }
             Check(w.View.ActualHeight>160 && w.SettingsScroller.ScrollableWidth==0,"upscale settings remain usable");
+            var method=w.Neural.TranslatePoint(new Point(),w.SettingsScroller);
+            Check(method.Y>=0 && method.Y+w.Neural.ActualHeight<=w.SettingsScroller.ViewportHeight+1,
+                $"whole AI choice visible in {state} at {width}: bottom {method.Y+w.Neural.ActualHeight}, viewport {w.SettingsScroller.ViewportHeight}");
             if(width<1500)SaveScreen(root,width,height,"upscale-"+state,output);
         }
     }
     static void TestUpscale(TrinityClient client,string? output){
         // No media tools, models, renderer, network or live installation are used here.
         var window=new UpscaleWindow(client);
+        void Choices(int scale,bool neural){
+            foreach(var (button,chosen) in new[]{(window.DoubleSize,scale==2),(window.FourSize,scale==4),
+                (window.Classic,!neural),(window.Neural,neural)})
+                Check(AutomationProperties.GetItemStatus(button)==(chosen?"Selected":""),
+                    $"accessible choice for {button.Name} at {scale}x with AI {neural}");
+        }
         window.AvailabilityChanged(false,"The AI model is missing. Lanczos is available.");
+        Choices(2,false);
         Check(window.Choose.IsEnabled && !window.SaveCopy.IsEnabled && !window.SaveFiles.IsEnabled && !window.ProcessButton.IsEnabled &&
               !window.Neural.IsEnabled,"available offline without a model");
         DrawUpscale(window,"empty",output);
@@ -78,8 +89,10 @@ internal static partial class Layout
         Check(window.ProcessButton.IsEnabled && window.OutputSize.Text=="1824 × 1152","2x exact image dimensions");
         window.AvailabilityChanged(true,"Ready");
         Click(window.FourSize);
+        Choices(4,false);
         Check(window.OutputSize.Text=="3648 × 2304","4x exact image dimensions");
         Click(window.Neural);
+        Choices(4,true);
         Check(window.Neural.IsEnabled && window.ProcessButton.IsEnabled,"eligible AI choice");
         window.SetResult("preview.png",after);
         Check(window.SaveCopy.IsEnabled && window.SaveFiles.IsEnabled && window.Compare.Visibility==Visibility.Visible &&
@@ -101,9 +114,11 @@ internal static partial class Layout
         Check(window.Fit.IsEnabled && window.Before.Width==window.After.Width,"synchronized zoom");
         Click(window.Fit);
         Click(window.DoubleSize);
+        Choices(2,true);
         Check(window.AfterLabel.Text.Contains("4×") && window.SaveCopy.IsEnabled &&
             window.Notice.Text.Contains("4×"),"changing choices keeps the processed result identified");
         window.SetInput(new MediaInfo(3840,2160,true,false),before,"Movie.mp4");
+        Choices(2,false);
         Check(!window.Neural.IsEnabled && window.DoubleSize.IsEnabled && !window.FourSize.IsEnabled &&
             !window.SaveCopy.IsEnabled && !window.SaveFiles.IsEnabled && window.OutputSize.Text=="7680 × 4320","8K output limit, no stale result");
         window.SetResult("movie.mp4",after);
@@ -112,6 +127,7 @@ internal static partial class Layout
         window.SetInput(new MediaInfo(512,320,false,true),before,"Transparent.png");
         Check(!window.Neural.IsEnabled && window.FourSize.IsEnabled,"transparent images stay on Lanczos");
         window.SetInput(new MediaInfo(8000,8000,false,false),null,"Large.png");
+        Choices(0,false);
         Check(!window.ProcessButton.IsEnabled && window.LimitHint.Visibility==Visibility.Visible,"impossible output disabled");
         var root=Directory.CreateTempSubdirectory("trinity-upscale-check-");
         try{
@@ -301,6 +317,7 @@ internal static partial class Layout
         ModelIntegrity(client,output,args.Contains("--large"));
         Check(w.UpscaleFile.IsEnabled,"offline upscale entry");
         TestUpscale(client,output);
+        if(args.Contains("--media"))CheckUpscaleActivity(client,output);
         TestFiles(client,output);
         Check(MainWindow.SourceWorkflow("still.JPG",0)==1 && MainWindow.SourceWorkflow("still.png",2)==2 &&
             MainWindow.SourceWorkflow("clip.mp4",0)==3 && MainWindow.SourceWorkflow("notes.pdf",0)==-1,"file drop routing");
