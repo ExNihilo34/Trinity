@@ -50,7 +50,10 @@ public sealed record Job(string Id, string Mode, string Renderer, string Status,
     public string Route {get;init;}="";
 }
 
-public sealed class TrinityException(string message) : Exception(message);
+public sealed class TrinityException(string message) : Exception(message)
+{
+    internal bool InvalidCheckpoint { get; init; }
+}
 
 public sealed record RenderRequest
 {

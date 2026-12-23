@@ -57,3 +57,9 @@
 - Model downloads now check the size and identity of the partial file and its saved details again under the library lock. Discard targets the exact reviewed file. A second window can no longer silently discard later progress.
 - Paused downloads have a progress bar. If the same model is already installed, the extra copy stays visible and can be discarded separately.
 - The blue Matrix model manager has a new header, clear prompts and compact layouts. Finishing while a close question is open dismisses the stale question. The next operation stays independent.
+
+## v3.0.10
+
+- A blocked model, damaged selection or unreadable description no longer hides other readable models. The manager warns you if the saved choice is missing and asks you to choose a model.
+- The Verified badge follows the file that passed. A failed integrity check shows the exact filename and steps to replace it safely. The original stays in place.
+- An interrupted installation can finish without overwriting its existing description.

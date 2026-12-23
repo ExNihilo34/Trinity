@@ -7,6 +7,8 @@
     ShowInTaskbar="False" Loaded="OnOpen" Closing="OnClose" PreviewKeyDown="Keys">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="Show"/>
+        <SolidColorBrush x:Key="RepairTint" Color="#31222A"/>
+        <SolidColorBrush x:Key="RepairLine" Color="#A56848"/>
         <Style x:Key="Link" TargetType="Button" BasedOn="{StaticResource Bare}">
             <Setter Property="Padding" Value="3,2"/>
             <Setter Property="Margin" Value="0,0,10,0"/>
@@ -19,6 +21,7 @@
         <DataTemplate x:Key="ModelRow">
             <Border Style="{StaticResource Panel}" Margin="0,0,4,9" Padding="14,13" BorderBrush="{Binding Outline}">
                 <Grid>
+                    <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <Border CornerRadius="11" VerticalAlignment="Top" Background="{Binding Tile}" Width="42" Height="42">
                         <TextBlock Style="{StaticResource Symbol}" Text="{Binding Icon}" FontSize="19" Width="22" Margin="0"
@@ -27,7 +30,7 @@
                     <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Name}" FontFamily="{StaticResource StudioDisplay}" FontWeight="SemiBold" FontSize="17" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
                         <TextBlock Text="{Binding FileName}" Style="{StaticResource Hint}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                   Margin="0,2,0,0" ToolTip="{Binding FileName}"/>
+                                   Margin="0,2,0,0" ToolTip="{Binding FileName}" Visibility="{Binding ShowFileName, Converter={StaticResource Show}}"/>
                         <TextBlock Style="{StaticResource Hint}" Text="{Binding Description}" Margin="0,5,0,0" Visibility="{Binding HasDescription, Converter={StaticResource Show}}"/>
                         <ProgressBar Value="{Binding Completion, Mode=OneWay}" Background="{StaticResource Edge}" Foreground="{StaticResource Ice}"
                                      Height="4" Margin="0,10,0,2" BorderThickness="0" Visibility="{Binding Paused, Converter={StaticResource Show}}"/>
@@ -48,15 +51,26 @@
                             <Button Content="Verify" Click="Verify" Style="{StaticResource Action}" ToolTip="Check the installed file against its SHA-256 checksum"
                                     Visibility="{Binding HasModel, Converter={StaticResource Show}}"/>
                             <Button Content="Remove" Click="Remove" Style="{StaticResource Action}" Foreground="{StaticResource Warn}" IsEnabled="{Binding CanRemove}"
-                                    ToolTip="{Binding RemovalHint}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding HasModel, Converter={StaticResource Show}}"/>
+                                    ToolTip="{Binding RemovalHint}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding ShowRemove, Converter={StaticResource Show}}"/>
                             <Button Content="Use" Click="Select" Style="{StaticResource Primary}" Margin="6,0,0,0" MinWidth="60"
-                                    ToolTip="Select this model for Native and Local AI" Visibility="{Binding CanRemove, Converter={StaticResource Show}}"/>
+                                    ToolTip="Select this model for Native and Local AI" Visibility="{Binding CanSelect, Converter={StaticResource Show}}"/>
                             <Button Content="Discard" Click="Discard" Style="{StaticResource Action}" Foreground="{StaticResource Warn}"
                                     ToolTip="Discard this partial download" Visibility="{Binding Paused, Converter={StaticResource Show}}"/>
                             <Button Content="{Binding ActionText}" Click="Download" Style="{StaticResource Primary}" Margin="6,0,0,0"
                                     ToolTip="Review the file and its size before downloading" Visibility="{Binding CanDownload, Converter={StaticResource Show}}"/>
                         </StackPanel>
                     </StackPanel>
+                    <Border Grid.Row="1" Grid.ColumnSpan="3" CornerRadius="9" Margin="0,10,0,0" Padding="12,10" Background="{StaticResource RepairTint}"
+                            Visibility="{Binding Invalid, Converter={StaticResource Show}}">
+                        <StackPanel>
+                            <TextBlock Foreground="{StaticResource Warn}" FontWeight="SemiBold" Text="Replace this file before using the model"/>
+                            <TextBox Margin="0,5,0,5" Text="{Binding Model.FileName, Mode=OneWay}" IsReadOnly="True" Padding="7,4"
+                                     AutomationProperties.Name="File to replace" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap"
+                                     TextOptions.TextFormattingMode="Ideal"/>
+                            <TextBlock Style="{StaticResource Hint}" Foreground="#F2D8C4"
+                                       Text="Choose Open folder. Move the file above to a safe place outside the models folder. Refresh, then import or download a fresh copy."/>
+                        </StackPanel>
+                    </Border>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -115,6 +129,13 @@
             </StackPanel>
             <ScrollViewer x:Name="Scroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly">
                 <StackPanel>
+                    <Border x:Name="LibraryWarning" Visibility="Collapsed" CornerRadius="10" Margin="0,0,4,10" Padding="12,11"
+                            BorderBrush="{StaticResource RepairLine}" BorderThickness="1" Background="{StaticResource RepairTint}">
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Symbol}" Text="&#xE7BA;" Foreground="{StaticResource Warn}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBlock x:Name="WarningText" Foreground="#FDD9BC" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                        </DockPanel>
+                    </Border>
                     <StackPanel x:Name="ResumeSection" Visibility="Collapsed">
                         <TextBlock Style="{StaticResource Tag}" Foreground="{StaticResource Ice}" Text="Paused downloads"/>
                         <ItemsControl x:Name="PausedList" ItemTemplate="{StaticResource ModelRow}" Margin="0,0,0,6"/>

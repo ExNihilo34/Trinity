@@ -4,6 +4,8 @@ This is the baseline inventory from the v2 application, source and guides. Evide
 
 ## Desktop
 
+- **Model checks** cover a damaged choice, locked neighbors, malformed descriptions, stale and replaced files, recovery from an interrupted install and a selectable repair filename. For the full offline exercise, run `dotnet run --project checks/ModelLibrary -c Release -- --synthetic` and `dotnet run --project windows/tests/Layout -c Release -- windows/.build/qa --large` from this folder after building. Allow 5 GB free for the temporary checkpoints.
+
 - **Model confirmations** include paused progress, changed or duplicate copies, unsafe links, discard, decline, cancellation, stale close requests and tasks ending before a decision.
 
 - **Pending labels** stay tied to the original across search, favorites, F2, refresh and file changes. Check returning to the file, cancel, apply, close confirmation and conflict review including a change during that review.

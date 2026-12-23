@@ -140,58 +140,100 @@ public sealed class ModelLibrary
         return bytes;
     }
 
-    string SelectedFile()
+    internal sealed record ModelStamp(string Identity, long Length, DateTime ModifiedUtc);
+    internal sealed record InventorySnapshot(List<InstalledModel> Models, string Warning);
+
+    static ModelStamp? StampOf(FileStream file)
+    {
+        var handle = file.SafeFileHandle;
+        var id = MediaLibrary.CheckedIdentity(handle);
+        return id == "" ? null : new(id, file.Length, File.GetLastWriteTimeUtc(handle));
+    }
+
+    static bool Unavailable(Exception error) =>
+        error is IOException or UnauthorizedAccessException or TrinityException;
+
+    // Only an absent marker means "use the original Java default". An inaccessible
+    // or damaged marker must never choose a different checkpoint on the user's behalf.
+    string SelectedFile(out bool explicitChoice)
     {
         var path = Path.Combine(Folder, Choice);
-        if (File.Exists(path))
+        explicitChoice = true;
+        try
         {
             var name = Encoding.ASCII.GetString(ReadSmall(path, 128)).Trim();
             if (ExpectedHash(name) != null) return name;
         }
-        return Pins.First().FileName;
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+        {
+            explicitChoice = false;
+            return Pins.First().FileName;
+        }
+        catch (Exception error) when (Unavailable(error)) { }
+        return "";
     }
 
-    InstalledModel Inspect(string file, string selected)
+    InstalledModel Inspect(string file, string selected, out bool ignoredMetadata)
     {
+        ignoredMetadata = false;
         string hash = ExpectedHash(file) ?? throw new TrinityException("Choose an installed Trinity model.");
         var path = Path.Combine(Folder, file);
         using var stream = OpenFile(path);
         var pin = ModelDownloads.Catalog.FirstOrDefault(p => p.FileName == file && p.Hash == hash);
         string name = pin?.Name ?? "", source = pin?.Source ?? "", terms = pin?.Terms ?? "";
-        if (pin == null && File.Exists(path + ".json"))
+        if (pin == null)
         {
             try
             {
                 using var json = JsonDocument.Parse(ReadSmall(path + ".json", 16384), JsonOptions);
                 var root = json.RootElement;
-                name = root.Text("name", 160);
-                source = PublicLink(root.Text("source", 2048));
-                terms = PublicLink(root.Text("terms", 2048));
+                if (root.ValueKind != JsonValueKind.Object) throw new JsonException();
+                (name, source, terms) = (root.Text("name", 160), PublicLink(root.Text("source", 2048)),
+                    PublicLink(root.Text("terms", 2048)));
             }
-            catch (Exception e) when (e is JsonException or TrinityException or IOException or UnauthorizedAccessException)
-            { /* Optional display metadata never supplies an identity, digest or filesystem path. */ }
+            catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { }
+            catch (Exception error) when (Unavailable(error) || error is JsonException or InvalidOperationException)
+            {
+                // Optional metadata can contain broken Unicode even after JSON parsing succeeds.
+                ignoredMetadata = true;
+            }
         }
-        return new(SafeName(name, hash), file, hash, stream.Length, selected == file, source, terms);
+        return new(SafeName(name, hash), file, hash, stream.Length, selected == file, source, terms)
+            { Stamp = StampOf(stream) };
     }
 
-    public List<InstalledModel> Installed()
+    public List<InstalledModel> Installed() => Inventory().Models;
+
+    internal InventorySnapshot Inventory()
     {
         CheckPath(Folder);
-        if (!Directory.Exists(Folder)) return [];
-        var selected = SelectedFile();
+        if (!Directory.Exists(Folder)) return new([], "");
+        var selected = SelectedFile(out bool explicitChoice);
+        int skipped = 0, ignored = 0;
         var found = new List<InstalledModel>();
         foreach (string path in Directory.EnumerateFiles(Folder, "*" + Extension))
         {
             var file = Path.GetFileName(path);
             if (ExpectedHash(file) == null) continue;
-            try { found.Add(Inspect(file, selected)); }
-            catch (Exception e) when (e is FileNotFoundException or TrinityException) { }
+            try
+            {
+                found.Add(Inspect(file, selected, out bool badMetadata));
+                if (badMetadata) ignored++;
+            }
+            catch (Exception error) when (Unavailable(error)) { skipped++; }
         }
-        return found.OrderByDescending(x => x.Selected).ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        var warnings = new List<string>();
+        if (explicitChoice && !found.Any(m => m.Selected))
+            warnings.Add("The saved selection is unavailable. Refresh or choose Use on another model.");
+        if (skipped > 0) warnings.Add("Some model files are locked or unreadable. Close any editor and refresh.");
+        if (ignored > 0) warnings.Add("Some model details could not be read. The checkpoints are unchanged.");
+        var models = found.OrderByDescending(x => x.Selected).ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        return new(models, string.Join(" ", warnings));
     }
 
     static TrinityException InvalidModel() =>
-        new("Choose a complete SD 1.5 Safetensors checkpoint between 1.5 and 5.5 GB with its text encoder and VAE.");
+        new("Choose a complete SD 1.5 Safetensors checkpoint between 1.5 and 5.5 GB with its text encoder and VAE.")
+            { InvalidCheckpoint = true };
 
     // These layers distinguish SD 1.5 from inpainting, SD 2, SDXL, LoRA and standalone VAE files.
     static readonly Dictionary<string, long[]> Required = new(StringComparer.Ordinal)
@@ -316,14 +358,40 @@ public sealed class ModelLibrary
         if (input.Length != size) throw new TrinityException("The model size changed. Refresh the library and check the file.");
         await CheckHeaderAsync(input, ct).ConfigureAwait(false);
         if (await HashAsync(input, progress, ct).ConfigureAwait(false) != expected)
-            throw new TrinityException("The model failed its SHA-256 check. Install a fresh copy from a trusted source.");
+            throw new TrinityException("The model failed its SHA-256 check. Install a fresh copy from a trusted source.")
+                { InvalidCheckpoint = true };
     }
 
     static void CheckIdentity(InstalledModel model)
     {
-        if (ExpectedHash(model.FileName) is not { } hash || model.Hash != hash ||
-            Pins.Any(p => p.FileName == model.FileName && p.Size != model.Size))
+        if (ExpectedHash(model.FileName) is not { } hash || model.Hash != hash)
             throw new TrinityException("This model does not match its library entry. Refresh and check the file.");
+    }
+
+    internal ModelStamp? ReadStamp(InstalledModel model)
+    {
+        try
+        {
+            CheckIdentity(model);
+            using var input = OpenFile(Path.Combine(Folder, model.FileName));
+            return input.Length == model.Size ? StampOf(input) : null;
+        }
+        catch (Exception error) when (Unavailable(error)) { return null; }
+    }
+
+    static void CheckStamp(FileStream input, InstalledModel model)
+    {
+        if (model.Stamp is { } expected && StampOf(input) != expected)
+            throw new TrinityException("This model changed. Refresh Models and review the new file.");
+    }
+
+    static async Task VerifyInstalledAsync(FileStream input, InstalledModel model,
+                                           IProgress<ModelProgress>? progress, CancellationToken ct)
+    {
+        CheckStamp(input, model);
+        if (Pins.Any(p => p.FileName == model.FileName && p.Size != model.Size)) throw InvalidModel();
+        await VerifyBytesAsync(input, model.Size, model.Hash, progress, ct).ConfigureAwait(false);
+        CheckStamp(input, model);
     }
 
     public async Task VerifyAsync(InstalledModel model, IProgress<ModelProgress>? progress, CancellationToken ct)
@@ -331,7 +399,7 @@ public sealed class ModelLibrary
         ct.ThrowIfCancellationRequested();
         CheckIdentity(model);
         using var input = OpenFile(Path.Combine(Folder, model.FileName));
-        await VerifyBytesAsync(input, model.Size, model.Hash, progress, ct).ConfigureAwait(false);
+        await VerifyInstalledAsync(input, model, progress, ct).ConfigureAwait(false);
     }
 
     void WriteSmall(string file, byte[] bytes, bool replace)
@@ -360,7 +428,7 @@ public sealed class ModelLibrary
         CheckIdentity(model);
         using var held = Lock();
         using var input = OpenFile(Path.Combine(Folder, model.FileName));
-        await VerifyBytesAsync(input, model.Size, model.Hash, progress, ct).ConfigureAwait(false);
+        await VerifyInstalledAsync(input, model, progress, ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
         WriteSmall(Choice, Encoding.ASCII.GetBytes(model.FileName), replace: true);
     }
@@ -370,13 +438,15 @@ public sealed class ModelLibrary
     {
         CheckIdentity(model);
         using var held = Lock();
-        if (model.Selected || SelectedFile() == model.FileName)
+        string selected = SelectedFile(out _);
+        if (selected == "") throw new TrinityException("Choose a model before removing files. The saved selection is unreadable.");
+        if (model.Selected || selected == model.FileName)
             throw new TrinityException("Choose another model before removing this one.");
         string path = Path.Combine(Folder, model.FileName), sidecar = path + ".json";
         bool hasMetadata = model.FileName.StartsWith(Prefix, StringComparison.Ordinal) && File.Exists(sidecar);
         if (hasMetadata) using (OpenFile(sidecar)) { }
         VerifyAsync(model, null, CancellationToken.None).GetAwaiter().GetResult();
-        if (SelectedFile() == model.FileName) throw new TrinityException("The selection changed. Please refresh.");
+        if (SelectedFile(out _) != selected) throw new TrinityException("The selection changed. Please refresh.");
         CheckPath(path);
         File.Delete(path);
         if (hasMetadata) { CheckPath(sidecar); File.Delete(sidecar); }
@@ -403,7 +473,7 @@ public sealed class ModelLibrary
         CheckPath(target);
         if (File.Exists(target))
         {
-            var existing = Inspect(file, SelectedFile());
+            var existing = Inspect(file, SelectedFile(out _), out _);
             await VerifyAsync(existing, progress, ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             File.Delete(staged);
@@ -411,19 +481,23 @@ public sealed class ModelLibrary
         }
         ct.ThrowIfCancellationRequested();
         if (pin != null && offer.Size != pin.Size) throw InvalidModel();
-        string selected = SelectedFile();
-        if (pin == null)
+        string selected = SelectedFile(out _);
+        // A previous install may have stopped between the metadata write and the
+        // checkpoint move. Its digest-named sidecar belongs to the same bytes.
+        bool createdMetadata = false;
+        if (pin == null && !File.Exists(target + ".json"))
         {
             var metadata = new { name = SafeName(offer.Name, offer.Hash), source = PublicLink(offer.Source), terms = PublicLink(offer.Terms) };
             WriteSmall(file + ".json", JsonSerializer.SerializeToUtf8Bytes(metadata), replace: false);
+            createdMetadata = true;
         }
         try { File.Move(staged, target); }
         catch
         {
-            if (pin == null) File.Delete(target + ".json");
+            if (createdMetadata) File.Delete(target + ".json");
             throw;
         }
-        return Inspect(file, selected);
+        return Inspect(file, selected, out _);
     }
 
     public async Task<InstalledModel> ImportAsync(string path, IProgress<ModelProgress>? progress, CancellationToken ct)

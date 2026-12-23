@@ -26,6 +26,16 @@ static class Checks
         try { await call(); } catch (TrinityException) { return; }
         throw new InvalidOperationException("An invalid asynchronous operation was accepted.");
     }
+    static async Task VerificationFailure(Func<Task> call, bool invalid)
+    {
+        try { await call(); }
+        catch (TrinityException error)
+        {
+            Check(error.InvalidCheckpoint == invalid, "Incorrect checkpoint failure classification");
+            return;
+        }
+        throw new InvalidOperationException("Unexpected verification success.");
+    }
     sealed class Reports(Action<ModelProgress> report) : IProgress<ModelProgress>
     {
         public void Report(ModelProgress value) => report(value);
@@ -88,6 +98,49 @@ static class Checks
         File.WriteAllText(target + ".json", "{\"name\":\"Another\\nline\",\"source\":\"https://huggingface.co.evil.example/\",\"terms\":\"https://huggingface.co/example?query\"}");
         var sanitized = library.Installed().Single(m => m.FileName == file);
         Check(!sanitized.Name.Contains('\n') && sanitized.Source == "" && sanitized.Terms == "", "Untrusted metadata");
+        foreach (string text in new[] { new string('x', 129), "../other", "", "trinity-" + new string('d',64) + ".safetensors" })
+        {
+            File.WriteAllText(selection, text);
+            var state = library.Inventory();
+            Check(state.Models.Count == 2 && !state.Models.Any(m => m.Selected) &&
+                state.Warning.Contains("saved selection"), "Bad selection must not hide or silently select a model.");
+            Check(File.ReadAllText(selection) == text, "Scan rewrote a damaged choice.");
+        }
+        File.WriteAllText(selection, file, Encoding.ASCII);
+        using (File.Open(selection, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            var state = library.Inventory();
+            Check(state.Models.Count == 2 && !state.Models.Any(m => m.Selected) &&
+                state.Warning.Contains("saved selection"), "Unreadable choice must not select the default.");
+        }
+        string pin = Path.Combine(folder, ModelDownloads.Catalog[0].FileName);
+        using (File.Open(pin, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            var state = library.Inventory();
+            Check(state.Models.Single().FileName == file && state.Models.Single().Selected &&
+                  state.Warning.Contains("locked"), "An unrelated locked model hid the selected model.");
+        }
+        foreach (var broken in new[] { "[1]", "{invalid", "{\"name\":\"\\uD800\"}", new string('x',16385) })
+        {
+            File.WriteAllText(target + ".json", broken);
+            var state = library.Inventory();
+            var item = state.Models.Single(m => m.FileName == file);
+            Check(item.Name.StartsWith("Local SD 1.5") && item.Selected && state.Warning.Contains("details") &&
+                  File.ReadAllText(target + ".json") == broken, "Damaged optional details affected selection or were overwritten.");
+        }
+        Check(row.Stamp != null && row.Stamp == library.ReadStamp(row), "Missing stable model identity.");
+        await VerificationFailure(() => library.VerifyAsync(row, null, default), true);
+        await VerificationFailure(() => library.VerifyAsync(installed.Single(m => m.Selected), null, default), true);
+        File.Copy(target, target + ".new");
+        File.SetLastWriteTimeUtc(target + ".new", File.GetLastWriteTimeUtc(target));
+        File.Move(target + ".new", target, true);
+        var replacement = library.Installed().Single(m => m.FileName == file);
+        Check(row.Stamp!.ModifiedUtc == replacement.Stamp!.ModifiedUtc && row.Size == replacement.Size &&
+              row.Stamp.Identity != replacement.Stamp.Identity && library.ReadStamp(row) == replacement.Stamp,
+              "Same-size/time replacement inherited verification.");
+        await VerificationFailure(() => library.VerifyAsync(row, null, default), false);
+        await VerificationFailure(() => library.SelectAsync(row, null, default), false);
+        Console.WriteLine("PASS isolated selection and metadata errors, locked models, stable file identity and failure classification.");
         File.WriteAllText(selection, file, Encoding.ASCII);
         Check(library.Installed().Single(m => m.Selected).FileName == file, "Saved selection");
         Reject(() => library.Remove(row)); // UI row was read before this became the active selection
@@ -110,14 +163,7 @@ static class Checks
         var lib = new ModelLibrary(folder);
         Check(lib.FreeBytes > length * 2 + (512L << 20), "The optional transfer test needs 5 GB of temporary space.");
         string sample = Path.Combine(folder, "Synthetic.safetensors");
-        using (var stream = new FileStream(sample, FileMode.CreateNew, FileAccess.Write))
-        {
-            byte[] size = new byte[8];
-            BinaryPrimitives.WriteInt64LittleEndian(size, header.Length);
-            stream.Write(size);
-            stream.Write(header);
-            stream.SetLength(length);
-        }
+        SyntheticCheckpoint.Write(sample, header, length);
         using var cancel = new CancellationTokenSource();
         try
         {
@@ -129,6 +175,7 @@ static class Checks
         HashSet<string> finished = [];
         var row = await lib.ImportAsync(sample, new Reports(p => { if (p.Done == p.Total) finished.Add(p.Stage); }), default);
         Check(finished.Count == 2 && row.FileName == $"trinity-{row.Hash}.safetensors" && row.Name == "Synthetic", "Import failed");
+        Check(row.Stamp != null && row.Stamp == lib.ReadStamp(row), "Imported file identity");
         string target = Path.Combine(folder, row.FileName);
         Check(File.Exists(sample) && File.Exists(target + ".json"), "Missing input or metadata");
         await lib.SelectAsync(row, null, default);
@@ -150,7 +197,10 @@ static class Checks
             await RejectAsync(() => lib.PublishAsync(partial, new ModelOffer("Invalid", "", "", row.Hash, row.Size, "", "", ""), null, default));
         Check(!File.Exists(target) && File.Exists(partial), "Bad download published");
         File.Move(sample, target);
-        lib.Remove(row);
+        Reject(() => lib.Remove(row));
+        Check(File.Exists(target) && File.Exists(target + ".json"), "Stale row removed a replacement.");
+        var refreshed = lib.Installed().Single(m => m.FileName == row.FileName);
+        lib.Remove(refreshed);
         Check(!File.Exists(target) && !File.Exists(target + ".json") && File.Exists(partial) &&
             File.ReadAllText(Path.Combine(folder, "another-file.safetensors")) == "unmanaged", "Removal scope");
         using (var edit = new FileStream(partial, FileMode.Open, FileAccess.Write))
@@ -164,8 +214,18 @@ static class Checks
         {
             var ready = await lib.PublishAsync(partial, good, null, default);
             Check(!ready.Selected && ready.Source == source && ready.Terms == source && ready.Name == good.Name, "Downloaded metadata");
+            Check(ready.Stamp != null && ready.Stamp == lib.ReadStamp(ready), "Downloaded file identity");
         }
         Check(!File.Exists(partial) && File.Exists(target), "Valid download publication");
+        // Simulate interruption after writing metadata and before publishing the verified bytes.
+        File.Move(target, partial);
+        byte[] original = File.ReadAllBytes(target + ".json");
+        using (lib.Lock())
+        {
+            var recovered = await lib.PublishAsync(partial, good with { Name = "Another title" }, null, default);
+            Check(recovered.Name == good.Name && File.ReadAllBytes(target + ".json").SequenceEqual(original) &&
+                  File.Exists(target) && !File.Exists(partial), "Interrupted publication lost the previous metadata.");
+        }
     }
 
     static async Task Main(string[] args)
@@ -175,6 +235,14 @@ static class Checks
         {
             await ScratchChecks(scratch);
             Console.WriteLine("PASS shared lock, names, selection, metadata, removal guards, invalid imports and paths");
+            var synthetic = SyntheticCheckpoint.Build();
+            HeaderChecks(synthetic.Header, synthetic.Total);
+            Console.WriteLine("PASS deterministic synthetic header, ranges and malformed tensors.");
+            if (args.Contains("--synthetic"))
+            {
+                await ExerciseTransfer(scratch, synthetic.Header, synthetic.Total);
+                Console.WriteLine("PASS offline synthetic transfer, stale removal protection and interrupted publication recovery.");
+            }
             if (args.Length >= 2 && args[0] == "--installed")
             {
                 var installed = new ModelLibrary(Path.GetFullPath(args[1]));

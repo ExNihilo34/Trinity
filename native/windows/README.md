@@ -1,6 +1,6 @@
-# Trinity for Windows v3.0.9
+# Trinity for Windows v3.0.10
 
-Launch **Trinity-Windows-v3.0.9.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
+Launch **Trinity-Windows-v3.0.10.exe**. This Windows 11 x64 app uses WPF and the .NET 10 Desktop Runtime. Keep its five release files together.
 
 ## Native studio
 
@@ -70,6 +70,8 @@ Use PNG or JPEG pictures up to 512 MiB, or SDR MP4 video with H.264 or HEVC up t
 The optional AI choice needs the verified Trinity Local AI engine and `java-tools\trinity-ai\upscalers\RealESRGAN_x4plus.pth`. It stays disabled when unavailable. The upscaling window does not download models. An optional 2.81 session result requires its running engine for the initial copy. If it has left Recent jobs, choose the original file from the output folder.
 
 ## Choose or download an image model
+
+If Trinity shows **Check failed**, the file is still in place. Wait for jobs to finish. Choose **Open folder**, move the named file somewhere safe outside that folder, then choose **Refresh**. Import a fresh copy or download the model again. If Trinity cannot read the saved choice, check the folder first and use **Use** to select a model. **Verify** checks the file again, even if it already has a badge.
 
 1. Open **Trinity Native**. Click **Models** beside **Renderer** or press **Ctrl+M**. The library works with the renderer stopped.
 2. Choose **Catalog** to see the built-in choices. For other public files, open **Hugging Face**, search by name, enter an owner and repository such as `Lykon/AbsoluteReality`, or paste a public model or file link. Review the source and its terms. Search results are candidates. Trinity checks the file header before downloading the full model.

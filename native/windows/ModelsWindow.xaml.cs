@@ -18,7 +18,14 @@ public partial class ModelsWindow : Window
     readonly TrinityClient client;
     readonly ModelLibrary library;
     readonly ModelDownloads downloads;
-    readonly HashSet<string> verified = new(StringComparer.OrdinalIgnoreCase);
+    // Keep check results only for the exact file that was read. A model's
+    // catalog hash is its expected content, not proof of its current content.
+    sealed record CheckResult(ModelLibrary.ModelStamp Stamp, bool Valid);
+    readonly Dictionary<string,CheckResult> checks = new(StringComparer.OrdinalIgnoreCase);
+    void Remember(InstalledModel model,bool valid=true)
+    {
+        if (model.Stamp!=null) checks[model.FileName]=new(model.Stamp,valid);
+    }
     List<InstalledModel> installed = [];
     List<ModelOffer> matches = [];
     List<ModelOffer> paused = [];
@@ -45,7 +52,7 @@ public partial class ModelsWindow : Window
     // The data template retains the exact offer or installation the user reviewed.
     // An index into a refreshed list could refer to a different file.
     sealed record Row(InstalledModel? Model, ModelOffer? Offer, ModelDownloads.PartialStamp? SavedFile,
-                      bool AlreadyInstalled, bool Verified,
+                      bool AlreadyInstalled, bool Verified, bool Invalid, bool SelectionUnclear,
                       Brush Outline, Brush Tile, Brush BadgeColor)
     {
         public long Saved => SavedFile?.Length ?? 0;
@@ -63,14 +70,18 @@ public partial class ModelsWindow : Window
         public bool HasSource => ValidLink(Source);
         public bool HasTerms => Terms != Source && ValidLink(Terms);
         public bool HasModel => Model != null;
-        public bool CanRemove => Model is {Selected:false};
+        public bool ShowFileName => !Invalid;
+        public bool CanSelect => !Invalid && Model is {Selected:false};
+        public bool CanRemove => CanSelect && !SelectionUnclear;
+        public bool ShowRemove => HasModel && !Invalid;
         public bool CanDownload => !AlreadyInstalled && Model == null && Offer != null && Saved<=Offer.Size;
         public bool Paused => Saved > 0;
-        public string RemovalHint => CanRemove ? "Permanently remove this file from Trinity" : "Choose another model first";
+        public string RemovalHint => CanRemove ? "Permanently remove this file from Trinity" :
+            SelectionUnclear ? "Choose a model before removing files" : "Choose another model first";
         public string ActionText => Paused ? (Saved==Offer!.Size ? "Finish install" : "Resume") : "Download";
-        public string Icon => Model?.Selected == true ? "\uE73E" : HasModel ? "\uE91B" : Paused ? "\uE769" : "\uE896";
+        public string Icon => Invalid ? "\uE7BA" : Model?.Selected == true ? "\uE73E" : HasModel ? "\uE91B" : Paused ? "\uE769" : "\uE896";
         public string Details => Paused ? $"{Bytes(Saved)} of {Bytes(Offer!.Size)} saved" : Bytes(Model?.Size ?? Offer!.Size);
-        public string Badge => AlreadyInstalled ? "Extra copy" : Model?.Selected == true ? (Verified ? "Selected   ·   Verified" : "Selected")
+        public string Badge => Invalid ? (Model?.Selected==true ? "Selected   ·   Check failed" : "Check failed") : AlreadyInstalled ? "Extra copy" : Model?.Selected == true ? (Verified ? "Selected   ·   Verified" : "Selected")
             : Verified ? "Verified" : HasModel && Offer != null ? "Installed" : Paused ? "Paused" : "";
         public bool HasBadge => Badge.Length > 0;
     }
@@ -108,7 +119,6 @@ public partial class ModelsWindow : Window
     internal async Task Scan()
     {
         if(active!=null) return;
-        verified.Clear();
         await Run("Checking local files…", async (_,_) => {
             await ReadLibrary();
             return installed.Count == 0 ? "Import a file or choose a model from the catalog."
@@ -117,11 +127,27 @@ public partial class ModelsWindow : Window
     }
     async Task ReadLibrary()
     {
-        var (models, saved, free) = await Task.Run(() => (library.Installed(),downloads.Paused(),library.FreeBytes));
-        DisplayInventory(models,saved,free);
+        try
+        {
+            var (inventory, saved, free) = await Task.Run(() => (library.Inventory(),downloads.Paused(),library.FreeBytes));
+            DisplayInventory(inventory.Models,saved,free,inventory.Warning);
+        }
+        catch(Exception ex) when(ex is TrinityException or IOException or UnauthorizedAccessException)
+        {
+            // A failed refresh must not leave stale badges or controls active.
+            DisplayInventory([],[],-1,Explain(ex));
+            throw;
+        }
     }
-    internal void DisplayInventory(List<InstalledModel> models, List<ModelOffer> saved, long free)
+    internal void DisplayInventory(List<InstalledModel> models, List<ModelOffer> saved, long free,string warning="")
     {
+        foreach(var key in checks.Keys.ToArray())
+        {
+            if(!models.Any(m=>m.FileName==key && m.Stamp==checks[key].Stamp))checks.Remove(key);
+        }
+        if(warning.Length>0 && WarningText.Text!=warning)Scroll.ScrollToTop();
+        WarningText.Text=warning;
+        LibraryWarning.Visibility=Show(warning.Length>0);
         installed=models;
         paused=saved;
         string count = installed.Count==1 ? "1 model" : $"{installed.Count} models";
@@ -139,8 +165,13 @@ public partial class ModelsWindow : Window
             { Message(Explain(ex),true); }
         }
         bool chosen = item?.Selected==true;
-        return new(item,offer,saved,extra,item!=null && verified.Contains(item.Hash),
-            ColorOf(chosen?"Ice":"PanelLine"),ColorOf(chosen?"Selected":"Surface"),ColorOf(saved!=null?"Warn":"Ice"));
+        var result=item==null?null:checks.GetValueOrDefault(item.FileName);
+        bool invalid=result?.Valid==false;
+        return new(item,offer,saved,extra,result?.Valid==true,invalid,
+            item!=null && WarningText.Text.Length>0 && !installed.Any(m=>m.Selected),
+            ColorOf(invalid?"RepairLine":chosen?"Ice":"PanelLine"),
+            ColorOf(invalid?"RepairTint":chosen?"Selected":"Surface"),
+            ColorOf(invalid || saved!=null?"Warn":"Ice"));
     }
     Row ForOffer(ModelOffer offer) => MakeRow(installed.FirstOrDefault(m=>
         m.Hash.Equals(offer.Hash,StringComparison.OrdinalIgnoreCase)),offer);
@@ -172,10 +203,11 @@ public partial class ModelsWindow : Window
         Empty.Visibility = Show(rows.Count==0 && resumable.Count==0);
         if(tab==0 && rows.Count==0 && resumable.Count!=0)
             Hint.Text="Resume a saved download below, import a model or choose one from the catalog.";
-        EmptyButton.Visibility = Show(tab!=1);
-        EmptyTitle.Text = tab==0 ? "Add your first image model" : searched ? "No matching checkpoints" : "Choose a model from Hugging Face";
+        bool unavailable=tab==0 && LibraryWarning.Visibility==Visibility.Visible;
+        EmptyButton.Visibility = Show(tab!=1 && !unavailable);
+        EmptyTitle.Text = unavailable ? "No readable models" : tab==0 ? "Add your first image model" : searched ? "No matching checkpoints" : "Choose a model from Hugging Face";
         EmptySymbol.Text = tab==0 ? "\uE896" : "\uE721";
-        EmptyHint.Text = tab==0 ? "Import a full SD 1.5 .safetensors file or download a model from the catalog."
+        EmptyHint.Text = unavailable ? "Check the message above, then refresh your library." : tab==0 ? "Import a full SD 1.5 .safetensors file or download a model from the catalog."
             : "Try Lykon/DreamShaper or paste a public model link.";
         if(reset) Scroll.ScrollToTop();
     }
@@ -325,7 +357,7 @@ public partial class ModelsWindow : Window
                 $"Copy {Bytes(file.Length)} into Trinity and check compatibility. The original file stays in place.","Import copy"))return;
             await Run("Checking the model…",async (progress,ct)=>{
                 var model=await Task.Run(()=>library.ImportAsync(file.FullName,progress,ct),ct);
-                verified.Add(model.Hash);
+                Remember(model);
                 tab=0; Scroll.ScrollToTop();
                 return model.Selected ? $"{model.Name} is already selected for native and Local AI renders." : $"{model.Name} is in your library. Choose Use to select it for Local AI.";
             });
@@ -355,7 +387,7 @@ public partial class ModelsWindow : Window
             }
             await Run($"Downloading {offer.Name}…",async (progress,ct)=>{
                 var model=await Task.Run(()=>downloads.DownloadAsync(offer,progress,ct,stamp),ct);
-                verified.Add(model.Hash);
+                Remember(model);
                 tab=0; Scroll.ScrollToTop();
                 return model.Selected ? $"Installed and selected {model.Name} for Local AI." : $"Installed {model.Name}. Choose Use to select it for Local AI.";
             },transfer:true);
@@ -373,23 +405,24 @@ public partial class ModelsWindow : Window
             return "Partial download removed.";
         }, canCancel:false);
     }
-    async void Verify(object sender,RoutedEventArgs e)
+    async void Verify(object sender,RoutedEventArgs e) => await CheckModel(Data(sender),select:false);
+    async void Select(object sender,RoutedEventArgs e) => await CheckModel(Data(sender),select:true);
+    async Task CheckModel(Row row,bool select)
     {
-        if(active!=null || Data(sender).Model is not InstalledModel model)return;
-        verified.Remove(model.Hash);
+        if(active!=null || row.Model is not { } model || (select && !row.CanSelect))return;
         await Run($"Checking {model.Name}…",async (progress,ct)=>{
-            await Task.Run(()=>library.VerifyAsync(model,progress,ct),ct);
-            verified.Add(model.Hash);
-            return $"Verified {model.Name}. Its SHA-256 checksum matches.";
-        });
-    }
-    async void Select(object sender,RoutedEventArgs e)
-    {
-        if(active!=null || Data(sender).Model is not {Selected:false} model)return;
-        verified.Remove(model.Hash);
-        await Run($"Checking {model.Name}…",async (progress,ct)=>{
-            await Task.Run(()=>library.SelectAsync(model,progress,ct),ct);
-            verified.Add(model.Hash);
+            try
+            {
+                await Task.Run(()=>select ? library.SelectAsync(model,progress,ct)
+                                          : library.VerifyAsync(model,progress,ct),ct);
+            }
+            catch(TrinityException ex) when(ex.InvalidCheckpoint)
+            {
+                Remember(model,false);
+                throw new TrinityException("Check failed. The model was left in place. See the repair steps on its card.");
+            }
+            Remember(model);
+            if(!select)return $"Verified {model.Name}. Its SHA-256 checksum matches.";
             UseLocal=true;
             return $"{model.Name} is selected for native and Local AI renders.";
         });
@@ -409,12 +442,12 @@ public partial class ModelsWindow : Window
     }
     async void Remove(object sender,RoutedEventArgs e)
     {
-        if(active!=null || Data(sender).Model is not {Selected:false} model ||
+        if(active!=null || !Data(sender).CanRemove || Data(sender).Model is not {Selected:false} model ||
             !await Confirm("Remove model permanently?",$"{model.Name}\n{model.FileName}   ·   {Bytes(model.Size)}\n\nPermanently delete this file from Trinity’s models folder? Saved setups that use it will need the model again.","Delete model",true))return;
         await Run($"Checking the queue and verifying {model.Name} before removal…",async (_,ct)=>{
             await CheckJobs(ct);
             await Task.Run(()=>library.Remove(model),ct);
-            verified.Remove(model.Hash);
+            checks.Remove(model.FileName);
             return $"Removed {model.Name} from the Trinity models folder.";
         },canCancel:false);
     }

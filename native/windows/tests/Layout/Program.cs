@@ -293,6 +293,7 @@ internal static partial class Layout
         Draw(w,895,580,"empty",output);Draw(w,1360,860,"empty",output);Draw(w,3440,1370,"wide",output);
         Check(w.Models.IsEnabled && w.Models.ActualWidth>50,"offline model manager entry");
         TestModels(client,output);
+        ModelIntegrity(client,output,args.Contains("--large"));
         Check(w.UpscaleFile.IsEnabled,"offline upscale entry");
         TestUpscale(client,output);
         TestFiles(client,output);

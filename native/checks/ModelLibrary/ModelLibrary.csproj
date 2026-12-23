@@ -11,5 +11,6 @@
   <ItemGroup>
     <Compile Include="../../windows/Core/*.cs" />
     <Compile Include="Program.cs" />
+    <Compile Include="SyntheticCheckpoint.cs" />
   </ItemGroup>
 </Project>
