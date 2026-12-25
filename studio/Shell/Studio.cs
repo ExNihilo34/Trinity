@@ -6,7 +6,7 @@ namespace Trinity;
 /// <summary>The services that every page shares.</summary>
 internal sealed class Studio
 {
-    internal const string Version = "4.0.0";
+    internal const string Version = "4.1.0";
     internal string DataFolder { get; }
     internal Settings Settings { get; }
     internal MediaLibrary Library { get; }

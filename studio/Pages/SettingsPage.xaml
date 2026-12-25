@@ -8,9 +8,21 @@
       <CheckBox IsChecked="{Binding Rain}" AutomationProperties.Name="Moving code rain"><StackPanel Margin="0,8"><TextBlock Text="Moving code rain"/><TextBlock Text="Plays behind an empty canvas. Windows' own animation setting always wins." Style="{StaticResource Note}"/></StackPanel></CheckBox>
       <CheckBox IsChecked="{Binding Remember}" AutomationProperties.Name="Remember descriptions and settings"><StackPanel Margin="0,8"><TextBlock Text="Remember descriptions and settings"/><TextBlock Text="Lets the gallery show how a result was made and use it again. Kept on this PC only, without source file names." Style="{StaticResource Note}"/></StackPanel></CheckBox>
       <CheckBox IsChecked="{Binding Chime}" AutomationProperties.Name="Play a sound when a render finishes"><StackPanel Margin="0,8"><TextBlock Text="Play a sound when a render finishes"/></StackPanel></CheckBox></StackPanel></Border>
+    <Border Style="{StaticResource Card}" Margin="0,0,0,14"><StackPanel>
+      <CheckBox x:Name="PhoneSwitch" Click="PhoneClick" AutomationProperties.Name="Phone link"><StackPanel Margin="0,2"><TextBlock Text="Phone link" Style="{StaticResource Heading}"/><TextBlock Text="Make and see pictures from the Trinity app on your iPhone. It works at home or over Tailscale while Trinity is open, and only for phones you pair here." Style="{StaticResource Note}" Margin="0,3,24,0"/></StackPanel></CheckBox>
+      <StackPanel x:Name="PhonePanel" Visibility="Collapsed" Margin="0,16,0,0">
+        <TextBlock Text="Address for the phone" Style="{StaticResource Label}"/>
+        <StackPanel x:Name="PhoneAddresses"/>
+        <Border x:Name="CodeCard" Visibility="Collapsed" Background="{StaticResource Field}" BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="12" Padding="20,16" Margin="0,16,0,0"><StackPanel>
+          <TextBlock Text="Type this code on your phone" Style="{StaticResource Label}"/>
+          <TextBlock x:Name="CodeText" FontFamily="{StaticResource Mono}" FontSize="32" Foreground="{StaticResource Ice}" AutomationProperties.LiveSetting="Polite"/>
+          <TextBlock x:Name="CodeNote" Style="{StaticResource Note}" Margin="0,6,0,0"/></StackPanel></Border>
+        <StackPanel x:Name="PhoneList" Margin="0,8,0,0"/>
+        <Button x:Name="PairButton" Content="Pair a phone" t:Ui.Icon="&#xE8EA;" HorizontalAlignment="Left" Margin="0,16,0,0" Click="PairClick"/>
+      </StackPanel></StackPanel></Border>
     <Border Style="{StaticResource Card}" Margin="0,0,0,14"><StackPanel><TextBlock Text="Your files" Style="{StaticResource Heading}" Margin="0,0,0,10"/>
       <TextBlock x:Name="Folders" Style="{StaticResource Note}"/><WrapPanel Margin="0,16,0,0"><Button Content="Open results folder" t:Ui.Icon="&#xE8B7;" Margin="0,0,10,0" Click="ResultsClick"/><Button x:Name="Forget" Content="Forget remembered settings" t:Ui.Icon="&#xE74D;" Style="{StaticResource Danger}" Click="ForgetClick"/></WrapPanel></StackPanel></Border>
     <Border Style="{StaticResource Card}"><DockPanel><Image DockPanel.Dock="Left" Source="{StaticResource Logo}" Width="54" Margin="0,0,20,0"/><Button DockPanel.Dock="Right" Content="Keyboard shortcuts" t:Ui.Icon="&#xE765;" VerticalAlignment="Center" Click="ShortcutsClick"/>
-      <StackPanel VerticalAlignment="Center"><TextBlock x:Name="About" Style="{StaticResource Heading}"/><TextBlock Text="Pictures and videos are made on this PC. Trinity goes online only when you download or look for a model." Style="{StaticResource Note}" Margin="0,3,0,0"/></StackPanel></DockPanel></Border>
+      <StackPanel VerticalAlignment="Center"><TextBlock x:Name="About" Style="{StaticResource Heading}"/><TextBlock Text="Pictures and videos are made on this PC. Trinity goes online only to look for or download a model. The phone link stays inside your own network." Style="{StaticResource Note}" Margin="0,3,0,0"/></StackPanel></DockPanel></Border>
   </StackPanel></ScrollViewer>
 </UserControl>

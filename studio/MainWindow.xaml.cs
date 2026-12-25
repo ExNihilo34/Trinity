@@ -26,6 +26,7 @@ public partial class MainWindow : Window
     internal FramesPage Frames { get; }
     internal ModelsPage Models { get; }
     internal SettingsPage Settings { get; }
+    internal Phone.PhoneLink Phone { get; }
     internal string Page { get; private set; } = "";
     internal IReadOnlyList<LibraryFile> Files { get; private set; } = [];
     internal event Action? FilesChanged;
@@ -39,6 +40,7 @@ public partial class MainWindow : Window
     {
         Studio = studio;
         InitializeComponent();
+        Phone = new(this);
         Create = new(this); Gallery = new(this); Enlarge = new(this); Frames = new(this); Models = new(this); Settings = new(this);
         pages = new()
         {
@@ -62,7 +64,8 @@ public partial class MainWindow : Window
         SourceInitialized += (_, _) => Frame();
         PreviewKeyDown += Keys;
         Closing += OnClosing;
-        Loaded += async (_, _) => { await RefreshFiles(); };
+        Loaded += async (_, _) => { await RefreshFiles(); if (s.Phone && !App.UnderTest) await Settings.SwitchPhone(true); };
+        Closed += (_, _) => _ = Phone.DisposeAsync();
         AllowDrop = true;
         Drop += Dropped;
         Go("Create");

@@ -4,8 +4,8 @@ Times are Pacific. The full record of the v3 runs is in this file's Git history.
 
 ## Now
 
-- **Version:** 4.0.0
-- **Runs:** 1 since the rebuild began on December 24, 2026
+- **Version:** 4.1.0
+- **Runs:** 2 since the rebuild began on December 24, 2026
 - **Rollback:** v3.4.0
 
 ## Review of earlier builds
@@ -31,6 +31,13 @@ The Syndicate's roles guided the work. The Coordinator set the scope. The Produc
 - Found and fixed: a crash while the gallery opened, a stabilizer setting FFmpeg refused, unreadable text in the search panel, an empty sound choice and messages that covered buttons.
 - The leftover build folder of v3.4.0 was removed without listing it first. Its archives and release were checked afterwards and are complete. Only old screenshots and rebuildable output were lost.
 
+### v4.1.0 · Phone link
+
+- Added pairing, an encrypted connection, uploads, work, previews, gallery and favorites for the iPhone app.
+- Tests: a stand-in phone on this PC ran 114 checks over a real encrypted connection, including wrong codes, reused codes, forged files, path tricks, oversized requests, a web page and a removed phone. The same run also made a real picture, edit and video.
+- Found and fixed: uploads that worked but answered with nothing, and a status that failed once a job had finished.
+- Not tested: a real iPhone, and the Windows firewall question that appears the first time the link is turned on.
+
 ## Open problems
 
 - *Animate* moves a camera. Real AI movement needs an 8.5 GB model that has not been approved for download.
@@ -38,4 +45,4 @@ The Syndicate's roles guided the work. The Coordinator set the scope. The Produc
 
 ## Next
 
-- A phone connection inside Trinity, off by default.
+- Try the phone link with the real iPhone app.

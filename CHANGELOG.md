@@ -1,5 +1,11 @@
 # Trinity changelog
 
+## v4.1.0
+
+- **Phone link.** Trinity can now answer the Trinity iPhone app directly. A paired phone can ask for pictures, edits and videos, watch them form, stop them and see the gallery. The PC does the work and keeps the files.
+- It is off until you turn it on in **Settings**. Each phone pairs with a code that works once, everything is encrypted, and connections from the open internet are dropped. [How it works](docs/PHONE.md).
+- This replaces the separate Companion from v3, which needed the Trinity 2.81 service, a browser and a new session every hour.
+
 ## v4.0.0
 
 Rebuilt from the ground up. The engine rules that kept files safe in v3 stay. The window, the way work is run and most of the picture code are new.

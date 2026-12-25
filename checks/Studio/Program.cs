@@ -10,7 +10,7 @@ using Trinity;
 using Trinity.Engine;
 
 // Drives the real window off screen, in its own folders. Usage: StudioChecks <shots folder> [ui|render]
-static class Program
+static partial class Program
 {
     static int passed, failed;
     static string shots = "", root = "";
@@ -30,7 +30,7 @@ static class Program
         app.DispatcherUnhandledException += (_, e) => { failed++; Console.WriteLine("CRASH " + e.Exception); e.Handled = true; app.Dispatcher.InvokeShutdown(); };
         app.Dispatcher.InvokeAsync(async () =>
         {
-            try { if (args.Contains("render")) await Render(); else await Interface(); }
+            try { if (args.Contains("render")) await Render(); else if (args.Contains("phone")) await PhoneLinkChecks(args.Contains("real")); else await Interface(); }
             catch (Exception ex) { failed++; Console.WriteLine("CRASH " + ex); }
             window?.Hide();
             app.Dispatcher.InvokeShutdown();

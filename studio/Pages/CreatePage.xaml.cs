@@ -17,11 +17,6 @@ public partial class CreatePage : UserControl, IPage
     readonly MainWindow window;
     readonly Studio studio;
     readonly DispatcherTimer framing = new() { Interval = TimeSpan.FromMilliseconds(260) };
-    readonly Dictionary<string, (int W, int H, string Name)[]> shapes = new()
-    {
-        ["still"] = [(512, 512, "Square"), (768, 512, "Landscape"), (512, 768, "Portrait"), (896, 512, "Wide"), (512, 896, "Tall"), (1152, 512, "Ultrawide"), (1024, 1024, "Large")],
-        ["motion"] = [(1280, 720, "Wide"), (720, 1280, "Tall"), (1080, 1080, "Square"), (1920, 1080, "Full HD"), (1920, 824, "Cinema")]
-    };
     static readonly string[] IdeaList =
     [
         "a lighthouse in a storm, huge waves, warm light in the window", "a glass greenhouse on the moon, earthrise behind it",
@@ -117,7 +112,7 @@ public partial class CreatePage : UserControl, IPage
         SoundBox.Items.Add(new ComboBoxItem { Content = "Use my music file", Tag = "Track" });
         SoundBox.SelectedItem = SoundBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == Draft.Audio);
         Sizes.Children.Clear();
-        foreach (var (w, h, name) in shapes[motion ? "motion" : "still"]) Sizes.Children.Add(Shape(w, h, name));
+        foreach (var (w, h, name) in motion ? Shapes.Motion : Shapes.Still) Sizes.Children.Add(Shape(w, h, name));
         Honest.Text = motion ? "This moves a camera across your picture. It does not invent new movement inside it."
             : color ? "Color changes run on the processor and keep the picture size, timing and sound."
             : edit ? "Trinity redraws the picture around your words. Paint an area to keep the rest untouched." : "";
@@ -292,7 +287,7 @@ public partial class CreatePage : UserControl, IPage
     void Nearest(Draft d, MediaInfo info)
     {
         double ratio = (double)info.Width / info.Height;
-        var best = shapes[d.Mode == "image-to-video" ? "motion" : "still"].MinBy(s => Math.Abs(Math.Log((double)s.W / s.H / ratio)));
+        var best = (d.Mode == "image-to-video" ? Shapes.Motion : Shapes.Still).MinBy(s => Math.Abs(Math.Log((double)s.W / s.H / ratio)));
         (d.Width, d.Height) = (best.W, best.H);
     }
 

@@ -8,12 +8,14 @@ public sealed class Settings : Observable
 {
     internal static readonly string[] Modes = ["text-to-image", "image-to-image", "image-to-video", "video-to-video"];
     static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
-    bool rain = true, remember = true, chime;
+    bool rain = true, remember = true, chime, phone;
     double thumbs = 210;
 
     public bool Rain { get => rain; set => Set(ref rain, value); }
     public bool Remember { get => remember; set => Set(ref remember, value); }
     public bool Chime { get => chime; set => Set(ref chime, value); }
+    /// <summary>Off until someone turns it on. A phone still has to pair.</summary>
+    public bool Phone { get => phone; set => Set(ref phone, value); }
     public double Thumbs { get => thumbs; set => Set(ref thumbs, double.IsFinite(value) ? Math.Clamp(value, 140, 360) : 210); }
     public string Mode { get; set; } = Modes[0];
     public double Width { get; set; }

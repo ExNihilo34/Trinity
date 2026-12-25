@@ -16,6 +16,8 @@ public sealed class RenderJob : Observable
     double fraction;
     bool measured;
     ImageSource? preview;
+    internal string Id { get; } = Guid.NewGuid().ToString("N");
+    internal byte[]? PreviewPng { get; set; }
     internal RenderPlan Plan { get; }
     internal CancellationTokenSource Stop { get; } = new();
     internal RenderResult? Result { get; set; }
@@ -49,6 +51,7 @@ internal sealed class RenderQueue(Func<RenderPlan, IProgress<RenderProgress>, Ca
     internal ObservableCollection<RenderJob> Jobs { get; } = [];
     internal event Action<RenderJob>? Finished;
     internal event Action? Changed;
+    internal const int Limit = 24;
     internal Task Work { get; private set; } = Task.CompletedTask;
     internal RenderJob? Current => Jobs.FirstOrDefault(j => j.State == JobState.Running);
     internal int Active => Jobs.Count(j => j.Active);
@@ -56,7 +59,7 @@ internal sealed class RenderQueue(Func<RenderPlan, IProgress<RenderProgress>, Ca
     internal RenderJob Add(RenderPlan plan)
     {
         plan.Validate();
-        if (Active >= 24) throw new TrinityException("The queue is full. Wait for a few renders to finish.");
+        if (Active >= Limit) throw new TrinityException("The queue is full. Wait for a few renders to finish.");
         var job = new RenderJob(plan);
         Jobs.Add(job);
         Changed?.Invoke();
@@ -95,7 +98,7 @@ internal sealed class RenderQueue(Func<RenderPlan, IProgress<RenderProgress>, Ca
                 job.Measured = p.Fraction.HasValue;
                 if (p.Fraction is { } f) job.Fraction = Math.Max(job.Fraction, f);
                 job.Stage = p.Stage;
-                if (p.Preview != null && Pictures.Decode(p.Preview) is { } image) job.Preview = image;
+                if (p.Preview != null && Pictures.Decode(p.Preview) is { } image) (job.Preview, job.PreviewPng) = (image, p.Preview);
             });
             try
             {
@@ -116,6 +119,7 @@ internal sealed class RenderQueue(Func<RenderPlan, IProgress<RenderProgress>, Ca
                 job.State = JobState.Failed;
             }
             job.Preview = null;
+            job.PreviewPng = null;
             Changed?.Invoke();
             Finished?.Invoke(job);
         }

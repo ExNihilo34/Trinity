@@ -28,7 +28,7 @@ if ($Test -or $Render) {
     [void](New-Item -ItemType Directory -Force $shots)
     $runs = @(
         @('Downloads'), @('MediaLibrary'), @('ModelLibrary', '--synthetic'),
-        (@('Upscale') + @(if ($Render) { '--ai' })), (@('Render', '--media') + @(if ($Render) { '--ai' })), @('Studio', $shots, 'ui'))
+        (@('Upscale') + @(if ($Render) { '--ai' })), (@('Render', '--media') + @(if ($Render) { '--ai' })), @('Studio', $shots, 'ui'), @('Studio', $shots, 'phone'))
     if ($Render) { $runs += , @('Studio', $shots, 'render') }
     $failed = $runs | ForEach-Object -ThrottleLimit 4 -Parallel {
         $name = $_[0]; $rest = @($_ | Select-Object -Skip 1)
