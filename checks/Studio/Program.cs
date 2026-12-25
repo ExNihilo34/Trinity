@@ -28,6 +28,7 @@ static partial class Program
         var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.InitializeComponent();
         app.DispatcherUnhandledException += (_, e) => { failed++; Console.WriteLine("CRASH " + e.Exception); e.Handled = true; app.Dispatcher.InvokeShutdown(); };
+        KeepKeysOut();
         app.Dispatcher.InvokeAsync(async () =>
         {
             try { if (args.Contains("render")) await Render(); else if (args.Contains("phone")) await PhoneLinkChecks(args.Contains("real")); else await Interface(); }
@@ -37,6 +38,7 @@ static partial class Program
         });
         Dispatcher.Run();
         try { Directory.Delete(root, true); } catch (IOException) { Console.WriteLine("Left behind " + root); }
+        if (strayKeys > 0) Console.WriteLine($"Kept {strayKeys} key presses from this PC out of the test window.");
         Console.WriteLine($"{passed} passed, {failed} failed");
         return failed == 0 ? 0 : 1;
     }
@@ -62,6 +64,15 @@ static partial class Program
         for (int i = 0; i < seconds * 20; i++) { if (done()) return true; await Task.Delay(50); }
         return false;
     }
+
+    // Someone may be using this PC. Their keys must not reach the hidden test window.
+    static int strayKeys;
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, int message, IntPtr key, IntPtr detail);
+    static void KeepKeysOut() => System.Windows.Interop.ComponentDispatcher.ThreadFilterMessage += (ref System.Windows.Interop.MSG m, ref bool handled) =>
+    {
+        if (m.message is < 0x0100 or > 0x0109) return;
+        handled = true; if (m.message is 0x0100 or 0x0104) strayKeys++;
+    };
 
     static async Task Shot(string name)
     {
@@ -293,7 +304,9 @@ static partial class Program
         window.Go("Settings"); await window.Settings.CheckSetup(); await Shot("19-settings"); Inspect("settings");
         Check(window.Settings.SetupText.Text == "Everything is ready.", "the setup check passes");
         window.ShowPalette(); await Shot("20-find"); Inspect("find"); window.CloseOverlay();
-        window.ShowShortcuts(); await Shot("21-shortcuts"); window.CloseOverlay();
+        window.ShowShortcuts(); await Shot("21-shortcuts");
+        int kept = strayKeys; PostMessage(new System.Windows.Interop.WindowInteropHelper(window).Handle, 0x0100, 0x1B, 0); await Settle();
+        Check(strayKeys > kept && window.Overlay.IsVisible, "a real key press cannot disturb this test"); strayKeys = kept; window.CloseOverlay();
         var ask = window.Ask("Stop and close?", "Trinity is still working on 2 renders.", "Stop and close", true); await Shot("22-question");
         Click(Button("Cancel", window.Overlay)!); Check(!await ask, "a question can be declined");
 

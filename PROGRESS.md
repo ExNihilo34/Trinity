@@ -69,7 +69,8 @@ The Syndicate's roles guided the work. The Coordinator set the scope. The Produc
 ### v4.5.0 · Size of everything
 
 - On a 3440 × 1440 monitor the interface looked small. Added one size for the whole window, which is remembered and never squeezes the layout.
-- Tests: every check again, including real renders.
+- Tests: 1,929 screen checks, and every other check again, including real renders.
+- In one round the full-screen viewer closed by itself during a screen check. Only Esc, its own buttons or its Close button can do that in the code, so the likely cause is a real key press on the PC. That is not proven. The checks now keep real key presses out and count them. The checks then passed three times at once.
 
 ## Open problems
 
