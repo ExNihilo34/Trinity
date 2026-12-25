@@ -5,6 +5,7 @@
 
     <!-- Canvas -->
     <Grid x:Name="CanvasArea" ClipToBounds="True">
+      <t:Glow x:Name="Light"/>
       <t:MatrixRain x:Name="Rain" Animate="True"/>
       <Grid Margin="24,14,24,20">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -27,7 +28,12 @@
                 <Button x:Name="ChooseButton" Style="{StaticResource Primary}" Margin="0,18,0,0" Click="ChooseClick"/>
                 <TextBlock Text="or drop a file anywhere here" Style="{StaticResource Note}" HorizontalAlignment="Center" Margin="0,12,0,0"/></StackPanel></Border>
           </StackPanel>
-          <t:PictureView x:Name="Picture" Visibility="Collapsed" AutomationProperties.Name="Picture on the canvas"/>
+          <t:PictureView x:Name="Picture" Light="{Binding ElementName=Light}" Visibility="Collapsed" AutomationProperties.Name="Picture on the canvas"/>
+          <ListBox x:Name="Batch" Style="{StaticResource Tiles}" Visibility="Collapsed" SelectionChanged="BatchChosen" AutomationProperties.Name="This batch">
+            <ListBox.Template><ControlTemplate TargetType="ListBox"><ItemsPresenter/></ControlTemplate></ListBox.Template>
+            <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Loaded="BatchLoaded"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+            <ListBox.ItemTemplate><DataTemplate><Grid><Border CornerRadius="10" Background="{StaticResource Panel}" Opacity=".7"/><Image Source="{Binding Picture}" Stretch="Uniform"/>
+              <Border Style="{StaticResource Floating}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Padding="12,7" Margin="10"><TextBlock Text="{Binding Summary}" FontSize="12" TextTrimming="CharacterEllipsis"/></Border></Grid></DataTemplate></ListBox.ItemTemplate></ListBox>
           <t:MaskPainter x:Name="Painter" Visibility="Collapsed" AutomationProperties.Name="Paint the area to change"/>
           <t:VideoView x:Name="Video" Visibility="Collapsed"/>
           <Border x:Name="ActionBar" Style="{StaticResource Floating}" HorizontalAlignment="Right" VerticalAlignment="Top" Padding="4" Margin="12" Visibility="Collapsed"><StackPanel x:Name="Actions" Orientation="Horizontal"/></Border>
@@ -37,7 +43,7 @@
           <Border x:Name="Progress" Style="{StaticResource Floating}" VerticalAlignment="Bottom" HorizontalAlignment="Center" Padding="18,14" Margin="12" Width="470" Visibility="Collapsed">
             <DockPanel><Button x:Name="StopButton" DockPanel.Dock="Right" Content="Stop" t:Ui.Icon="&#xE71A;" Margin="16,0,0,0" VerticalAlignment="Center" Click="StopClick"/>
               <StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding Summary}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                <ProgressBar x:Name="Bar" Value="{Binding Fraction, Mode=OneWay}" Margin="0,10,0,0"/><TextBlock x:Name="Waiting" Style="{StaticResource Note}" Margin="0,8,0,0"/></StackPanel></DockPanel></Border>
+                <ProgressBar x:Name="Bar" Value="{Binding Fraction, Mode=OneWay}" Margin="0,10,0,0"/><Button x:Name="Waiting" Style="{StaticResource Ghost}" HorizontalAlignment="Left" Margin="-10,4,0,-6" ToolTip="Show the queue  ·  Ctrl+J" Click="QueueClick"/></StackPanel></DockPanel></Border>
         </Grid>
 
         <!-- Prompt dock -->
@@ -50,6 +56,7 @@
             <TextBox x:Name="PromptBox" Grid.Column="1" Text="{Binding Prompt, UpdateSourceTrigger=PropertyChanged}" Background="Transparent" BorderThickness="0" TextWrapping="Wrap" AcceptsReturn="False" MinLines="2" MaxLines="5" FontSize="15" MaxLength="2000" VerticalContentAlignment="Center" SpellCheck.IsEnabled="True" AutomationProperties.Name="Description"/>
             <TextBlock x:Name="DockNote" Grid.Column="1" Style="{StaticResource Note}" FontSize="13.5" VerticalAlignment="Center" Margin="10,12"/>
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+              <Button x:Name="PastButton" Style="{StaticResource IconButton}" t:Ui.Icon="&#xE81C;" ToolTip="Use an earlier description  ·  Ctrl+H" AutomationProperties.Name="Use an earlier description" Click="PastClick"/>
               <Button x:Name="IdeaButton" Style="{StaticResource IconButton}" t:Ui.Icon="&#xE8B1;" ToolTip="Give me an idea" AutomationProperties.Name="Give me an idea" Click="IdeaClick" Margin="0,0,8,0"/>
               <Button x:Name="ProofButton" Content="Preview" t:Ui.Icon="&#xE7B3;" Click="ProofClick" Margin="0,0,10,0" MinHeight="44" ToolTip="See the look before rendering"/>
               <Button x:Name="Go" Style="{StaticResource Primary}" t:Ui.Icon="&#xE945;" ToolTip="Ctrl+Enter" Click="GoClick" MinHeight="50"/></StackPanel></Grid></Border>
@@ -71,7 +78,7 @@
           <TextBlock Text="Model" Style="{StaticResource Label}"/>
           <ComboBox x:Name="ModelBox" DisplayMemberPath="Name" SelectionChanged="ModelChosen" AutomationProperties.Name="Model"/>
           <TextBlock Text="Style" Style="{StaticResource Label}" Margin="0,18,0,7"/>
-          <ComboBox x:Name="StyleBox" SelectedItem="{Binding Style}" AutomationProperties.Name="Style"/>
+          <ComboBox x:Name="StyleBox" Style="{StaticResource PictureMenu}" SelectedItem="{Binding Style}" AutomationProperties.Name="Style"/>
         </StackPanel>
         <StackPanel x:Name="EditPanel" Margin="0,18,0,0">
           <Grid><TextBlock Text="Amount of change" Style="{StaticResource Label}"/><TextBlock Text="{Binding Strength, StringFormat=P0}" Style="{StaticResource Value}"/></Grid>
@@ -81,7 +88,7 @@
         </StackPanel>
         <StackPanel x:Name="MovePanel">
           <TextBlock Text="Camera move" Style="{StaticResource Label}"/>
-          <ComboBox x:Name="MoveBox" SelectedItem="{Binding Move}" AutomationProperties.Name="Camera move"/>
+          <ComboBox x:Name="MoveBox" Style="{StaticResource PictureMenu}" SelectedItem="{Binding Move}" AutomationProperties.Name="Camera move"/>
           <TextBlock Text="How far" Style="{StaticResource Label}" Margin="0,18,0,7"/>
           <ComboBox x:Name="TravelBox" SelectedItem="{Binding Travel}" AutomationProperties.Name="How far the camera moves"/>
           <Grid Margin="0,18,0,0"><TextBlock Text="Length" Style="{StaticResource Label}"/><TextBlock x:Name="LengthText" Style="{StaticResource Value}"/></Grid>
@@ -90,7 +97,7 @@
         </StackPanel>
         <StackPanel x:Name="LookPanel">
           <TextBlock Text="Color look" Style="{StaticResource Label}"/>
-          <ComboBox x:Name="LookBox" SelectedItem="{Binding Look}" AutomationProperties.Name="Color look"/>
+          <ComboBox x:Name="LookBox" Style="{StaticResource PictureMenu}" SelectedItem="{Binding Look}" AutomationProperties.Name="Color look"/>
           <Grid Margin="0,18,0,0"><TextBlock Text="Amount" Style="{StaticResource Label}"/><TextBlock Text="{Binding Amount, StringFormat=P0}" Style="{StaticResource Value}"/></Grid>
           <Slider Minimum=".05" Maximum="1" SmallChange=".01" LargeChange=".1" Value="{Binding Amount}" AutomationProperties.Name="Amount of color"/>
           <CheckBox Content="Steady shaky footage" IsChecked="{Binding Steady}" Margin="0,8,0,0"/>

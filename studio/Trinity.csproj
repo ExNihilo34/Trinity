@@ -5,7 +5,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>Trinity</AssemblyName>
     <RootNamespace>Trinity</RootNamespace>
-    <Version>4.1.0</Version>
+    <Version>4.2.0</Version>
     <Product>Trinity</Product>
     <Description>Private pictures and videos, made on this PC</Description>
     <Company>Trinity</Company>
@@ -24,6 +24,7 @@
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App"/>
+    <Resource Include="Samples\*.jpg"/>
     <InternalsVisibleTo Include="StudioChecks" />
   </ItemGroup>
 </Project>

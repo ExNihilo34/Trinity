@@ -85,11 +85,14 @@ public partial class MainWindow : Window
     {
         if (Page == name) return;
         Page = name;
+        // Good news about the last page is old news here. Problems stay until they are read.
+        foreach (var old in Toasts.Children.OfType<Border>().Where(t => t.Tag == null).ToArray()) Toasts.Children.Remove(old);
         foreach (var (key, page) in pages) page.View.Visibility = Ui.Show(key == name);
         pages[name].Rail.IsChecked = true;
+        // Below the workflow switch on Create, level with the window buttons elsewhere. Never over a title.
+        Toasts.Margin = name == "Create" ? new(92, 58, 450, 0) : new(92, 2, 150, 0);
         var view = pages[name].View;
-        if (SystemParameters.ClientAreaAnimation && IsLoaded)
-            view.BeginAnimation(OpacityProperty, new DoubleAnimation(.0, 1, TimeSpan.FromMilliseconds(170)));
+        if (IsLoaded) Ui.Rise(view, 8);
         if (view is IPage target) target.Entered();
     }
 
@@ -101,6 +104,7 @@ public partial class MainWindow : Window
         string? page = !ctrl ? null : e.Key switch { Key.D1 => "Create", Key.D2 => "Gallery", Key.D3 => "Enlarge", Key.D4 => "Frames", Key.D5 => "Models", Key.D6 => "Settings", _ => null };
         if (page != null) Go(page);
         else if (ctrl && e.Key == Key.K) ShowPalette();
+        else if (ctrl && e.Key == Key.J) ShowQueue();
         else if (e.Key == Key.F1) ShowShortcuts();
         else if (e.Key == Key.F6) { Go("Settings"); _ = Settings.CheckSetup(); }
         else if (e.Key == Key.F5) _ = RefreshFiles();
@@ -131,9 +135,10 @@ public partial class MainWindow : Window
         {
             if (Studio.Settings.Remember && !Studio.History.Add(result))
                 Toast("The result is saved, but its settings could not be remembered.", true);
+            job.Picture = await Studio.Pictures.Thumbnail(result.File, File.GetLastWriteTimeUtc(result.File), 640);
             await RefreshFiles();
             if (Studio.Settings.Chime) System.Media.SystemSounds.Asterisk.Play();
-            if (!IsActive || Page != "Create") Toast(job.Kind + " finished", false, "Show", () => { Go("Create"); Create.ShowJob(job); });
+            if (Page != "Create" || Create.Mode != job.Plan.Mode) Toast(job.Kind + " finished", false, "Show", () => { Go("Create"); Create.ShowJob(job); });
             if (result.CleanupPending) Toast(Renderer.CleanupWarning, true);
         }
         else if (job.State == JobState.Failed) Toast(job.Stage, true);
@@ -144,6 +149,10 @@ public partial class MainWindow : Window
     {
         int active = Studio.Queue.Active;
         Title = active == 0 ? "Trinity" : $"Trinity  ·  {active} rendering";
+        RailQueue.Visibility = Ui.Show(Studio.Queue.Jobs.Count > 0);
+        RailQueue.DataContext = Studio.Queue.Current;
+        RailQueue.Content = active == 0 ? "Queue" : active == 1 ? "1 to go" : $"{active} to go";
+        AutomationProperties.SetName(RailQueue, active == 0 ? "Queue" : $"Queue, {active} to go");
     }
 
     /// <summary>Runs a file action and explains any problem in plain words.</summary>
@@ -265,8 +274,9 @@ public partial class MainWindow : Window
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         row.Children.Add(new TextBlock { Text = bad ? "\uE7BA" : "\uE73E", FontFamily = (FontFamily)FindResource("Symbols"), FontSize = 16, Foreground = Ui.Brush(bad ? "Warn" : "Good"), VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, 12, 0) });
         row.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 520, VerticalAlignment = VerticalAlignment.Center });
-        var card = new Border { Style = Ui.Style("Floating"), Background = Ui.Brush("Raised"), Padding = new(18, 12, 12, 12), Margin = new(0, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, Child = row };
+        var card = new Border { Style = Ui.Style("Floating"), Background = Ui.Brush("Raised"), Padding = new(18, 12, 12, 12), Margin = new(0, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, Child = row, Tag = bad ? "bad" : null };
         AutomationProperties.SetName(card, text);
+        Ui.Rise(card, -10);
         void Close() => Toasts.Children.Remove(card);
         if (action != null) row.Children.Add(Ui.Button(action, "", () => { Close(); run?.Invoke(); }, "Ghost"));
         row.Children.Add(Ui.Button(null, "\uE711", Close, "IconButton", "Dismiss"));
@@ -277,6 +287,19 @@ public partial class MainWindow : Window
         timer.Tick += (_, _) => { if (card.IsMouseOver) return; timer.Stop(); Close(); };
         timer.Start();
     }
+
+    void QueueClick(object sender, RoutedEventArgs e) => ShowQueue();
+    internal void ShowQueue()
+    {
+        var card = Card(480, new QueuePanel(this));
+        (card.HorizontalAlignment, card.VerticalAlignment, card.Margin, card.Padding) = (HorizontalAlignment.Left, VerticalAlignment.Bottom, new(100, 0, 0, 16), new(20));
+        OpenOverlay(card, CloseOverlay);
+        Ui.Rise(card, 12);
+        card.MoveFocus(new(FocusNavigationDirection.First));
+    }
+
+    // A click beside a card closes it, as Esc does.
+    void OverlayPressed(object sender, MouseButtonEventArgs e) { if (e.OriginalSource == Overlay) dismiss?.Invoke(); }
 
     internal void OpenOverlay(FrameworkElement content, Action onDismiss)
     {
@@ -342,7 +365,7 @@ public partial class MainWindow : Window
 
     static readonly (string Keys, string What)[] Shortcuts =
     [
-        ("Ctrl + Enter", "Start rendering"), ("Ctrl + K", "Find anything"), ("Ctrl + 1 to 6", "Switch pages"), ("Ctrl + O", "Choose a source file"),
+        ("Ctrl + Enter", "Start rendering"), ("Ctrl + K", "Find anything"), ("Ctrl + 1 to 6", "Switch pages"), ("Ctrl + J", "Show the queue"), ("Ctrl + H", "Use an earlier description"), ("Ctrl + O", "Choose a source file"),
         ("Ctrl + S", "Save a copy of what is shown"), ("Esc", "Close a window, or stop comparing"), ("Arrow keys", "Move the comparison, or step through the gallery"),
         ("+ and −", "Zoom the picture"), ("Double-click", "Zoom in or out at the pointer"), ("Space", "Play or pause a video"), ("F2", "Name a gallery item"), ("F5", "Refresh the gallery"), ("F6", "Check the setup"), ("F1", "Show this list")
     ];
@@ -377,6 +400,8 @@ public partial class MainWindow : Window
         yield return new("Animate a picture", "Add a camera move", "\uE805", () => Create.SetMode("image-to-video"));
         yield return new("Color a video", "Change its look", "\uE790", () => Create.SetMode("video-to-video"));
         yield return new("Open the gallery", "Everything you made", "\uE8B9", () => Go("Gallery"));
+        yield return new("Show the queue", "What is rendering and waiting", "\uE9F5", ShowQueue);
+        yield return new("Use an earlier description", "Words and settings you used before", "\uE81C", ShowDescriptions);
         yield return new("Enlarge a file", "2× or 4× bigger", "\uE740", () => Go("Enlarge"));
         yield return new("Save a video frame", "Full-size PNG", "\uE8B2", () => Go("Frames"));
         yield return new("Manage models", "Install, choose or remove", "\uF158", () => Go("Models"));
@@ -396,12 +421,26 @@ public partial class MainWindow : Window
         catch (Exception ex) when (Known(ex) || ex is System.ComponentModel.Win32Exception) { Toast(Explain(ex), true); }
     }
 
-    internal void ShowPalette()
+    /// <summary>Descriptions used before, with their style, ready to use again.</summary>
+    internal void ShowDescriptions()
     {
-        var all = Commands().ToArray();
+        var known = Studio.History.Descriptions().Take(200).Select(r => new Command(r.Description, r.Style == Styles.None ? "" : r.Style, "\uE81C", () =>
+        {
+            if (Create.Mode is not ("text-to-image" or "image-to-image")) Create.SetMode("text-to-image");
+            Go("Create");
+            (Create.Draft.Prompt, Create.Draft.Style) = (r.Description, r.Style);
+            Create.PromptBox.Focus();
+        })).ToArray();
+        if (known.Length == 0) { Toast("Descriptions you use will be listed here."); return; }
+        ShowPalette("Find an earlier description", known);
+    }
+
+    internal void ShowPalette() => ShowPalette("What do you want to do?", [.. Commands()]);
+    void ShowPalette(string hint, Command[] all)
+    {
         var box = new TextBox { FontSize = 16, MinHeight = 48, BorderThickness = new(0), Background = Brushes.Transparent };
-        Ui.SetHint(box, "What do you want to do?");
-        AutomationProperties.SetName(box, "Find anything");
+        Ui.SetHint(box, hint);
+        AutomationProperties.SetName(box, hint);
         var list = new ListBox { Background = Brushes.Transparent, BorderThickness = new(0), MaxHeight = 420, Margin = new(0, 8, 0, 0), Focusable = false };
         list.SetValue(ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Disabled);
         void Fill()
@@ -414,7 +453,7 @@ public partial class MainWindow : Window
                 row.Children.Add(new TextBlock { Text = c.Icon, FontFamily = (FontFamily)FindResource("Symbols"), FontSize = 16, Width = 34, Foreground = Ui.Brush("Ice"), VerticalAlignment = VerticalAlignment.Center });
                 var detail = new TextBlock { Text = c.Detail, Foreground = Ui.Brush("Soft"), FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center };
                 DockPanel.SetDock(detail, Dock.Right);
-                row.Children.Add(detail); row.Children.Add(new TextBlock { Text = c.Name, FontWeight = FontWeights.SemiBold });
+                row.Children.Add(detail); row.Children.Add(new TextBlock { Text = c.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new(0, 0, 14, 0) });
                 var item = new ListBoxItem { Content = row, Tag = c, HorizontalContentAlignment = HorizontalAlignment.Stretch, Style = Ui.Style("PaletteItem"), Focusable = false };
                 AutomationProperties.SetName(item, c.Name);
                 item.PreviewMouseLeftButtonUp += (_, _) => Run(c);
@@ -446,7 +485,8 @@ public partial class MainWindow : Window
     internal async void ShowViewer(IReadOnlyList<LibraryFile> files, int index)
     {
         if (files.Count == 0) return;
-        var picture = new PictureView { Margin = new(70, 60, 70, 60) };
+        var light = new Glow();
+        var picture = new PictureView { Margin = new(70, 60, 70, 60), Light = light };
         var video = new VideoView { Margin = new(70, 60, 70, 30) };
         var title = new TextBlock { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 22, 0, 0), FontWeight = FontWeights.SemiBold };
         var grid = new Grid { Background = Ui.Brush("Bg") };
@@ -466,7 +506,7 @@ public partial class MainWindow : Window
         var back = Ui.Button(null, "\uE76B", () => _ = Show(index - 1), "IconButton", "Previous"); back.HorizontalAlignment = HorizontalAlignment.Left; back.Margin = new(16);
         var next = Ui.Button(null, "\uE76C", () => _ = Show(index + 1), "IconButton", "Next"); next.HorizontalAlignment = HorizontalAlignment.Right; next.Margin = new(16);
         var close = Ui.Button(null, "\uE711", Close, "IconButton", "Close  ·  Esc"); close.HorizontalAlignment = HorizontalAlignment.Right; close.VerticalAlignment = VerticalAlignment.Top; close.Margin = new(16);
-        foreach (UIElement part in new UIElement[] { picture, video, title, back, next, close }) grid.Children.Add(part);
+        foreach (UIElement part in new UIElement[] { light, picture, video, title, back, next, close }) grid.Children.Add(part);
         grid.PreviewKeyDown += (_, e) =>
         {
             if (e.OriginalSource is Slider || e.Key is not (Key.Left or Key.Right)) return;

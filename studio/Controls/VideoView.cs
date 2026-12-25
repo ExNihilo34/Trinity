@@ -45,6 +45,7 @@ public sealed class VideoView : Grid
             Length = media.NaturalDuration.HasTimeSpan ? media.NaturalDuration.TimeSpan.TotalSeconds : 0;
             bar.Maximum = Math.Max(.1, Length);
             bar.SmallChange = .1;
+            _ = Measure(media.Source);
             sound.Visibility = Ui.Show(media.HasAudio);
             Tick();
         };
@@ -75,6 +76,21 @@ public sealed class VideoView : Grid
         media.Play();
         if (start) { playing = true; timer.Start(); } else media.Pause();
         Ui.SetIcon(play, playing ? "\uE769" : "\uE768");
+    }
+
+    // Windows rounds the length of short clips down to whole seconds, which hid the end of the scrubber.
+    async Task Measure(Uri? source)
+    {
+        if (source == null) return;
+        try
+        {
+            var info = await Trinity.Engine.Upscaler.InspectAsync(source.LocalPath);
+            if (media.Source != source || info.Seconds <= 0) return;
+            Length = info.Seconds;
+            bar.Maximum = Math.Max(.1, Length);
+            Report();
+        }
+        catch (Exception ex) when (ex is Trinity.Engine.TrinityException or System.IO.IOException or UnauthorizedAccessException) { /* Windows' own figure stays. */ }
     }
 
     void Tick() { updating = true; bar.Value = Position; updating = false; Report(); }

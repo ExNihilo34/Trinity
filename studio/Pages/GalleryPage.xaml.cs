@@ -31,6 +31,8 @@ public partial class GalleryPage : UserControl, IPage
         typing.Tick += (_, _) => { typing.Stop(); Filter(); };
         window.FilesChanged += Filter;
         Picture.Clicked += () => Open();
+        // A small window keeps two columns of results. A wide one gives the preview more room.
+        SizeChanged += (_, e) => { Side.Width = Math.Clamp(e.NewSize.Width * .3, 300, 560); Preview.Height = Side.Width * .8; };
     }
 
     public void Entered() => Filter();

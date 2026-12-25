@@ -62,7 +62,7 @@ public partial class EnlargePage : UserControl, IPage
         Four.IsEnabled = most >= 4;
         if (Four.IsChecked == true && !Four.IsEnabled) { Two.IsChecked = true; return; }
         int scale = Four.IsChecked == true ? 4 : 2;
-        FileName.Text = source == null ? "Nothing chosen" : Path.GetFileName(source);
+        FileName.Text = source == null ? "Nothing chosen" : window.Studio.Name(source, window.Files);
         FileInfoText.Text = info == null ? "" : $"{info.Width} × {info.Height}" + (info.Video ? $"  ·  {Text.Clock(info.Seconds)}" : "");
         Outcome.Text = info == null || most == 0 ? "" : $"{info.Width * scale} × {info.Height * scale}";
         Another.Content = source == null ? "Choose a file" : "Choose another file";

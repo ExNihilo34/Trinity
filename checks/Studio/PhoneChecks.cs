@@ -66,7 +66,7 @@ static partial class Program
         Check(!Encoding.UTF8.GetString(File.ReadAllBytes(Path.Combine(Data, "phones.dat"))).Contains("Test iPhone"), "the saved pairing is encrypted");
 
         var status = (await Get("/v1/status")).Body;
-        Check(status.GetProperty("version").GetString() == Studio.Version && status.GetProperty("sizes").GetArrayLength() == 7 && status.GetProperty("moves").GetArrayLength() == 8 && status.GetProperty("styles").GetArrayLength() == 11 && status.GetProperty("videoSizes").GetArrayLength() == 5, "status lists the choices");
+        Check(status.GetProperty("version").GetString() == Studio.Version && status.GetProperty("sizes").GetArrayLength() == Shapes.Still.Length && status.GetProperty("moves").GetArrayLength() == 8 && status.GetProperty("styles").GetArrayLength() == 11 && status.GetProperty("videoSizes").GetArrayLength() == 5, "status lists the choices");
 
         async Task<JsonElement> Finish(string id)
         {

@@ -6,7 +6,7 @@ namespace Trinity;
 /// <summary>The services that every page shares.</summary>
 internal sealed class Studio
 {
-    internal const string Version = "4.1.0";
+    internal const string Version = "4.2.0";
     internal string DataFolder { get; }
     internal Settings Settings { get; }
     internal MediaLibrary Library { get; }
@@ -46,4 +46,7 @@ internal sealed class Studio
         if (file.Name.StartsWith("Trinity-Frame-", StringComparison.Ordinal)) return "Saved frame";
         return file.Name.StartsWith("Trinity-", StringComparison.Ordinal) && file.Name.Length > 32 ? file.Video ? "Video" : "Picture" : file.Name;
     }
+
+    /// <summary>The same friendly name for a file that may or may not be in the gallery.</summary>
+    internal string Name(string path, IEnumerable<LibraryFile> files) => files.FirstOrDefault(f => f.FullPath == path) is { } known ? Name(known) : Path.GetFileName(path);
 }

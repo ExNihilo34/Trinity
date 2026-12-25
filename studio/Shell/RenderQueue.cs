@@ -15,7 +15,7 @@ public sealed class RenderJob : Observable
     string stage = "Waiting";
     double fraction;
     bool measured;
-    ImageSource? preview;
+    ImageSource? preview, picture;
     internal string Id { get; } = Guid.NewGuid().ToString("N");
     internal byte[]? PreviewPng { get; set; }
     internal RenderPlan Plan { get; }
@@ -24,6 +24,8 @@ public sealed class RenderJob : Observable
     internal double? SecondsLeft { get; set; }
     internal RenderJob(RenderPlan plan) => Plan = plan;
 
+    /// <summary>What a screen reader says for this render.</summary>
+    public string Name => Title;
     public string Title => Plan.Still ? Plan.Prompt : Plan.Treatment;
     public string Kind => Plan.Mode switch
     {
@@ -33,7 +35,9 @@ public sealed class RenderJob : Observable
     public string Stage { get => stage; internal set { if (Set(ref stage, value)) Raise(nameof(Summary)); } }
     public double Fraction { get => fraction; internal set => Set(ref fraction, value); }
     public bool Measured { get => measured; internal set => Set(ref measured, value); }
-    public ImageSource? Preview { get => preview; internal set => Set(ref preview, value); }
+    public ImageSource? Preview { get => preview; internal set { if (Set(ref preview, value)) Raise(nameof(Picture)); } }
+    /// <summary>The finished picture, or the one forming now.</summary>
+    public ImageSource? Picture { get => picture ?? preview; internal set { if (Set(ref picture, value)) Raise(nameof(Picture)); } }
     public bool Active => State is JobState.Waiting or JobState.Running;
     public string Summary => State switch
     {
@@ -73,6 +77,23 @@ internal sealed class RenderQueue(Func<RenderPlan, IProgress<RenderProgress>, Ca
         job.Stop.Cancel();
         if (job.State == JobState.Waiting) { job.State = JobState.Cancelled; Changed?.Invoke(); }
         else job.Stage = "Stopping";
+    }
+
+    /// <summary>Moves a waiting render to the front of the line.</summary>
+    internal void DoNext(RenderJob job)
+    {
+        if (job.State != JobState.Waiting) return;
+        Jobs.Move(Jobs.IndexOf(job), Jobs.IndexOf(Jobs.First(j => j.State == JobState.Waiting)));
+        Changed?.Invoke();
+    }
+
+    /// <summary>Runs a stopped or failed render again with the same settings.</summary>
+    internal RenderJob Retry(RenderJob job)
+    {
+        var again = Add(job.Plan);
+        Jobs.Remove(job);
+        Changed?.Invoke();
+        return again;
     }
 
     internal void CancelAll() { foreach (var job in Jobs.Where(j => j.Active).ToArray()) Cancel(job); }

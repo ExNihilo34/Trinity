@@ -38,6 +38,10 @@ internal sealed class History
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
+    /// <summary>Descriptions used before, newest first.</summary>
+    internal IEnumerable<Recipe> Descriptions() => entries.Values.OrderByDescending(e => e.Finished).Select(e => e.Recipe)
+        .Where(r => r.Description.Length > 0).DistinctBy(r => r.Description, StringComparer.CurrentCultureIgnoreCase);
+
     internal Entry? Find(string file) => entries.GetValueOrDefault(Path.GetFileName(file));
 
     internal bool Add(RenderResult result)

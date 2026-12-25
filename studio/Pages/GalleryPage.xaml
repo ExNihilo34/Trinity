@@ -31,7 +31,7 @@
     </DockPanel>
     <Border x:Name="Side" Grid.Column="1" Width="420" Background="{StaticResource Side}" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0" Padding="0,44,0,0" Visibility="Collapsed">
       <ScrollViewer><StackPanel Margin="24,0,24,24">
-        <Grid Height="330"><Border CornerRadius="14" Background="{StaticResource Field}"/><t:PictureView x:Name="Picture" Margin="8" Cursor="Hand" AutomationProperties.Name="Selected picture"/><t:VideoView x:Name="Video" Margin="8" Visibility="Collapsed"/></Grid>
+        <Grid x:Name="Preview" Height="330"><Border CornerRadius="14" Background="{StaticResource Field}"/><t:Glow x:Name="Light" Reach=".5"/><t:PictureView x:Name="Picture" Light="{Binding ElementName=Light}" Margin="8" Cursor="Hand" AutomationProperties.Name="Selected picture"/><t:VideoView x:Name="Video" Margin="8" Visibility="Collapsed"/></Grid>
         <DockPanel Margin="0,18,0,0"><Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" t:Ui.Icon="&#xE8AC;" ToolTip="Name this  ·  F2" AutomationProperties.Name="Name this" Click="RenameClick"/><TextBlock x:Name="ItemName" Style="{StaticResource Heading}" TextWrapping="Wrap" VerticalAlignment="Center"/></DockPanel>
         <TextBlock x:Name="ItemInfo" Style="{StaticResource Note}" Margin="0,4,0,18"/>
         <WrapPanel x:Name="Actions"/>

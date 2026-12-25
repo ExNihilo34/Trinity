@@ -74,6 +74,7 @@ public partial class CreatePage : UserControl, IPage
     {
         if (ctrl && key == System.Windows.Input.Key.Enter) Start();
         else if (ctrl && key == System.Windows.Input.Key.O) Choose();
+        else if (ctrl && key == System.Windows.Input.Key.H) window.ShowDescriptions();
         else if (ctrl && key == System.Windows.Input.Key.S && shown != "") _ = window.SaveCopy(shown);
         else if (key == System.Windows.Input.Key.Escape && painting) PaintDone(this, new());
         else return false;
@@ -102,6 +103,7 @@ public partial class CreatePage : UserControl, IPage
         SizePanel.Visibility = CustomSize.Visibility = Advanced.Visibility = Ui.Show(!color);
         FitRow.Visibility = Ui.Show(edit || motion);
         PromptBox.Visibility = Ui.Show(Still);
+        PastButton.Visibility = Ui.Show(Still);
         IdeaButton.Visibility = Ui.Show(mode == "text-to-image");
         DockNote.Visibility = ProofButton.Visibility = Ui.Show(!Still);
         Ui.SetHint(PromptBox, edit ? "Describe how the finished picture should look" : "Describe a picture");
@@ -112,6 +114,7 @@ public partial class CreatePage : UserControl, IPage
         SoundBox.Items.Add(new ComboBoxItem { Content = "Use my music file", Tag = "Track" });
         SoundBox.SelectedItem = SoundBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == Draft.Audio);
         Sizes.Children.Clear();
+        Sizes.Columns = motion ? 5 : 4;
         foreach (var (w, h, name) in motion ? Shapes.Motion : Shapes.Still) Sizes.Children.Add(Shape(w, h, name));
         Honest.Text = motion ? "This moves a camera across your picture. It does not invent new movement inside it."
             : color ? "Color changes run on the processor and keep the picture size, timing and sound."
@@ -186,13 +189,13 @@ public partial class CreatePage : UserControl, IPage
     {
         shown = "";
         picking = true; Recent.SelectedItem = null; picking = false;
-        Hide(Picture, Video, ActionBar, Painter, PaintBar);
+        Hide(Picture, Video, ActionBar, Painter, PaintBar, Batch);
         Video.Open(null);
         if (live?.State == JobState.Running && live.Plan.Mode == Mode) { ShowLive(); return; }
         if (Mode != "text-to-image" && Draft.Source != null) { _ = ShowSource(); return; }
         (WelcomeTitle.Text, WelcomeText.Text) = Mode switch
         {
-            "text-to-image" => ("What do you want to see?", "Describe it below, or start from one of these. Everything is made on this PC."),
+            "text-to-image" => ("What do you want to see?", "Describe it below, or start from one of these."),
             "image-to-image" => ("Change a picture", "Restyle all of it, or paint only the part you want changed."),
             "image-to-video" => ("Bring a picture to life", "Glide a camera across a still and add music."),
             _ => ("Give a video a new look", "Color it, steady it, and keep or replace its sound.")
@@ -216,7 +219,7 @@ public partial class CreatePage : UserControl, IPage
         if (d.Source == null || Mode == "text-to-image") return;
         string mode = Mode;
         shown = "";
-        Hide(Welcome, ActionBar);
+        Hide(Welcome, ActionBar, Batch);
         loading?.Cancel();
         var stop = loading = new();
         await window.Try(async () =>
@@ -276,7 +279,7 @@ public partial class CreatePage : UserControl, IPage
     {
         var d = Draft;
         if (d.Source is not { } file || d.Info is not { } info || d.Stamp is not { } stamp) return;
-        SourceName.Text = Path.GetFileName(file);
+        SourceName.Text = studio.Name(file, window.Files);
         SourceInfo.Text = $"{info.Width} × {info.Height}" + (info.Video ? $"  ·  {Text.Clock(info.Seconds)}" : "");
         SourceThumb.ImageSource = null;
         var image = await studio.Pictures.Thumbnail(file, stamp.Modified, 92);
@@ -365,6 +368,8 @@ public partial class CreatePage : UserControl, IPage
     // Rendering
     void IdeaClick(object sender, RoutedEventArgs e) => Draft.Prompt = IdeaList.Where(i => i != Draft.Prompt).OrderBy(_ => Random.Shared.Next()).First();
     void GoClick(object sender, RoutedEventArgs e) => Start();
+    void QueueClick(object sender, RoutedEventArgs e) => window.ShowQueue();
+    void PastClick(object sender, RoutedEventArgs e) => window.ShowDescriptions();
     void StopClick(object sender, RoutedEventArgs e) { if (live != null) studio.Queue.Cancel(live); }
 
     internal bool Start()
@@ -377,18 +382,51 @@ public partial class CreatePage : UserControl, IPage
             if (Still) model = (studio.Renderer.Selected() ?? throw new TrinityException("Open Models and choose a picture model first.")).FileName;
             if (Still && !d.SeedLocked) d.NewSeed();
             byte[]? mask = Mode == "image-to-image" && Painter.HasPaint ? Painter.Png() : null;
-            RenderJob? first = null;
+            var jobs = new List<RenderJob>();
             for (int i = 0; i < (Still ? d.Count : 1); i++)
             {
-                var job = studio.Queue.Add(d.Plan(model, mask, i));
-                first ??= job;
+                jobs.Add(studio.Queue.Add(d.Plan(model, mask, i)));
             }
             StopPainting();
-            if (first!.State == JobState.Running) Follow(first);
+            if (jobs.Count > 1) ShowBatch(jobs);
+            if (jobs[0].State == JobState.Running) Follow(jobs[0]);
             else window.Toast("Added to the queue");
             return true;
         }
         catch (Exception ex) when (MainWindow.Known(ex)) { window.Toast(MainWindow.Explain(ex), true); return false; }
+    }
+
+    // A batch fills a grid, so the pictures can be compared before one is opened.
+    List<RenderJob> batch = [];
+    UniformGrid? batchPanel;
+    void BatchLoaded(object sender, RoutedEventArgs e) { batchPanel = (UniformGrid)sender; ArrangeBatch(); }
+    void ArrangeBatch() { if (batchPanel != null) batchPanel.Columns = batch.Count switch { <= 3 => batch.Count, 4 => 2, _ => 4 }; MakeRoom(); }
+    // The progress card sits below the grid, not on it.
+    void MakeRoom() => Batch.Margin = new(0, 0, 0, Progress.Visibility == Visibility.Visible ? 112 : 0);
+    internal void ShowBatch(List<RenderJob> jobs)
+    {
+        batch = jobs;
+        shown = "";
+        Hide(Welcome, Picture, Video, Painter, PaintBar, ActionBar, Rain);
+        Video.Open(null);
+        picking = true;
+        Batch.ItemsSource = jobs;
+        Batch.SelectedItem = null;
+        Recent.SelectedItem = null;
+        picking = false;
+        ArrangeBatch();
+        Batch.Visibility = Visibility.Visible;
+    }
+    void BatchChosen(object sender, SelectionChangedEventArgs e)
+    {
+        if (picking || Batch.SelectedItem is not RenderJob job) return;
+        if (job.State == JobState.Done) { ShowJob(job); return; }
+        picking = true; Batch.SelectedItem = null; picking = false;
+    }
+    void FillBar(string file)
+    {
+        window.FillActions(Actions, file, false);
+        if (batch.Any(j => j.Result?.File == file)) Actions.Children.Insert(0, Ui.Button(null, "\uE80A", () => ShowBatch(batch), "IconButton", "Back to the whole batch"));
     }
 
     void ShowQueue()
@@ -397,8 +435,9 @@ public partial class CreatePage : UserControl, IPage
         if (current != null && current != live) Follow(current);
         if (current == null && live != null) { live.PropertyChanged -= LiveChanged; live = null; Progress.Visibility = Visibility.Collapsed; }
         int waiting = studio.Queue.Jobs.Count(j => j.State == JobState.Waiting);
-        Waiting.Text = waiting == 0 ? "" : waiting == 1 ? "1 more is waiting" : $"{waiting} more are waiting";
+        Waiting.Content = waiting == 0 ? "" : waiting == 1 ? "1 more is waiting" : $"{waiting} more are waiting";
         Waiting.Visibility = Ui.Show(waiting > 0);
+        MakeRoom();
         Echo();
     }
 
@@ -410,14 +449,16 @@ public partial class CreatePage : UserControl, IPage
         job.PropertyChanged += LiveChanged;
         Progress.DataContext = job;
         Progress.Visibility = Visibility.Visible;
+        MakeRoom();
         Bar.IsIndeterminate = true;
         if (job.Plan.Mode == Mode && !painting) ShowLive();
     }
 
     void ShowLive()
     {
+        if (Batch.IsVisible && batch.Contains(live!)) return;
         shown = "";
-        Hide(ActionBar);
+        Hide(ActionBar, Batch);
         if (live?.Preview != null) { Hide(Welcome, Video, Rain); Picture.Show(live.Preview); Picture.Visibility = Visibility.Visible; }
         else if (Mode == "text-to-image") { Hide(Picture, Video, Welcome); Rain.Visibility = Visibility.Visible; }
         else Hide(Welcome);
@@ -427,7 +468,7 @@ public partial class CreatePage : UserControl, IPage
     {
         if (live == null) return;
         Bar.IsIndeterminate = !live.Measured;
-        if (e.PropertyName == nameof(RenderJob.Preview) && live.Preview != null && live.Plan.Mode == Mode && !painting && shown == "")
+        if (e.PropertyName == nameof(RenderJob.Preview) && live.Preview != null && live.Plan.Mode == Mode && !painting && shown == "" && !Batch.IsVisible)
         {
             Hide(Welcome, Video, Rain);
             Picture.Show(live.Preview, keepView: true);
@@ -437,6 +478,9 @@ public partial class CreatePage : UserControl, IPage
 
     internal void JobFinished(RenderJob job)
     {
+        if (Batch.IsVisible && batch.Contains(job)) return;
+        // Someone who opened one picture of a batch keeps looking at it while the rest finish.
+        if (shown != "" && batch.Contains(job) && batch.Any(j => j.Result?.File == shown)) return;
         if (job.State == JobState.Done && job.Plan.Mode == Mode && !painting) ShowJob(job);
         else if (shown == "" && job.Plan.Mode == Mode && studio.Queue.Current == null && !painting) Home();
     }
@@ -453,8 +497,8 @@ public partial class CreatePage : UserControl, IPage
     {
         shown = file;
         StopPainting();
-        Hide(Welcome);
-        window.FillActions(Actions, file, false);
+        Hide(Welcome, Batch);
+        FillBar(file);
         if (studio.History.Find(file) is { } entry && plan == null) Actions.Children.Insert(0, Ui.Button(null, "\uE81C", () => UseSettings(entry.Recipe), "IconButton", "Use the settings that made this"));
         if (Upscaler.IsVideo(file))
         {
@@ -497,7 +541,7 @@ public partial class CreatePage : UserControl, IPage
         Recent.ItemsSource = window.Files.Take(24).Select(f => old.GetValueOrDefault(f) ?? new Tile(f, studio, 144)).ToList();
         Recent.SelectedItem = Recent.Items.OfType<Tile>().FirstOrDefault(t => t.File.FullPath == shown);
         picking = false;
-        if (shown != "" && ActionBar.Visibility == Visibility.Visible) window.FillActions(Actions, shown, false);
+        if (shown != "" && ActionBar.Visibility == Visibility.Visible) FillBar(shown);
     }
 
     async void RecentChosen(object sender, SelectionChangedEventArgs e) { if (!picking && Recent.SelectedItem is Tile tile) await ShowFile(tile.File.FullPath); }
@@ -511,7 +555,7 @@ public partial class CreatePage : UserControl, IPage
         {
             var (first, second) = await Task.Run(() => studio.Renderer.Proof(plan, default));
             if (Mode != mode) return;
-            Hide(Welcome, Video, Rain, ActionBar);
+            Hide(Welcome, Video, Rain, ActionBar, Batch);
             Video.Open(null);
             shown = "";
             Picture.Show(Pictures.Decode(second), Pictures.Decode(first), plan.Motion ? "First frame" : "Original", plan.Motion ? "Last frame" : plan.Treatment);

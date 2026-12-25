@@ -17,6 +17,7 @@
           <RadioButton x:Name="RailFrames" DockPanel.Dock="Top" Style="{StaticResource Rail}" Content="Frames" Tag="Frames" t:Ui.Icon="&#xE8B2;" ToolTip="Save a frame from a video  ·  Ctrl+4" Checked="RailChecked"/>
           <RadioButton x:Name="RailSettings" DockPanel.Dock="Bottom" Style="{StaticResource Rail}" Content="Settings" Tag="Settings" t:Ui.Icon="&#xE713;" ToolTip="Settings  ·  Ctrl+6" Margin="8,2,8,14" Checked="RailChecked"/>
           <RadioButton x:Name="RailModels" DockPanel.Dock="Bottom" Style="{StaticResource Rail}" Content="Models" Tag="Models" t:Ui.Icon="&#xF158;" ToolTip="Models  ·  Ctrl+5" Checked="RailChecked"/>
+          <Button x:Name="RailQueue" DockPanel.Dock="Bottom" Style="{StaticResource RailButton}" t:Ui.Icon="&#xE9F5;" ToolTip="Queue  ·  Ctrl+J" Visibility="Collapsed" Click="QueueClick"/>
         </DockPanel>
       </Border>
       <Grid Grid.Column="1" x:Name="Pages"/>
@@ -27,7 +28,7 @@
         <Button Style="{StaticResource CaptionButton}" Content="&#xE8BB;" Tag="#C42B1C" Click="CloseClick" AutomationProperties.Name="Close"/>
       </StackPanel>
     </Grid>
-    <Grid x:Name="Overlay" Visibility="Collapsed" Background="{StaticResource Scrim}" KeyboardNavigation.TabNavigation="Cycle" WindowChrome.IsHitTestVisibleInChrome="True"/>
-    <StackPanel x:Name="Toasts" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="92,58,450,0" AutomationProperties.LiveSetting="Polite"/>
+    <Grid x:Name="Overlay" Visibility="Collapsed" Background="{StaticResource Scrim}" MouseLeftButtonDown="OverlayPressed" KeyboardNavigation.TabNavigation="Cycle" WindowChrome.IsHitTestVisibleInChrome="True"/>
+    <StackPanel x:Name="Toasts" WindowChrome.IsHitTestVisibleInChrome="True" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="92,58,450,0" AutomationProperties.LiveSetting="Polite"/>
   </Grid>
 </Window>

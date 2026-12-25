@@ -163,6 +163,21 @@ static partial class Program
 
         create.SetMode("image-to-video"); Check(create.SoundBox.SelectedItem != null, "animate shows its sound choice"); await Shot("04-animate-empty"); Inspect("animate");
         await create.UseAsync(wide, "image-to-video"); create.Advanced.IsExpanded = true; await Shot("05-animate"); Inspect("animate with a picture"); create.Advanced.IsExpanded = false;
+        foreach (var (menu, count, shot) in new[] { (create.StyleBox, Styles.Names.Length, ""), (create.LookBox, RenderPlan.Grades.Length, ""), (create.MoveBox, RenderPlan.Moves.Length, "moves") })
+            Check(menu.Items.Count == count && menu.Items.Cast<string>().All(n => Samples.For(n).Width > 0) && new Samples().Convert("Unknown", typeof(ImageSource), "", null!) == null, "every choice has a picture " + shot);
+        foreach (var (menu, name) in new[] { (create.MoveBox, "32-moves"), (create.StyleBox, "33-styles") })
+        {
+            if (menu == create.StyleBox) create.SetMode("text-to-image");
+            menu.IsDropDownOpen = true; await Settle(500);
+            var sheet = (FrameworkElement)((System.Windows.Controls.Primitives.Popup)menu.Template.FindName("PART_Popup", menu)).Child;
+            var shot = new RenderTargetBitmap((int)Math.Ceiling(sheet.ActualWidth * 1.5) + 40, (int)Math.Ceiling(sheet.ActualHeight * 1.5) + 40, 144, 144, PixelFormats.Pbgra32);
+            shot.Render(sheet);
+            var png = new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(shot)); using (var file = File.Create(Path.Combine(shots, name + ".png"))) png.Save(file);
+            Check(sheet.ActualHeight > 200, "the picture menu opens"); menu.IsDropDownOpen = false; await Settle(200);
+        }
+        create.SetMode("image-to-video");
+        var lit = Glow.Soften((BitmapSource)Samples.For(Styles.None));
+        Check(lit.PixelWidth == 40 && lit.IsFrozen, "the glow is a small, finished picture");
         Click(create.ProofButton);
         Check(await Until(() => create.Picture.Comparing), "a preview compares the first and last frames");
         await Shot("06-animate-preview");
@@ -184,6 +199,28 @@ static partial class Program
         Check(jobs[0].State == JobState.Done && jobs[1].State == JobState.Cancelled && jobs[2].State == JobState.Done, "one stopped render does not stop the others");
         Check(create.Shown == jobs[2].Result!.File, "the newest result is on the canvas");
         await Shot("09-result"); Inspect("result");
+        // The batch waits in a grid, and the queue can be changed.
+        create.Draft.Prompt = "four little boats"; create.Draft.Count = 4; create.Start(); await Settle(500);
+        Check(create.Batch.IsVisible && create.Batch.Items.Count == 4, "a batch shows as a grid"); await Shot("34-batch-forming"); Inspect("batch");
+        var four = jobs.TakeLast(4).ToArray();
+        window.Studio.Queue.DoNext(four[3]);
+        Check(jobs.First(j => j.State == JobState.Waiting) == four[3], "a waiting render can go next");
+        window.ShowQueue(); await Settle(300); await Shot("35-queue"); Inspect("queue");
+        var panel = All<Trinity.Pages.QueuePanel>(window).Single();
+        Check(panel.List.Items.Count == jobs.Count && (Button("Do this next", panel) != null) == jobs.Any(j => j.State == JobState.Waiting) && Button("Try again", panel) != null && Button("Show it", panel) != null, "the queue offers what fits each render");
+        window.Studio.Queue.Cancel(four[2]);
+        await window.Studio.Queue.Work; await Settle(400);
+        Check(panel.Count.Text == "Nothing is waiting", "the open queue keeps up");
+        Click(Button("Try again", panel)!); await window.Studio.Queue.Work; await Settle(400);
+        Check(jobs.All(j => j != four[2]) && jobs[^1].State == JobState.Done, "a stopped render can run again");
+        window.CloseOverlay(); create.ShowBatch([.. four]); await Settle(300);
+        Check(four.Where(j => j.State == JobState.Done).All(j => j.Picture != null), "finished pictures fill the grid"); await Shot("36-batch");
+        create.Batch.SelectedItem = four[0];
+        Check(await Until(() => create.Shown == four[0].Result!.File && Button("Back to the whole batch") != null), "one picture of a batch opens"); Click(Button("Back to the whole batch")!); await Settle(200);
+        Check(create.Batch.IsVisible, "and the batch is one click away");
+        window.ShowDescriptions(); await Settle(300); await Shot("37-descriptions"); window.CloseOverlay();
+        Check(window.Studio.History.Descriptions().First().Description == "four little boats", "earlier descriptions are listed newest first");
+        create.Draft.Count = 1;
         create.Draft.Prompt = "please fail"; create.Start(); await window.Studio.Queue.Work; await Settle();
         Check(All<TextBlock>(window.Toasts).Any(t => t.Text.Contains("model file changed")), "a failure is explained");
         await Shot("10-failure");
@@ -191,9 +228,9 @@ static partial class Program
 
         // Gallery
         window.Go("Gallery"); await Settle(500);
-        Check(window.Gallery.Matches == 6, "the gallery shows new results");
+        Check(window.Gallery.Matches == 10, "the gallery shows new results");
         await Shot("11-gallery"); Inspect("gallery");
-        window.Gallery.List.SelectedIndex = 0; await Settle(500);
+        window.Gallery.List.SelectedItem = window.Gallery.List.Items.OfType<Trinity.Pages.Tile>().First(t => window.Studio.History.Find(t.File.Name)?.Recipe.Description == "a second idea"); await Settle(500);
         await Shot("12-gallery-item"); Inspect("gallery item");
         Check(window.Studio.History.Find(window.Gallery.Selected!.Name)?.Recipe.Description == "a second idea", "the gallery knows what made a result");
         window.Gallery.Find("second idea"); Check(window.Gallery.Matches == 1, "search finds words from a description");
@@ -204,7 +241,7 @@ static partial class Program
         create.Draft.Prompt = "something else";
         window.Gallery.List.SelectedIndex = 0; await Settle(); Click(window.Gallery.Again); await Settle();
         Check(create.Draft.Prompt != "something else" && window.Page == "Create", "settings can be used again");
-        window.ShowViewer(window.Files, 0); await Shot("14-viewer"); Inspect("viewer"); window.CloseOverlay();
+        window.ShowViewer(window.Files, 0); await Settle(600); await Shot("14-viewer"); Inspect("viewer"); window.CloseOverlay();
 
         // Other pages
         window.Go("Enlarge"); await Shot("15-enlarge-empty"); Inspect("enlarge");
@@ -265,7 +302,10 @@ static partial class Program
         var first = await Make("picture");
         Check(preview, "a live preview arrives while rendering"); await Shot("40-real-picture");
         var again = await Make("the same picture");
-        if (first.Result != null && again.Result != null) Check(File.ReadAllBytes(first.Result.File).AsSpan().SequenceEqual(File.ReadAllBytes(again.Result.File)), "the same seed gives the same picture");
+        if (first.Result != null && again.Result != null) {
+            byte[] one = Pixels(first.Result.File), two = Pixels(again.Result.File);
+            Check(one.AsSpan().SequenceEqual(two), $"the same seed gives the same picture (average difference {one.Zip(two, (a, b) => Math.Abs(a - b)).Average():0.000})");
+        }
         string source = first.Result!.File;
 
         await create.UseAsync(source, "image-to-image"); create.Draft.Prompt = "a lighthouse on a rocky coast, a full moon in a starry night sky"; create.Draft.Steps = 14; create.Draft.Strength = .8;
@@ -282,6 +322,7 @@ static partial class Program
         await create.UseAsync(source, "image-to-video"); create.Draft.Length = 2; create.Draft.Loop = true; create.Draft.Move = "Drift"; create.Draft.Audio = "Score";
         var movie = await Make("camera move with music"); await Shot("43-real-move");
         Check(movie.Result?.Info is { Audio: "aac", Frames: 94 }, "the video has its music and exact length");
+        Check(await Until(() => create.Video.Opened && create.Video.Length > 3 && create.Video.Position > .3, 15), $"the video really plays ({create.Video.Opened} {create.Video.Length} {create.Video.Position})"); await Shot("43-real-move");
 
         await create.UseAsync(movie.Result!.File, "video-to-video"); create.Draft.Look = "Teal and amber"; create.Draft.Amount = .7; create.Draft.Steady = true;
         var colored = await Make("color look");

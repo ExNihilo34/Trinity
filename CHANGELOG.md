@@ -1,5 +1,18 @@
 # Trinity changelog
 
+## v4.2.0
+
+- **Menus you can see.** Styles, color looks and camera moves now show a sample picture of each choice. Trinity made every sample itself, with the same scene each time so they are easy to compare.
+- **Light around your picture.** The canvas, the viewer, Enlarge and the gallery glow softly with the colors of what you are looking at. It is worked out once per picture and uses no power while you look.
+- **A queue you can change.** A Queue button on the left shows what is rendering, waiting and finished, including work from a phone. Move something to the front, stop it, or run it again. Ctrl+J opens it anywhere.
+- **Batches in a grid.** Ask for several pictures and they form side by side. Open one, then go back to the rest with one click.
+- **Earlier descriptions.** Find and reuse words from before, with their style. Ctrl+H.
+- A new *Classic* shape, 640 × 480, and tidier rows of shapes.
+- Messages no longer cover titles or the buttons above a new picture. They clear when you change pages, except problems, which stay until you have had time to read them.
+- The gallery keeps two columns in a small window and gives the preview more room in a wide one.
+- Enlarge and the source chip show a result's name instead of its file name.
+- Fixed: the player cut the last part off the scrubber on videos that don't last a whole number of seconds.
+
 ## v4.1.0
 
 - **Phone link.** Trinity can now answer the Trinity iPhone app directly. A paired phone can ask for pictures, edits and videos, watch them form, stop them and see the gallery. The PC does the work and keeps the files.

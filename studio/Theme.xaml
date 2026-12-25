@@ -151,6 +151,18 @@
     </ControlTemplate></Setter.Value></Setter>
   </Style>
 
+  <Style x:Key="RailButton" TargetType="Button">
+    <Setter Property="Foreground" Value="{StaticResource Ice}"/><Setter Property="Height" Value="62"/><Setter Property="Margin" Value="8,2"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+      <Border x:Name="Face" Background="Transparent" CornerRadius="12"><Grid>
+        <StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding Path=(t:Ui.Icon), RelativeSource={RelativeSource TemplatedParent}}" FontFamily="{StaticResource Symbols}" FontSize="20" HorizontalAlignment="Center" Foreground="{TemplateBinding Foreground}"/>
+          <TextBlock Text="{TemplateBinding Content}" FontSize="11.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,6,0,0" Foreground="{TemplateBinding Foreground}"/></StackPanel>
+        <ProgressBar Value="{Binding Fraction, Mode=OneWay}" Width="44" Height="3" VerticalAlignment="Bottom" Margin="0,0,0,3"><ProgressBar.Style><Style TargetType="ProgressBar" BasedOn="{StaticResource {x:Type ProgressBar}}"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding State}" Value="Running"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></ProgressBar.Style></ProgressBar>
+      </Grid></Border>
+      <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="{StaticResource Panel}"/></Trigger></ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+
   <!-- On or off -->
   <Style TargetType="CheckBox">
     <Setter Property="Foreground" Value="{StaticResource Fg}"/><Setter Property="FontSize" Value="13"/><Setter Property="Cursor" Value="Hand"/><Setter Property="MinHeight" Value="34"/>
@@ -212,13 +224,34 @@
         </ToggleButton>
         <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,34,0"/>
         <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Placement="Bottom" VerticalOffset="4" PopupAnimation="Fade" Focusable="False">
-          <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="11" Padding="5" MinWidth="{TemplateBinding ActualWidth}" MaxHeight="380" Margin="0,0,12,12">
+          <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="11" Padding="5" Width="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}" Margin="0,0,12,12">
             <Border.Effect><DropShadowEffect BlurRadius="24" ShadowDepth="6" Opacity=".55"/></Border.Effect>
             <ScrollViewer><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer></Border>
         </Popup>
       </Grid>
       <ControlTemplate.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/></Trigger></ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
+  </Style>
+
+  <!-- A menu that shows what each choice looks like -->
+  <t:Samples x:Key="Sample"/>
+  <Style x:Key="PictureItem" TargetType="ComboBoxItem">
+    <Setter Property="AutomationProperties.Name" Value="{Binding}"/><Setter Property="Foreground" Value="{StaticResource Soft}"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
+      <Border x:Name="Face" Background="Transparent" BorderBrush="Transparent" BorderThickness="2" CornerRadius="11" Padding="3" Cursor="Hand">
+        <StackPanel><Border Height="66" CornerRadius="7"><Border.Background><ImageBrush ImageSource="{Binding Converter={StaticResource Sample}}" Stretch="UniformToFill"/></Border.Background></Border>
+          <TextBlock x:Name="Words" Text="{Binding}" FontSize="11.5" HorizontalAlignment="Center" Margin="0,6,0,4"/></StackPanel></Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Face" Property="Background" Value="{StaticResource Hover}"/><Setter Property="Foreground" Value="{StaticResource Fg}"/></Trigger>
+        <Trigger Property="IsSelected" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="{StaticResource Ice}"/><Setter Property="Foreground" Value="{StaticResource Fg}"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="PictureMenu" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+    <Setter Property="MinHeight" Value="52"/><Setter Property="MaxDropDownHeight" Value="460"/>
+    <Setter Property="ItemContainerStyle" Value="{StaticResource PictureItem}"/>
+    <Setter Property="ItemsPanel"><Setter.Value><ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate></Setter.Value></Setter>
+    <Setter Property="ItemTemplate"><Setter.Value><DataTemplate><StackPanel Orientation="Horizontal"><Border Width="38" Height="38" CornerRadius="7" Margin="-5,0,12,0"><Border.Background><ImageBrush ImageSource="{Binding Converter={StaticResource Sample}}" Stretch="UniformToFill"/></Border.Background></Border><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel></DataTemplate></Setter.Value></Setter>
   </Style>
 
   <!-- Slide -->

@@ -55,6 +55,7 @@ foreach(string broken in new[]{body.Replace("{","{\"Source\":\"invalid\","),body
     await Reject(()=>Task.FromResult(Recipe.Read(recipeFile)));
 }
 File.Delete(recipeFile);
+if(args is ["--samples",var into]){await Samples(into);return;}
 Console.WriteLine("PASS offline validation, portable recipes, no-overwrite and cancellation.");
 if(!args.Contains("--media")){folder.Delete();return;}
 foreach(var ext in new[]{"wav","mp3","m4a","flac"}){
@@ -244,6 +245,25 @@ Renderer.ReleaseModel();
 Check(before.SequenceEqual(SHA256.HashData(File.ReadAllBytes(F("shot.png"))))&&!folder.EnumerateDirectories().Any(),"original and scratch");
 folder.Delete(true);
 Console.WriteLine("PASS media.");
+// Draws the small pictures in the Style, Color look and Camera move menus with Trinity itself.
+async Task Samples(string into){
+    Directory.CreateDirectory(into);
+    string model=engine.Selected()?.FileName??"";
+    async Task Small(string from,string filter,string name){
+        using var run=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Installation.MediaRoot,"bin","ffmpeg.exe"),
+            ["-v","error","-y","-i",from,"-vf",filter+"scale=192:192:flags=lanczos","-frames:v","1","-update","1","-q:v","4",Path.Combine(into,name+".jpg")]){CreateNoWindow=true})!;
+        await run.WaitForExitAsync(ct);
+        Check(run.ExitCode==0,name);
+    }
+    string plain=Path.Combine(into,Styles.None+".jpg");
+    foreach(string style in Styles.Names.Where(n=>!File.Exists(Path.Combine(into,n+".jpg")))){
+        var made=await Render(new("text-to-image","a cottage beside a calm lake, mountains behind, evening light",Width:512,Height:512,Seed:21,Steps:20){Model=model,Style=style,Enhance=style!=Styles.None});
+        await Small(made.File,"",style);
+    }
+    foreach(string look in RenderPlan.Grades)await Small(plain,Renderer.Grade(look)+",",look);
+    folder.Delete(true);
+    Console.WriteLine("Samples saved.");
+}
 sealed class Reporter(Action<string>? observe=null):IProgress<RenderProgress>{
     public void Report(RenderProgress step){observe?.Invoke(step.Stage);}
 }

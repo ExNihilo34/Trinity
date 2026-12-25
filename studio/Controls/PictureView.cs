@@ -21,8 +21,13 @@ public sealed class PictureView : FrameworkElement
         Focusable = true;
         ClipToBounds = true;
         FocusVisualStyle = null;
+        IsVisibleChanged += (_, _) => { if (Light != null) Light.Visibility = Visibility; };
         RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
     }
+
+    public static readonly DependencyProperty LightProperty = DependencyProperty.Register(nameof(Light), typeof(Glow), typeof(PictureView));
+    /// <summary>Glows with the colors of whatever is shown here.</summary>
+    public Glow? Light { get => (Glow?)GetValue(LightProperty); set => SetValue(LightProperty, value); }
 
     internal event Action? Clicked;
     internal double Zoom => zoom;
@@ -33,6 +38,7 @@ public sealed class PictureView : FrameworkElement
     internal void Show(ImageSource? picture, ImageSource? original = null, string first = "Before", string second = "After", bool keepView = false)
     {
         (image, before, beforeName, afterName) = (picture, original, first, second);
+        Light?.Follow(picture);
         if (!keepView) (zoom, pan, split) = (1, default, .5);
         AutomationProperties.SetHelpText(this, before == null ? "Use plus and minus to zoom." : "Use the left and right arrows to compare.");
         InvalidateVisual();

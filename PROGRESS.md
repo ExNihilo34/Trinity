@@ -4,8 +4,8 @@ Times are Pacific. The full record of the v3 runs is in this file's Git history.
 
 ## Now
 
-- **Version:** 4.1.0
-- **Runs:** 2 since the rebuild began on December 24, 2026
+- **Version:** 4.2.0
+- **Runs:** 3 since the rebuild began on December 24, 2026
 - **Rollback:** v3.4.0
 
 ## Review of earlier builds
@@ -37,6 +37,14 @@ The Syndicate's roles guided the work. The Coordinator set the scope. The Produc
 - Tests: a stand-in phone on this PC ran 114 checks over a real encrypted connection, including wrong codes, reused codes, forged files, path tricks, oversized requests, a web page and a removed phone. The same run also made a real picture, edit and video.
 - Found and fixed: uploads that worked but answered with nothing, and a status that failed once a job had finished.
 - Not tested: a real iPhone, and the Windows firewall question that appears the first time the link is turned on.
+
+### v4.2.0 · Menus you can see
+
+- Reviewed every screen as Product Designer and Creative Director. The weakest points were menus of bare words, messages covering titles and one gallery column in a small window.
+- Added sample pictures to three menus (`Render.exe --samples` makes them again), a glow behind pictures, a gallery that fits its window, a queue that can be changed, batches in a grid and a list of earlier descriptions.
+- Tests: every screen and phone check, and real renders of each workflow.
+- A game and other programs were busy on the PC during testing. One pair of renders with the same seed differed while the graphics card was shared, and matched again afterwards. A lower priority for renders was tried and taken out, because a color look took nearly two minutes on the busy PC.
+- Found and fixed: a crash on settings from an unknown style, and the video length that Windows rounds down.
 
 ## Open problems
 

@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 
 namespace Trinity;
 
@@ -30,6 +31,17 @@ public static class Ui
         System.Windows.Automation.AutomationProperties.SetName(button, text ?? tip ?? "");
         button.Click += (_, _) => click();
         return button;
+    }
+
+    /// <summary>Eases something into place, unless Windows animations are off.</summary>
+    internal static void Rise(UIElement part, double from)
+    {
+        if (!SystemParameters.ClientAreaAnimation) return;
+        var time = TimeSpan.FromMilliseconds(220);
+        var move = new TranslateTransform();
+        part.RenderTransform = move;
+        part.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, time) { FillBehavior = FillBehavior.Stop });
+        move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(from, 0, time) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop });
     }
 
     internal static TextBlock Words(string text, string style = "Note") => new() { Text = text, Style = Style(style) };
