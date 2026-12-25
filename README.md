@@ -6,11 +6,11 @@ Trinity makes and edits pictures and short videos on your own Windows PC. Nothin
 
 | | |
 | --- | --- |
-| **Create** | Describe a picture, pick a look and a shape, and watch it appear step by step. |
+| **Create** | Describe a picture, pick a look and a shape, and watch it appear step by step. Make up to eight at once and compare them side by side. |
 | **Edit** | Change a whole picture with words, or paint the part that should change. Everything outside the paint stays exactly as it was. |
 | **Animate** | Glide a camera across a picture, loop it and add music. |
 | **Color** | Give a video a new look, steady it and keep or replace its sound. |
-| **Gallery** | Find, compare, name, reuse and recycle everything you made. |
+| **Gallery** | Find, compare, name, reuse and recycle everything you made, one at a time or several together. |
 | **Enlarge and Frames** | Make a file 2 or 4 times bigger, or save one moment of a video as a picture. |
 
 New here? Read [Start here](docs/START-HERE.md). What changed is in the [changelog](CHANGELOG.md). To use Trinity from an iPhone, see [Phone link](docs/PHONE.md).

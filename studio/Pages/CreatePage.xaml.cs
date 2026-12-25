@@ -56,7 +56,8 @@ public partial class CreatePage : UserControl, IPage
         Painter.Changed += ShowPaint;
         Picture.Clicked += () => { if (shown != "") OpenViewer(); };
         PromptBox.PreviewKeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter && Keyboard.Modifiers == ModifierKeys.None) { e.Handled = true; Start(); } };
-        SizeChanged += (_, _) => Strip.Visibility = Ui.Show(ActualWidth > 1000);
+        // A small window gives its room to the canvas and the description.
+        SizeChanged += (_, _) => Strip.Visibility = SourceText.Visibility = Ui.Show(ActualWidth > 1000);
         SetMode(Mode, true);
         FillModels();
     }
@@ -187,6 +188,7 @@ public partial class CreatePage : UserControl, IPage
     /// <summary>The canvas before anything is made: ideas, a place to drop a file, or the chosen source.</summary>
     internal void Home()
     {
+        loading?.Cancel();
         shown = "";
         picking = true; Recent.SelectedItem = null; picking = false;
         Hide(Picture, Video, ActionBar, Painter, PaintBar, Batch);
@@ -432,6 +434,7 @@ public partial class CreatePage : UserControl, IPage
     {
         batch = jobs;
         shown = "";
+        loading?.Cancel();
         Hide(Welcome, Picture, Video, Painter, PaintBar, ActionBar, Rain);
         Video.Open(null);
         picking = true;
@@ -522,6 +525,7 @@ public partial class CreatePage : UserControl, IPage
     internal async Task ShowFile(string file, RenderPlan? plan = null)
     {
         shown = file;
+        loading?.Cancel();
         StopPainting();
         Hide(Welcome, Batch);
         FillBar(file);
@@ -581,6 +585,8 @@ public partial class CreatePage : UserControl, IPage
         {
             var (first, second) = await Task.Run(() => studio.Renderer.Proof(plan, default));
             if (Mode != mode) return;
+            // A source that is still loading must not cover this when it arrives.
+            loading?.Cancel();
             Hide(Welcome, Video, Rain, ActionBar, Batch);
             Video.Open(null);
             shown = "";

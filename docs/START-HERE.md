@@ -6,7 +6,7 @@
 4. Click **Animate** to turn it into a video.
 5. Everything you make is in **Gallery**. **Use these settings** brings back the words and settings behind a result.
 
-You can keep adding work while Trinity is busy. It waits in a queue.
+You can keep adding work while Trinity is busy. It waits in a queue, which you can open and change with the **Queue** button on the left.
 
 **Ctrl+K** finds any tool. **F1** lists the shortcuts.
 

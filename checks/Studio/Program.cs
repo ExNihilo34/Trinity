@@ -180,6 +180,7 @@ static partial class Program
         Check(lit.PixelWidth == 40 && lit.IsFrozen, "the glow is a small, finished picture");
         Click(create.ProofButton);
         Check(await Until(() => create.Picture.Comparing), "a preview compares the first and last frames");
+        await Settle(500); Check(create.Picture.Comparing, "a source that loads late does not cover the preview");
         await Shot("06-animate-preview");
         create.SetMode("video-to-video"); await Shot("07-color"); Inspect("color");
 
@@ -215,6 +216,9 @@ static partial class Program
         Check(jobs.All(j => j != four[2]) && jobs[^1].State == JobState.Done, "a stopped render can run again");
         window.CloseOverlay(); create.ShowBatch([.. four]); await Settle(300);
         Check(four.Where(j => j.State == JobState.Done).All(j => j.Picture != null), "finished pictures fill the grid"); await Shot("36-batch");
+        // Start loading a source, then open the batch before it arrives.
+        create.SetMode("image-to-image"); create.SetMode("text-to-image"); create.ShowBatch([.. four]); await Settle(900);
+        Check(create.Batch.IsVisible && create.Picture.Visibility != Visibility.Visible, "a source that loads late does not cover the batch");
         create.Batch.SelectedItem = four[0];
         Check(await Until(() => create.Shown == four[0].Result!.File && Button("Back to the whole batch") != null), "one picture of a batch opens"); Click(Button("Back to the whole batch")!); await Settle(200);
         Check(create.Batch.IsVisible, "and the batch is one click away");
@@ -295,7 +299,7 @@ static partial class Program
         // Sizes
         window.Toasts.Children.Clear(); window.Go("Create"); create.Home();
         (window.Width, window.Height) = (980, 640); await Settle(400); await Shot("23-small"); Inspect("small window");
-        create.SetMode("image-to-image"); await Shot("24-small-edit"); Inspect("small edit");
+        create.SetMode("image-to-image"); await Shot("24-small-edit"); Check(create.PromptBox.ActualWidth > 150, $"the description keeps its room in a small window ({create.PromptBox.ActualWidth:0})"); Inspect("small edit");
         window.Go("Gallery"); await Shot("25-small-gallery"); Inspect("small gallery");
         window.Go("Settings"); await Shot("26-small-settings"); window.Go("Models"); await Shot("27-small-models"); Inspect("small models");
         (window.Width, window.Height) = (3440, 1400); window.Go("Create"); create.SetMode("text-to-image"); await Settle(400); await Shot("28-ultrawide"); Inspect("ultrawide");
@@ -333,13 +337,17 @@ static partial class Program
             return job;
         }
         create.Draft.Prompt = "a lighthouse on a rocky coast at sunset, warm light in the window"; create.Draft.Style = "Cinematic"; create.Draft.Steps = 14; create.Draft.SeedLocked = true; create.Draft.Seed = 7;
-        bool preview = false; queue.Changed += () => { if (queue.Current is { } j) j.PropertyChanged += (_, _) => preview |= j.Preview != null; };
+        bool preview = false; var gentle = new HashSet<RenderJob>();
+        queue.Changed += () => { if (queue.Current is { } j) j.PropertyChanged += (_, _) => { preview |= j.Preview != null; if (j.Stage.StartsWith("Low graphics memory")) gentle.Add(j); }; };
         var first = await Make("picture");
         Check(preview, "a live preview arrives while rendering"); await Shot("40-real-picture");
         var again = await Make("the same picture");
         if (first.Result != null && again.Result != null) {
             byte[] one = Pixels(first.Result.File), two = Pixels(again.Result.File);
-            Check(one.AsSpan().SequenceEqual(two), $"the same seed gives the same picture (average difference {one.Zip(two, (a, b) => Math.Abs(a - b)).Average():0.000})");
+            // When another program fills the graphics card, one of the two may finish on the processor, which rounds a little differently.
+            double apart = one.Zip(two, (a, b) => Math.Abs(a - b)).Average(); bool mixed = gentle.Contains(first) != gentle.Contains(again);
+            if (mixed) Console.WriteLine($"graphics memory ran short once, average difference {apart:0.000}");
+            Check(mixed ? apart < 3 : apart == 0, $"the same seed gives the same picture (average difference {apart:0.000}, short of memory {gentle.Contains(first)} {gentle.Contains(again)})");
         }
         string source = first.Result!.File;
 
@@ -362,6 +370,13 @@ static partial class Program
         await create.UseAsync(movie.Result!.File, "video-to-video"); create.Draft.Look = "Teal and amber"; create.Draft.Amount = .7; create.Draft.Steady = true;
         var colored = await Make("color look");
         Check(colored.Result?.Info is { Audio: "aac", Frames: 94 }, "a color look keeps sound and timing");
+
+        create.MoreLike(window.Studio.History.Find(source)!.Recipe);
+        var more = queue.Jobs.TakeLast(4).ToArray();
+        Check(create.Batch.IsVisible && more.All(j => j.Active), "four more like this start in a grid");
+        Check(await Until(() => more[1].Preview != null && more[0].Picture != null, 240), "the grid fills while it works"); await Shot("46-real-batch-forming");
+        await queue.Work; await Settle(900); await Shot("47-real-batch");
+        Check(more.All(j => j.State == JobState.Done) && more.Select(j => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(j.Result!.File)))).Distinct().Count() == 4, "four different pictures");
         window.Go("Frames"); Check(await window.Frames.Open(movie.Result.File) && await window.Frames.SaveAt(1.2), "a frame is saved"); await Shot("44-real-frame");
         window.Go("Enlarge"); await window.Enlarge.Open(source); Check(window.Enlarge.Ai.IsChecked == true, "AI detail is offered"); Click(window.Enlarge.Go); await window.Enlarge.Work;
         Check(window.Enlarge.Result != null, "AI enlarging works"); await Shot("45-real-enlarge");

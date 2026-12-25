@@ -49,9 +49,9 @@
         <!-- Prompt dock -->
         <Border Grid.Row="2" Style="{StaticResource Floating}" Padding="10" CornerRadius="20" MaxWidth="1120">
           <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <Border x:Name="SourceChip" Background="{StaticResource Raised}" CornerRadius="12" Padding="8" Margin="0,0,10,0" Visibility="Collapsed">
+            <Border x:Name="SourceChip" Background="{StaticResource Raised}" CornerRadius="12" Padding="8" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="{Binding Text, ElementName=SourceName}" Visibility="Collapsed">
               <StackPanel Orientation="Horizontal"><Border Width="46" Height="46" CornerRadius="8"><Border.Background><ImageBrush x:Name="SourceThumb" Stretch="UniformToFill"/></Border.Background></Border>
-                <StackPanel Margin="10,0,2,0" VerticalAlignment="Center"><TextBlock x:Name="SourceName" FontWeight="SemiBold" MaxWidth="150" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="SourceInfo" Style="{StaticResource Note}" FontSize="12"/></StackPanel>
+                <StackPanel x:Name="SourceText" Margin="10,0,2,0" VerticalAlignment="Center"><TextBlock x:Name="SourceName" FontWeight="SemiBold" MaxWidth="150" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="SourceInfo" Style="{StaticResource Note}" FontSize="12"/></StackPanel>
                 <Button Style="{StaticResource IconButton}" t:Ui.Icon="&#xE8AB;" ToolTip="Choose another file  ·  Ctrl+O" AutomationProperties.Name="Choose another file" Click="ChooseClick"/></StackPanel></Border>
             <TextBox x:Name="PromptBox" Grid.Column="1" Text="{Binding Prompt, UpdateSourceTrigger=PropertyChanged}" Background="Transparent" BorderThickness="0" TextWrapping="Wrap" AcceptsReturn="False" MinLines="2" MaxLines="5" FontSize="15" MaxLength="2000" VerticalContentAlignment="Center" SpellCheck.IsEnabled="True" AutomationProperties.Name="Description"/>
             <TextBlock x:Name="DockNote" Grid.Column="1" Style="{StaticResource Note}" FontSize="13.5" VerticalAlignment="Center" Margin="10,12"/>

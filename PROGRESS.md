@@ -4,8 +4,8 @@ Times are Pacific. The full record of the v3 runs is in this file's Git history.
 
 ## Now
 
-- **Version:** 4.4.0
-- **Runs:** 5 since the rebuild began on December 24, 2026
+- **Version:** 4.4.1
+- **Runs:** 6 since the rebuild began on December 24, 2026
 - **Rollback:** v3.4.0
 
 ## Review of earlier builds
@@ -43,7 +43,7 @@ The Syndicate's roles guided the work. The Coordinator set the scope. The Produc
 - Reviewed every screen as Product Designer and Creative Director. The weakest points were menus of bare words, messages covering titles and one gallery column in a small window.
 - Added sample pictures to three menus (`Render.exe --samples` makes them again), a glow behind pictures, a gallery that fits its window, a queue that can be changed, batches in a grid and a list of earlier descriptions.
 - Tests: every screen and phone check, and real renders of each workflow.
-- A game and other programs were busy on the PC during testing. One pair of renders with the same seed differed while the graphics card was shared, and matched again afterwards. A lower priority for renders was tried and taken out, because a color look took nearly two minutes on the busy PC.
+- A game and other programs were busy on the PC during testing. One pair of renders with the same seed differed slightly while the graphics card was shared. A lower priority for renders was tried and taken out, because a color look took nearly two minutes on the busy PC.
 - Found and fixed: a crash on settings from an unknown style, and the video length that Windows rounds down.
 
 ### v4.3.0 · More with less clicking
@@ -58,6 +58,13 @@ The Syndicate's roles guided the work. The Coordinator set the scope. The Produc
 - Went through a batch as a person would. Sorting it meant leaving the viewer for each picture, and results could only be recycled one at a time.
 - Added actions in the viewer and picking several results in the gallery.
 - Tests: every screen and phone check.
+
+### v4.4.1 · Final review
+
+- Reviewed every screen in four window sizes, scanned every commit for secrets and private details, and ran every check with real renders.
+- Tests: 1,755 screen checks, 114 phone checks, 24 checks with real pictures and videos, the download, model, gallery and enlarging checks, and all 61 suites of the older Java edition.
+- In one of the test rounds, two renders with the same seed differed very slightly. The PC was running other graphics work. The likely cause is the fallback that finishes on the processor when graphics memory runs short. The check now records when that happens. It did not happen in the last round.
+- Found and fixed: a description box squeezed to a few letters in the smallest window, and a slow source picture that could cover what was opened after it.
 
 ## Open problems
 

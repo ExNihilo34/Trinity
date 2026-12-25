@@ -1,5 +1,10 @@
 # Trinity changelog
 
+## v4.4.1
+
+- Fixed: in the smallest window, the description box in Edit was squeezed to a few letters. The source now shows as a small picture there, and its name appears when you point at it.
+- Fixed: a source picture that was slow to load could cover a preview, a result or a batch opened right after it.
+
 ## v4.4.0
 
 - **Pick several results.** Hold Ctrl or Shift in the gallery to pick more than one. Then favorite, copy, save or recycle them together.
