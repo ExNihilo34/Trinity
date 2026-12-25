@@ -20,6 +20,7 @@ public partial class GalleryPage : UserControl, IPage
     bool filling;
     internal int Matches => matches.Count;
     internal LibraryFile? Selected => selected;
+    LibraryFile[] Picked => [.. List.SelectedItems.OfType<Tile>().Select(t => t.File)];
 
     internal GalleryPage(MainWindow window)
     {
@@ -42,7 +43,7 @@ public partial class GalleryPage : UserControl, IPage
         else if (key == System.Windows.Input.Key.F2 && selected != null) RenameClick(this, new());
         else if (ctrl && key == System.Windows.Input.Key.S && selected != null) _ = window.SaveCopy(selected.FullPath);
         else if (key == System.Windows.Input.Key.Enter && List.IsKeyboardFocusWithin) Open();
-        else if (key == System.Windows.Input.Key.Delete && List.IsKeyboardFocusWithin && selected != null) _ = window.Recycle(selected);
+        else if (key == System.Windows.Input.Key.Delete && List.IsKeyboardFocusWithin && Picked is { Length: > 0 } picked) _ = window.Recycle(picked);
         else return false;
         return true;
     }
@@ -68,13 +69,14 @@ public partial class GalleryPage : UserControl, IPage
         // Keep pictures that are already loaded, so a refresh does not flicker.
         var old = tiles.ToDictionary(t => t.File);
         filling = true;
-        string? keep = selected?.FullPath;
+        var keep = Picked.Select(f => f.FullPath).ToHashSet();
+        if (selected != null) keep.Add(selected.FullPath);
         int wanted = Math.Max(Batch, tiles.Count);
         tiles.Clear();
         foreach (var file in matches.Take(wanted)) tiles.Add(old.GetValueOrDefault(file) ?? New(file));
+        foreach (var tile in tiles.Where(t => keep.Contains(t.File.FullPath))) List.SelectedItems.Add(tile);
         filling = false;
-        List.SelectedItem = tiles.FirstOrDefault(t => t.File.FullPath == keep);
-        if (List.SelectedItem == null) LetGo();
+        ShowPicked();
         int total = window.Files.Count;
         Count.Text = matches.Count == total ? $"{total} result{(total == 1 ? "" : "s")} on this PC" : $"{matches.Count} of {total} shown";
         Empty.Visibility = Ui.Show(matches.Count == 0);
@@ -92,13 +94,40 @@ public partial class GalleryPage : UserControl, IPage
         Find("");
     }
 
-    void Chosen(object sender, SelectionChangedEventArgs e) { if (!filling && List.SelectedItem is Tile tile) _ = Show(tile.File); }
+    void Chosen(object sender, SelectionChangedEventArgs e) { if (!filling) ShowPicked(); }
+
+    void ShowPicked()
+    {
+        var picked = Picked;
+        if (picked.Length == 0) LetGo();
+        else if (picked.Length == 1) _ = Show(picked[0]);
+        else ShowSeveral(picked);
+    }
+
+    // Several results share the actions that make sense for all of them.
+    void ShowSeveral(LibraryFile[] files)
+    {
+        LetGo();
+        Side.Visibility = Several.Visibility = Visibility.Visible;
+        Several.ItemsSource = List.SelectedItems.OfType<Tile>().Take(4).ToList();
+        Picture.Visibility = Video.Visibility = Made.Visibility = RenameButton.Visibility = Visibility.Collapsed;
+        ItemName.Text = $"{files.Length} results";
+        ItemInfo.Text = Text.Size(files.Sum(f => f.Size)) + " together";
+        Actions.Children.Clear();
+        void Add(string text, string icon, Func<Task> click) { var button = Ui.Button(text, icon, async () => await click()); button.Margin = new(0, 0, 8, 8); Actions.Children.Add(button); }
+        bool all = files.All(f => f.Favorite);
+        Add(all ? "Remove favorites" : "Add to favorites", all ? "\uE735" : "\uE734", () => window.Star(!all, files));
+        Add("Save copies", "\uE74E", () => window.SaveCopies(files));
+        Add("Copy", "\uE8C8", () => window.CopyToClipboard([.. files.Select(f => f.FullPath)]));
+        Add("Recycle", "\uE74D", () => window.Recycle(files));
+    }
 
     async Task Show(LibraryFile file)
     {
         bool same = selected?.FullPath == file.FullPath;
         selected = file;
-        Side.Visibility = Visibility.Visible;
+        Side.Visibility = RenameButton.Visibility = Visibility.Visible;
+        Several.Visibility = Visibility.Collapsed;
         ItemName.Text = window.Studio.Name(file);
         window.FillActions(Actions, file.FullPath, true);
         var entry = window.Studio.History.Find(file.Name);
@@ -128,7 +157,8 @@ public partial class GalleryPage : UserControl, IPage
     internal void LetGo()
     {
         selected = null;
-        Side.Visibility = Visibility.Collapsed;
+        Side.Visibility = Several.Visibility = Visibility.Collapsed;
+        Several.ItemsSource = null;
         Video.Open(null);
         Picture.Show(null);
     }

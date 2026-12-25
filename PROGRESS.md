@@ -4,8 +4,8 @@ Times are Pacific. The full record of the v3 runs is in this file's Git history.
 
 ## Now
 
-- **Version:** 4.3.0
-- **Runs:** 4 since the rebuild began on December 24, 2026
+- **Version:** 4.4.0
+- **Runs:** 5 since the rebuild began on December 24, 2026
 - **Rollback:** v3.4.0
 
 ## Review of earlier builds
@@ -51,6 +51,12 @@ The Syndicate's roles guided the work. The Coordinator set the scope. The Produc
 - Reviewed the new batch grid on a 3440 × 1440 window, where two columns wasted most of the space.
 - Added four more like this, progress on the taskbar and a grid that fits the window.
 - Found and fixed: a batch of four in one thin column after a batch of two, and previews that were slow to appear on a busy PC.
+- Tests: every screen and phone check.
+
+### v4.4.0 · Sorting a batch quickly
+
+- Went through a batch as a person would. Sorting it meant leaving the viewer for each picture, and results could only be recycled one at a time.
+- Added actions in the viewer and picking several results in the gallery.
 - Tests: every screen and phone check.
 
 ## Open problems

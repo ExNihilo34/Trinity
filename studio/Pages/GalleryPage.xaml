@@ -16,7 +16,7 @@
       </WrapPanel>
       <TextBlock x:Name="Warning" DockPanel.Dock="Top" Style="{StaticResource Note}" Foreground="{StaticResource Warn}" Margin="0,0,18,12" Visibility="Collapsed"/>
       <Grid>
-        <ListBox x:Name="List" Style="{StaticResource Tiles}" SelectionChanged="Chosen" MouseDoubleClick="Opened" AutomationProperties.Name="Results">
+        <ListBox x:Name="List" Style="{StaticResource Tiles}" SelectionMode="Extended" SelectionChanged="Chosen" MouseDoubleClick="Opened" AutomationProperties.Name="Results">
           <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel Margin="0,0,0,24"/></ItemsPanelTemplate></ListBox.ItemsPanel>
           <ListBox.ItemTemplate><DataTemplate>
             <StackPanel Width="{Binding DataContext.Thumbs, RelativeSource={RelativeSource AncestorType=ListBox}}" Margin="3,3,3,8">
@@ -31,8 +31,10 @@
     </DockPanel>
     <Border x:Name="Side" Grid.Column="1" Width="420" Background="{StaticResource Side}" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0" Padding="0,44,0,0" Visibility="Collapsed">
       <ScrollViewer><StackPanel Margin="24,0,24,24">
-        <Grid x:Name="Preview" Height="330"><Border CornerRadius="14" Background="{StaticResource Field}"/><t:Glow x:Name="Light" Reach=".5"/><t:PictureView x:Name="Picture" Light="{Binding ElementName=Light}" Margin="8" Cursor="Hand" AutomationProperties.Name="Selected picture"/><t:VideoView x:Name="Video" Margin="8" Visibility="Collapsed"/></Grid>
-        <DockPanel Margin="0,18,0,0"><Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" t:Ui.Icon="&#xE8AC;" ToolTip="Name this  ·  F2" AutomationProperties.Name="Name this" Click="RenameClick"/><TextBlock x:Name="ItemName" Style="{StaticResource Heading}" TextWrapping="Wrap" VerticalAlignment="Center"/></DockPanel>
+        <Grid x:Name="Preview" Height="330"><Border CornerRadius="14" Background="{StaticResource Field}"/><t:Glow x:Name="Light" Reach=".5"/><t:PictureView x:Name="Picture" Light="{Binding ElementName=Light}" Margin="8" Cursor="Hand" AutomationProperties.Name="Selected picture"/><t:VideoView x:Name="Video" Margin="8" Visibility="Collapsed"/>
+          <ItemsControl x:Name="Several" Margin="5" Visibility="Collapsed" Focusable="False"><ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate><Border CornerRadius="10" Margin="3"><Border.Background><ImageBrush ImageSource="{Binding Image}" Stretch="UniformToFill"/></Border.Background></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></Grid>
+        <DockPanel Margin="0,18,0,0"><Button x:Name="RenameButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" t:Ui.Icon="&#xE8AC;" ToolTip="Name this  ·  F2" AutomationProperties.Name="Name this" Click="RenameClick"/><TextBlock x:Name="ItemName" Style="{StaticResource Heading}" TextWrapping="Wrap" VerticalAlignment="Center"/></DockPanel>
         <TextBlock x:Name="ItemInfo" Style="{StaticResource Note}" Margin="0,4,0,18"/>
         <WrapPanel x:Name="Actions"/>
         <Border x:Name="Made" Style="{StaticResource Card}" Margin="0,14,0,0" Padding="18"><StackPanel><TextBlock x:Name="MadeTitle" Style="{StaticResource Label}"/><TextBox x:Name="MadeWords" IsReadOnly="True" Background="Transparent" BorderThickness="0" Padding="0" TextWrapping="Wrap" AutomationProperties.Name="Description used"/><TextBlock x:Name="MadeHow" Style="{StaticResource Note}" Margin="0,10,0,0"/><Button x:Name="Again" Content="Use these settings" t:Ui.Icon="&#xE81C;" Margin="0,16,0,0" Click="AgainClick"/></StackPanel></Border>

@@ -390,7 +390,7 @@ public partial class CreatePage : UserControl, IPage
             StopPainting();
             if (jobs.Count > 1) ShowBatch(jobs);
             if (jobs[0].State == JobState.Running) Follow(jobs[0]);
-            else window.Toast("Added to the queue");
+            else if (jobs.Count == 1) window.Toast("Added to the queue");
             return true;
         }
         catch (Exception ex) when (MainWindow.Known(ex)) { window.Toast(MainWindow.Explain(ex), true); return false; }
@@ -422,7 +422,7 @@ public partial class CreatePage : UserControl, IPage
     /// <summary>Four new pictures from the same words and settings, each with its own seed.</summary>
     internal void MoreLike(Recipe recipe)
     {
-        UseSettings(recipe);
+        UseSettings(recipe, true);
         (Draft.SeedLocked, Draft.Count) = (false, 4);
         Start();
     }
@@ -591,7 +591,7 @@ public partial class CreatePage : UserControl, IPage
     }
 
     // Recipes
-    internal void UseSettings(Recipe recipe)
+    internal void UseSettings(Recipe recipe, bool quiet = false)
     {
         SetMode(recipe.Workflow);
         Draft.Apply(recipe.Plan());
@@ -599,7 +599,7 @@ public partial class CreatePage : UserControl, IPage
         Echo();
         if (Still && studio.Renderer.Selected()?.FileName != recipe.Model)
             window.Toast(studio.Models.Installed().Any(m => m.FileName == recipe.Model) ? "These settings used a different installed model. Choose it under Model for a matching result." : "These settings used a model that is not installed here.", true);
-        else window.Toast(recipe.Painted ? "Settings restored. Paint the area again before editing." : "Settings restored");
+        else if (!quiet) window.Toast(recipe.Painted ? "Settings restored. Paint the area again before editing." : "Settings restored");
         if (recipe.Workflow != "text-to-image" && Draft.Source == null) Home();
     }
 

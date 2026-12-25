@@ -211,41 +211,65 @@ public partial class MainWindow : Window
         Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), $"/select,\"{file}\"") { UseShellExecute = false })?.Dispose();
     }
 
-    internal async Task CopyToClipboard(string file)
+    internal async Task CopyToClipboard(params string[] files)
     {
         await Try(async () =>
         {
             var data = new DataObject();
-            data.SetFileDropList([file]);
-            if (Upscaler.IsPicture(file) && await Pictures.Full(file) is { } image) data.SetImage(image);
+            data.SetFileDropList([.. files]);
+            if (files.Length == 1 && Upscaler.IsPicture(files[0]) && await Pictures.Full(files[0]) is { } image) data.SetImage(image);
             Clipboard.SetDataObject(data, true);
             Toast("Copied. Paste it anywhere.");
         });
     }
 
-    internal async Task Recycle(LibraryFile file)
+    internal async Task SaveCopies(LibraryFile[] files, string? folder = null)
     {
-        if (!await Ask("Move to the Recycle Bin?", $"“{Studio.Name(file)}” leaves your gallery. You can bring it back from the Windows Recycle Bin.", "Move to Recycle Bin", true)) return;
+        if (folder == null)
+        {
+            var dialog = new OpenFolderDialog { Title = $"Save {files.Length} copies in" };
+            if (dialog.ShowDialog(this) != true) return;
+            folder = dialog.FolderName;
+        }
         await Try(async () =>
         {
-            Studio.Library.Validate(file);
+            foreach (var file in files)
+            {
+                string name = Path.GetFileNameWithoutExtension(file.Name), ext = Path.GetExtension(file.Name), target = Path.Combine(folder, file.Name);
+                for (int i = 2; File.Exists(target); i++) target = Path.Combine(folder, $"{name} ({i}){ext}");
+                await MediaCopy.Save(file.FullPath, target, default);
+            }
+            Toast($"{files.Length} copies saved", false, "Show in folder", () => Reveal(Path.Combine(folder, files[0].Name)));
+        });
+    }
+
+    internal async Task Recycle(params LibraryFile[] files)
+    {
+        string what = files.Length == 1 ? $"“{Studio.Name(files[0])}” leaves your gallery. You can bring it back" : $"{files.Length} results leave your gallery. You can bring them back";
+        if (!await Ask("Move to the Recycle Bin?", what + " from the Windows Recycle Bin.", "Move to Recycle Bin", true)) return;
+        await Try(async () =>
+        {
+            foreach (var file in files) Studio.Library.Validate(file);
             Gallery.LetGo();
-            Create.LetGo(file.FullPath);
-            await Task.Run(() => Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(file.FullPath,
-                Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin, Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException));
+            foreach (var file in files)
+            {
+                Create.LetGo(file.FullPath);
+                await Task.Run(() => Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(file.FullPath,
+                    Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin, Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException));
+            }
             Toast("Moved to the Recycle Bin");
         });
         await RefreshFiles();
     }
 
-    internal async Task Star(LibraryFile file)
+    internal async Task Star(bool on, params LibraryFile[] files)
     {
-        await Try(async () => { await Task.Run(() => Studio.Library.Update(file, !file.Favorite, file.Label)); });
+        await Try(async () => { await Task.Run(() => { foreach (var file in files.Where(f => f.Favorite != on)) Studio.Library.Update(file, on, file.Label); }); });
         await RefreshFiles();
     }
 
     /// <summary>The same actions follow a result wherever it is shown.</summary>
-    internal void FillActions(Panel panel, string file, bool words)
+    internal void FillActions(Panel panel, string file, bool words, Action? leave = null)
     {
         panel.Children.Clear();
         void Add(string text, string icon, Action click)
@@ -255,19 +279,19 @@ public partial class MainWindow : Window
             panel.Children.Add(button);
         }
         var item = Files.FirstOrDefault(f => f.FullPath == file);
-        if (item != null) Add(item.Favorite ? "Remove favorite" : "Add to favorites", item.Favorite ? "\uE735" : "\uE734", async () => await Star(item));
+        if (item != null) Add(item.Favorite ? "Remove favorite" : "Add to favorites", item.Favorite ? "\uE735" : "\uE734", async () => await Star(!item.Favorite, item));
         if (Upscaler.IsPicture(file))
         {
-            if (Studio.History.Find(file)?.Recipe is { Workflow: "text-to-image" } recipe) Add("Make four more like this", "\uE710", () => { Go("Create"); Create.MoreLike(recipe); });
-            Add("Edit this picture", "\uE70F", () => Create.Use(file, "image-to-image"));
-            Add("Animate", "\uE805", () => Create.Use(file, "image-to-video"));
+            if (Studio.History.Find(file)?.Recipe is { Workflow: "text-to-image" } recipe) Add("Make four more like this", "\uE710", () => { leave?.Invoke(); Go("Create"); Create.MoreLike(recipe); });
+            Add("Edit this picture", "\uE70F", () => { leave?.Invoke(); Create.Use(file, "image-to-image"); });
+            Add("Animate", "\uE805", () => { leave?.Invoke(); Create.Use(file, "image-to-video"); });
         }
         else
         {
-            Add("Color this video", "\uE790", () => Create.Use(file, "video-to-video"));
-            Add("Save a frame", "\uE8B2", () => { Go("Frames"); _ = Frames.Open(file); });
+            Add("Color this video", "\uE790", () => { leave?.Invoke(); Create.Use(file, "video-to-video"); });
+            Add("Save a frame", "\uE8B2", () => { leave?.Invoke(); Go("Frames"); _ = Frames.Open(file); });
         }
-        Add("Enlarge", "\uE740", () => { Go("Enlarge"); _ = Enlarge.Open(file); });
+        Add("Enlarge", "\uE740", () => { leave?.Invoke(); Go("Enlarge"); _ = Enlarge.Open(file); });
         Add("Save a copy", "\uE74E", async () => await SaveCopy(file));
         Add("Copy", "\uE8C8", async () => await CopyToClipboard(file));
         Add("Show in folder", "\uE8B7", () => Reveal(file));
@@ -394,8 +418,8 @@ public partial class MainWindow : Window
 
     static readonly (string Keys, string What)[] Shortcuts =
     [
-        ("Ctrl + Enter", "Start rendering"), ("Ctrl + K", "Find anything"), ("Ctrl + 1 to 6", "Switch pages"), ("Ctrl + J", "Show the queue"), ("Ctrl + H", "Use an earlier description"), ("Ctrl + O", "Choose a source file"),
-        ("Ctrl + S", "Save a copy of what is shown"), ("Esc", "Close a window, or stop comparing"), ("Arrow keys", "Move the comparison, or step through the gallery"),
+        ("Ctrl + Enter", "Start rendering"), ("Ctrl + K", "Find anything"), ("Ctrl + 1 to 6", "Switch pages"), ("Ctrl + J", "Show the queue"), ("Ctrl or Shift + click", "Pick several in the gallery"), ("Delete", "Recycle what is picked"), ("Ctrl + H", "Use an earlier description"), ("Ctrl + O", "Choose a source file"),
+        ("Ctrl + S", "Save a copy of what is shown"), ("Esc", "Close a window, or stop comparing"), ("Arrow keys", "Compare, or go to the next result"),
         ("+ and −", "Zoom the picture"), ("Double-click", "Zoom in or out at the pointer"), ("Space", "Play or pause a video"), ("F2", "Name a gallery item"), ("F5", "Refresh the gallery"), ("F6", "Check the setup"), ("F1", "Show this list")
     ];
 
@@ -515,15 +539,32 @@ public partial class MainWindow : Window
     {
         if (files.Count == 0) return;
         var light = new Glow();
-        var picture = new PictureView { Margin = new(70, 60, 70, 60), Light = light };
-        var video = new VideoView { Margin = new(70, 60, 70, 30) };
+        var picture = new PictureView { Margin = new(70, 60, 70, 88), Light = light };
+        var video = new VideoView { Margin = new(70, 60, 70, 80) };
         var title = new TextBlock { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 22, 0, 0), FontWeight = FontWeights.SemiBold };
         var grid = new Grid { Background = Ui.Brush("Bg") };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal };
+        var bar = new Border { Style = Ui.Style("Floating"), Child = actions, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new(0, 0, 0, 18), Padding = new(6) };
+        void Fill()
+        {
+            FillActions(actions, files[index].FullPath, false, Close);
+            actions.Children.Add(Ui.Button(null, "\uE74D", () => _ = Remove(), "IconButton", "Recycle  ·  Delete"));
+        }
+        // The question takes the place of the viewer, which then carries on with the next result.
+        async Task Remove()
+        {
+            var file = files[index];
+            Close();
+            if (Files.FirstOrDefault(f => f.FullPath == file.FullPath) is { } current) await Recycle(current);
+            var left = files.Where(f => Files.Any(x => x.FullPath == f.FullPath)).ToList();
+            ShowViewer(left, Math.Min(index, left.Count - 1));
+        }
         async Task Show(int next)
         {
             index = (next + files.Count) % files.Count;
             int mine = index;
             var file = files[index];
+            Fill();
             title.Text = $"{Studio.Name(file)}   ·   {index + 1} of {files.Count}";
             picture.Visibility = Ui.Show(!file.Video); video.Visibility = Ui.Show(file.Video);
             video.Open(file.Video ? file.FullPath : null);
@@ -535,12 +576,15 @@ public partial class MainWindow : Window
         var back = Ui.Button(null, "\uE76B", () => _ = Show(index - 1), "IconButton", "Previous"); back.HorizontalAlignment = HorizontalAlignment.Left; back.Margin = new(16);
         var next = Ui.Button(null, "\uE76C", () => _ = Show(index + 1), "IconButton", "Next"); next.HorizontalAlignment = HorizontalAlignment.Right; next.Margin = new(16);
         var close = Ui.Button(null, "\uE711", Close, "IconButton", "Close  ·  Esc"); close.HorizontalAlignment = HorizontalAlignment.Right; close.VerticalAlignment = VerticalAlignment.Top; close.Margin = new(16);
-        foreach (UIElement part in new UIElement[] { light, picture, video, title, back, next, close }) grid.Children.Add(part);
+        foreach (UIElement part in new UIElement[] { light, picture, video, title, back, next, close, bar }) grid.Children.Add(part);
         grid.PreviewKeyDown += (_, e) =>
         {
+            if (e.Key == Key.Delete) { _ = Remove(); e.Handled = true; return; }
             if (e.OriginalSource is Slider || e.Key is not (Key.Left or Key.Right)) return;
             _ = Show(index + (e.Key == Key.Left ? -1 : 1)); e.Handled = true;
         };
+        FilesChanged += Fill;
+        grid.Unloaded += (_, _) => FilesChanged -= Fill;
         OpenOverlay(grid, Close);
         await Show(index);
     }

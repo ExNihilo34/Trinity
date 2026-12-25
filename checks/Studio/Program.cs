@@ -244,14 +244,39 @@ static partial class Program
         window.Gallery.Find("second idea"); Check(window.Gallery.Matches == 1, "search finds words from a description");
         window.Gallery.Find("nothing like this"); await Shot("13-gallery-none"); Check(window.Gallery.Matches == 0, "an empty search says so");
         window.Gallery.Find("");
-        await window.Star(window.Files.First(f => f.Name == "a-harbor.png"));
+        await window.Star(true, window.Files.First(f => f.Name == "a-harbor.png"));
         window.Gallery.Find("", "favorites"); Check(window.Gallery.Matches == 1, "favorites are saved and filtered"); window.Gallery.Find("");
         create.Draft.Prompt = "something else";
         window.Gallery.List.SelectedIndex = 0; await Settle(); Click(window.Gallery.Again); await Settle();
         Check(create.Draft.Prompt != "something else" && window.Page == "Create", "settings can be used again");
         var opening = System.Diagnostics.Stopwatch.StartNew(); window.ShowViewer(window.Files, 0);
         Check(await Until(() => All<PictureView>(window.Overlay).Any(v => v.Image != null)), "the viewer shows the picture"); Console.WriteLine($"viewer: {opening.ElapsedMilliseconds} ms");
-        await Settle(400); await Shot("14-viewer"); Inspect("viewer"); window.CloseOverlay();
+        await Settle(400); await Shot("14-viewer"); Inspect("viewer");
+        Click(Button("Add to favorites", window.Overlay)!);
+        Check(await Until(() => Button("Remove favorite", window.Overlay) != null), "a favorite can be marked in the viewer");
+        Click(Button("Remove favorite", window.Overlay)!); await Until(() => Button("Add to favorites", window.Overlay) != null);
+        Click(Button("Recycle  ·  Delete", window.Overlay)!); await Settle(300);
+        Check(All<TextBlock>(window.Overlay).Any(t => t.Text == "Move to the Recycle Bin?"), "the viewer asks before recycling");
+        Click(Button("Cancel", window.Overlay)!); await Settle(300);
+        Check(window.Files.Count == 10 && All<PictureView>(window.Overlay).Any(), "saying no goes back to the viewer");
+        Click(Button("Edit this picture", window.Overlay)!); await Settle();
+        Check(!window.Overlay.IsVisible && create.Mode == "image-to-image", "an action from the viewer opens the right place"); create.SetMode("text-to-image");
+
+        // Several results at once.
+        window.Go("Gallery"); window.Gallery.Find(""); await Settle();
+        var list = window.Gallery.List; list.SelectedItems.Clear(); foreach (object tile in list.Items.Cast<object>().Take(3).ToArray()) list.SelectedItems.Add(tile);
+        await Settle(400); await Shot("38-several"); Inspect("several");
+        Check(window.Gallery.ItemName.Text == "3 results", "several results can be picked");
+        Click(Button("Add to favorites", window.Gallery.Actions)!);
+        Check(await Until(() => window.Files.Count(f => f.Favorite) >= 3 && Button("Remove favorites", window.Gallery.Actions) != null), "they become favorites together and stay picked");
+        string copies = Directory.CreateDirectory(Path.Combine(root, "copies")).FullName; var three = window.Files.Take(3).ToArray();
+        await window.SaveCopies(three, copies); await window.SaveCopies(three, copies);
+        Check(Directory.GetFiles(copies).Length == 6, "copies never replace each other");
+        Click(Button("Remove favorites", window.Gallery.Actions)!); await Until(() => Button("Add to favorites", window.Gallery.Actions) != null);
+        Click(Button("Recycle", window.Gallery.Actions)!); await Settle(300);
+        Check(All<TextBlock>(window.Overlay).Any(t => t.Text.StartsWith("3 results leave")), "the question says how many"); Click(Button("Cancel", window.Overlay)!); await Settle();
+        list.SelectedItems.Clear(); list.SelectedIndex = 0; await Settle(300);
+        Check(window.Gallery.Several.Visibility != Visibility.Visible && window.Gallery.RenameButton.IsVisible, "one result shows its own details again");
 
         // Other pages
         window.Go("Enlarge"); await Shot("15-enlarge-empty"); Inspect("enlarge");

@@ -1,5 +1,11 @@
 # Trinity changelog
 
+## v4.4.0
+
+- **Pick several results.** Hold Ctrl or Shift in the gallery to pick more than one. Then favorite, copy, save or recycle them together.
+- **Work from the full-screen viewer.** Every action is on a bar under the picture, so you can go through a batch with the arrow keys. Delete recycles the one you see and moves on to the next.
+- The gallery's Recycle Bin question says how many results it is about.
+
 ## v4.3.0
 
 - **Make four more like this.** One button on a picture makes four new ones from the same words and settings.
