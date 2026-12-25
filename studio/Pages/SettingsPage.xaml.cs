@@ -18,6 +18,15 @@ public partial class SettingsPage : UserControl, IPage
         DataContext = window.Studio.Settings;
         About.Text = "Trinity " + Studio.Version;
         countdown.Tick += (_, _) => ShowCountdown();
+        var s = window.Studio.Settings;
+        foreach (double size in Trinity.Settings.Scales)
+        {
+            var choice = new RadioButton { Content = $"{size:0%}", GroupName = "Scale", Style = Ui.Style("Segment"), IsChecked = s.Scale == size };
+            System.Windows.Automation.AutomationProperties.SetName(choice, $"Size {size:0%}");
+            choice.Checked += (_, _) => s.Scale = size;
+            s.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(s.Scale)) choice.IsChecked = s.Scale == size; };
+            Scales.Children.Add(choice);
+        }
     }
 
     public void Entered()

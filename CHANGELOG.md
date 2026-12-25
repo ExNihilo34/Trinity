@@ -1,5 +1,9 @@
 # Trinity changelog
 
+## v4.5.0
+
+- **Size of everything.** Make the whole window larger or smaller, from 90% to 150%, in Settings or with Ctrl and + or −. It is remembered. This makes text easier to read on a wide or high-resolution monitor.
+
 ## v4.4.1
 
 - Fixed: in the smallest window, the description box in Edit was squeezed to a few letters. The source now shows as a small picture there, and its name appears when you point at it.

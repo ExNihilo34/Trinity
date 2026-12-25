@@ -8,7 +8,7 @@
 
 You can keep adding work while Trinity is busy. It waits in a queue, which you can open and change with the **Queue** button on the left.
 
-**Ctrl+K** finds any tool. **F1** lists the shortcuts.
+**Ctrl+K** finds any tool. **Ctrl** and **+** or **−** makes everything larger or smaller. **F1** lists the shortcuts.
 
 ## Good to know
 

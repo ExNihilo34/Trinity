@@ -67,9 +67,10 @@ static partial class Program
     {
         await Settle();
         var view = (FrameworkElement)window.Content;
-        var picture = new RenderTargetBitmap((int)view.ActualWidth, (int)view.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        double scale = (view.LayoutTransform as ScaleTransform)?.ScaleX ?? 1; var size = new Rect(0, 0, view.ActualWidth * scale, view.ActualHeight * scale);
+        var picture = new RenderTargetBitmap((int)size.Width, (int)size.Height, 96, 96, PixelFormats.Pbgra32);
         var back = new DrawingVisual();
-        using (var dc = back.RenderOpen()) { dc.DrawRectangle(window.Background, null, new(view.RenderSize)); dc.DrawRectangle(new VisualBrush(view) { Stretch = Stretch.None, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new(view.RenderSize) }, null, new(view.RenderSize)); }
+        using (var dc = back.RenderOpen()) { dc.DrawRectangle(window.Background, null, size); dc.DrawRectangle(new VisualBrush(view) { Stretch = Stretch.None, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = size }, null, size); }
         picture.Render(back);
         var png = new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(picture));
@@ -305,10 +306,25 @@ static partial class Program
         (window.Width, window.Height) = (3440, 1400); window.Go("Create"); create.SetMode("text-to-image"); await Settle(400); await Shot("28-ultrawide"); Inspect("ultrawide");
         window.Go("Gallery"); await Shot("29-ultrawide-gallery");
 
+        // One size for everything.
+        var face = (FrameworkElement)window.Content; double normal = face.ActualWidth;
+        window.Go("Settings"); Click(Button("Size 150%")!); await Settle();
+        Check(Math.Abs(normal / face.ActualWidth - 1.5) < .01 && window.Studio.Settings.Scale == 1.5, "everything grows together"); await Shot("39-large"); Inspect("large");
+        window.Studio.Settings.Step(1); Check(window.Studio.Settings.Scale == 1.5, "the largest size is the last");
+        (window.Width, window.Height) = (980, 640); await Settle(300);
+        Check(face.ActualWidth > 950, $"a small window keeps its layout ({face.ActualWidth:0})");
+        window.Studio.Settings.Step(-1); Check(All<RadioButton>(window.Settings.Scales).Single(r => r.IsChecked == true).Content as string == "130%", "Settings shows the size chosen with the keyboard");
+        (window.Width, window.Height) = (1440, 900); window.Go("Create"); await Settle(300); await Shot("39-create-large"); Inspect("large create");
+        var opened = All<ComboBox>(create).First(c => c.IsVisible); opened.IsDropDownOpen = true; await Settle(400);
+        var item = (FrameworkElement)opened.ItemContainerGenerator.ContainerFromIndex(0);
+        double drawn = (item.PointToScreen(new(item.ActualWidth, 0)) - item.PointToScreen(new())).X / item.ActualWidth, plain = (window.PointToScreen(new(100, 0)) - window.PointToScreen(new())).X / 100;
+        Check(Math.Abs(drawn / plain - 1.3) < .02, $"menus grow with everything else ({drawn / plain:0.00})"); opened.IsDropDownOpen = false;
+        window.Studio.Settings.Scale = 7; Check(window.Studio.Settings.Scale == 1, "an impossible size becomes the normal one"); window.Studio.Settings.Scale = 1.15;
+
         // Preferences survive a restart, and a damaged file does not stop the app.
         create.Draft.Prompt = "remember me"; create.Draft.Style = "Noir?"; Check(window.SaveNow(), "preferences are saved");
         window.Hide(); await Open(1440, 900, Pretend);
-        Check(window.Create.Draft.Prompt == "remember me" && window.Create.Draft.Style == Styles.None, "drafts return and bad values are repaired");
+        Check(window.Create.Draft.Prompt == "remember me" && window.Create.Draft.Style == Styles.None, "drafts return and bad values are repaired"); Check(window.Studio.Settings.Scale == 1.15, "the size is remembered"); window.Studio.Settings.Scale = 1;
         window.Hide();
         File.WriteAllText(Path.Combine(Data, "studio.json"), "{ broken"); File.AppendAllText(Path.Combine(Data, "history.jsonl"), "{ broken\n");
         await Open(1440, 900, Pretend);

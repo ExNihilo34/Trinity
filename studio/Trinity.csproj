@@ -5,7 +5,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>Trinity</AssemblyName>
     <RootNamespace>Trinity</RootNamespace>
-    <Version>4.4.1</Version>
+    <Version>4.5.0</Version>
     <Product>Trinity</Product>
     <Description>Private pictures and videos, made on this PC</Description>
     <Company>Trinity</Company>

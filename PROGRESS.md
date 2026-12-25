@@ -4,8 +4,8 @@ Times are Pacific. The full record of the v3 runs is in this file's Git history.
 
 ## Now
 
-- **Version:** 4.4.1
-- **Runs:** 6 since the rebuild began on December 24, 2026
+- **Version:** 4.5.0
+- **Runs:** 7 since the rebuild began on December 24, 2026
 - **Rollback:** v3.4.0
 
 ## Review of earlier builds
@@ -65,6 +65,11 @@ The Syndicate's roles guided the work. The Coordinator set the scope. The Produc
 - Tests: 1,755 screen checks, 114 phone checks, 24 checks with real pictures and videos, the download, model, gallery and enlarging checks, and all 61 suites of the older Java edition.
 - In one of the test rounds, two renders with the same seed differed very slightly. The PC was running other graphics work. The likely cause is the fallback that finishes on the processor when graphics memory runs short. The check now records when that happens. It did not happen in the last round.
 - Found and fixed: a description box squeezed to a few letters in the smallest window, and a slow source picture that could cover what was opened after it.
+
+### v4.5.0 · Size of everything
+
+- On a 3440 × 1440 monitor the interface looked small. Added one size for the whole window, which is remembered and never squeezes the layout.
+- Tests: every check again, including real renders.
 
 ## Open problems
 

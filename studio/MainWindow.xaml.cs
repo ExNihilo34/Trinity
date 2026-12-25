@@ -60,12 +60,13 @@ public partial class MainWindow : Window
             : (Math.Clamp(area.Width * .72, 1180, 2300), Math.Clamp(area.Height * .88, 720, 1300));
         if (s.Maximized) WindowState = WindowState.Maximized;
         save.Tick += (_, _) => SaveNow();
-        s.PropertyChanged += (_, _) => SaveSoon();
+        s.PropertyChanged += (_, e) => { SaveSoon(); if (e.PropertyName == nameof(s.Scale)) Magnify(); };
         foreach (var draft in s.Drafts.Values) draft.PropertyChanged += (_, _) => SaveSoon();
         studio.Queue.Finished += Finished;
         studio.Queue.Changed += ShowActivity;
         StateChanged += (_, _) => Frame();
         SourceInitialized += (_, _) => Frame();
+        SizeChanged += (_, _) => Magnify();
         PreviewKeyDown += Keys;
         Closing += OnClosing;
         Loaded += async (_, _) => { await RefreshFiles(); if (s.Phone && !App.UnderTest) await Settings.SwitchPhone(true); };
@@ -81,6 +82,15 @@ public partial class MainWindow : Window
         bool max = WindowState == WindowState.Maximized;
         Root.Margin = max ? new Thickness(7) : default;
         MaxButton.Content = max ? "\uE923" : "\uE922";
+    }
+
+    // Everything grows together. The layout never gets less room than the smallest window gives it.
+    void Magnify()
+    {
+        double size = Math.Min(Studio.Settings.Scale, Math.Max(1, Math.Min(ActualWidth / MinWidth, ActualHeight / MinHeight)));
+        if (Root.LayoutTransform is ScaleTransform old && old.ScaleX == size) return;
+        Root.LayoutTransform = new ScaleTransform(size, size);
+        System.Windows.Shell.WindowChrome.GetWindowChrome(this).CaptionHeight = 38 * size;
     }
 
     // Navigation
@@ -109,6 +119,9 @@ public partial class MainWindow : Window
         if (page != null) Go(page);
         else if (ctrl && e.Key == Key.K) ShowPalette();
         else if (ctrl && e.Key == Key.J) ShowQueue();
+        else if (ctrl && e.Key is Key.OemPlus or Key.Add) Studio.Settings.Step(1);
+        else if (ctrl && e.Key is Key.OemMinus or Key.Subtract) Studio.Settings.Step(-1);
+        else if (ctrl && e.Key is Key.D0 or Key.NumPad0) Studio.Settings.Scale = 1;
         else if (e.Key == Key.F1) ShowShortcuts();
         else if (e.Key == Key.F6) { Go("Settings"); _ = Settings.CheckSetup(); }
         else if (e.Key == Key.F5) _ = RefreshFiles();
@@ -418,7 +431,7 @@ public partial class MainWindow : Window
 
     static readonly (string Keys, string What)[] Shortcuts =
     [
-        ("Ctrl + Enter", "Start rendering"), ("Ctrl + K", "Find anything"), ("Ctrl + 1 to 6", "Switch pages"), ("Ctrl + J", "Show the queue"), ("Ctrl or Shift + click", "Pick several in the gallery"), ("Delete", "Recycle what is picked"), ("Ctrl + H", "Use an earlier description"), ("Ctrl + O", "Choose a source file"),
+        ("Ctrl + Enter", "Start rendering"), ("Ctrl + K", "Find anything"), ("Ctrl + 1 to 6", "Switch pages"), ("Ctrl and + or −", "Make everything larger or smaller"), ("Ctrl + J", "Show the queue"), ("Ctrl or Shift + click", "Pick several in the gallery"), ("Delete", "Recycle what is picked"), ("Ctrl + H", "Use an earlier description"), ("Ctrl + O", "Choose a source file"),
         ("Ctrl + S", "Save a copy of what is shown"), ("Esc", "Close a window, or stop comparing"), ("Arrow keys", "Compare, or go to the next result"),
         ("+ and −", "Zoom the picture"), ("Double-click", "Zoom in or out at the pointer"), ("Space", "Play or pause a video"), ("F2", "Name a gallery item"), ("F5", "Refresh the gallery"), ("F6", "Check the setup"), ("F1", "Show this list")
     ];
@@ -453,6 +466,8 @@ public partial class MainWindow : Window
         yield return new("Animate a picture", "Add a camera move", "\uE805", () => Create.SetMode("image-to-video"));
         yield return new("Color a video", "Change its look", "\uE790", () => Create.SetMode("video-to-video"));
         yield return new("Open the gallery", "Everything you made", "\uE8B9", () => Go("Gallery"));
+        yield return new("Make everything larger", "Ctrl and +", "\uE8E8", () => Studio.Settings.Step(1));
+        yield return new("Make everything smaller", "Ctrl and −", "\uE8E7", () => Studio.Settings.Step(-1));
         yield return new("Show the queue", "What is rendering and waiting", "\uE9F5", ShowQueue);
         yield return new("Use an earlier description", "Words and settings you used before", "\uE81C", ShowDescriptions);
         yield return new("Enlarge a file", "2× or 4× bigger", "\uE740", () => Go("Enlarge"));

@@ -9,7 +9,8 @@ public sealed class Settings : Observable
     internal static readonly string[] Modes = ["text-to-image", "image-to-image", "image-to-video", "video-to-video"];
     static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
     bool rain = true, remember = true, chime, phone;
-    double thumbs = 210;
+    double thumbs = 210, scale = 1;
+    internal static readonly double[] Scales = [.9, 1, 1.15, 1.3, 1.5];
 
     public bool Rain { get => rain; set => Set(ref rain, value); }
     public bool Remember { get => remember; set => Set(ref remember, value); }
@@ -17,6 +18,9 @@ public sealed class Settings : Observable
     /// <summary>Off until someone turns it on. A phone still has to pair.</summary>
     public bool Phone { get => phone; set => Set(ref phone, value); }
     public double Thumbs { get => thumbs; set => Set(ref thumbs, double.IsFinite(value) ? Math.Clamp(value, 140, 360) : 210); }
+    /// <summary>How large the whole interface is drawn.</summary>
+    public double Scale { get => scale; set => Set(ref scale, Scales.Contains(value) ? value : 1); }
+    internal void Step(int by) => Scale = Scales[Math.Clamp(Array.IndexOf(Scales, Scale) + by, 0, Scales.Length - 1)];
     public string Mode { get; set; } = Modes[0];
     public double Width { get; set; }
     public double Height { get; set; }
