@@ -29,7 +29,7 @@
                 <TextBlock Text="or drop a file anywhere here" Style="{StaticResource Note}" HorizontalAlignment="Center" Margin="0,12,0,0"/></StackPanel></Border>
           </StackPanel>
           <t:PictureView x:Name="Picture" Light="{Binding ElementName=Light}" Visibility="Collapsed" AutomationProperties.Name="Picture on the canvas"/>
-          <ListBox x:Name="Batch" Style="{StaticResource Tiles}" Visibility="Collapsed" SelectionChanged="BatchChosen" AutomationProperties.Name="This batch">
+          <ListBox x:Name="Batch" Style="{StaticResource Tiles}" Visibility="Collapsed" SelectionChanged="BatchChosen" SizeChanged="BatchSized" AutomationProperties.Name="This batch">
             <ListBox.Template><ControlTemplate TargetType="ListBox"><ItemsPresenter/></ControlTemplate></ListBox.Template>
             <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Loaded="BatchLoaded"/></ItemsPanelTemplate></ListBox.ItemsPanel>
             <ListBox.ItemTemplate><DataTemplate><Grid><Border CornerRadius="10" Background="{StaticResource Panel}" Opacity=".7"/><Image Source="{Binding Picture}" Stretch="Uniform"/>

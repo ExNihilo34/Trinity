@@ -38,7 +38,7 @@ public partial class QueuePanel : UserControl
     async void RetryClick(object sender, RoutedEventArgs e)
     {
         var job = Job(sender);
-        await window.Try(() => { Queue.Retry(job); return Task.CompletedTask; });
+        await window.Try(() => { window.Create.Replace(job, Queue.Retry(job)); return Task.CompletedTask; });
     }
     void ShowClick(object sender, RoutedEventArgs e)
     {

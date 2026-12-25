@@ -201,7 +201,7 @@ static partial class Program
         await Shot("09-result"); Inspect("result");
         // The batch waits in a grid, and the queue can be changed.
         create.Draft.Prompt = "four little boats"; create.Draft.Count = 4; create.Start(); await Settle(500);
-        Check(create.Batch.IsVisible && create.Batch.Items.Count == 4, "a batch shows as a grid"); await Shot("34-batch-forming"); Inspect("batch");
+        Check(create.Batch.IsVisible && create.Batch.Items.Count == 4, "a batch shows as a grid"); Check(All<UniformGrid>(create.Batch).First().Columns == 2, "four wide pictures take two columns here"); await Shot("34-batch-forming"); Inspect("batch");
         var four = jobs.TakeLast(4).ToArray();
         window.Studio.Queue.DoNext(four[3]);
         Check(jobs.First(j => j.State == JobState.Waiting) == four[3], "a waiting render can go next");
@@ -220,6 +220,14 @@ static partial class Program
         Check(create.Batch.IsVisible, "and the batch is one click away");
         window.ShowDescriptions(); await Settle(300); await Shot("37-descriptions"); window.CloseOverlay();
         Check(window.Studio.History.Descriptions().First().Description == "four little boats", "earlier descriptions are listed newest first");
+        // More of the same, and the taskbar.
+        int before = jobs.Count;
+        create.Batch.SelectedItem = four[0]; await Until(() => Button("Make four more like this") != null);
+        Click(Button("Make four more like this")!); await Settle(200);
+        Check(jobs.Count == before + 4 && jobs.TakeLast(4).All(j => j.Plan.Prompt == "four little boats") && jobs.TakeLast(4).Select(j => j.Plan.Seed).Distinct().Count() == 4, "four more like this use the same words and new seeds");
+        Check(window.Taskbar.ProgressState != System.Windows.Shell.TaskbarItemProgressState.None, "the taskbar shows progress");
+        window.Studio.Queue.CancelAll(); await window.Studio.Queue.Work; await Settle();
+        Check(window.Taskbar.ProgressState == System.Windows.Shell.TaskbarItemProgressState.None, "and clears when nothing is left");
         create.Draft.Count = 1;
         create.Draft.Prompt = "please fail"; create.Start(); await window.Studio.Queue.Work; await Settle();
         Check(All<TextBlock>(window.Toasts).Any(t => t.Text.Contains("model file changed")), "a failure is explained");
@@ -241,7 +249,9 @@ static partial class Program
         create.Draft.Prompt = "something else";
         window.Gallery.List.SelectedIndex = 0; await Settle(); Click(window.Gallery.Again); await Settle();
         Check(create.Draft.Prompt != "something else" && window.Page == "Create", "settings can be used again");
-        window.ShowViewer(window.Files, 0); await Settle(600); await Shot("14-viewer"); Inspect("viewer"); window.CloseOverlay();
+        var opening = System.Diagnostics.Stopwatch.StartNew(); window.ShowViewer(window.Files, 0);
+        Check(await Until(() => All<PictureView>(window.Overlay).Any(v => v.Image != null)), "the viewer shows the picture"); Console.WriteLine($"viewer: {opening.ElapsedMilliseconds} ms");
+        await Settle(400); await Shot("14-viewer"); Inspect("viewer"); window.CloseOverlay();
 
         // Other pages
         window.Go("Enlarge"); await Shot("15-enlarge-empty"); Inspect("enlarge");

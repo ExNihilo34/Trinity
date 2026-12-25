@@ -1,5 +1,13 @@
 # Trinity changelog
 
+## v4.3.0
+
+- **Make four more like this.** One button on a picture makes four new ones from the same words and settings.
+- **Progress on the taskbar.** Trinity's taskbar button fills while something renders. It flashes once when everything is finished and you are in another window.
+- Batches use the width of your window. On a wide screen the pictures sit side by side and show much larger.
+- Pictures open almost at once in the gallery, the viewer and on the canvas. Trinity reads its own PNG files directly instead of starting a helper program for each one.
+- Trying a stopped render again puts it back in its place in the batch.
+
 ## v4.2.0
 
 - **Menus you can see.** Styles, color looks and camera moves now show a sample picture of each choice. Trinity made every sample itself, with the same scene each time so they are easy to compare.

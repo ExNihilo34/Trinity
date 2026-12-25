@@ -1,12 +1,16 @@
 using System.Diagnostics;
+using System.ComponentModel;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Shell;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Trinity.Engine;
@@ -137,6 +141,7 @@ public partial class MainWindow : Window
                 Toast("The result is saved, but its settings could not be remembered.", true);
             job.Picture = await Studio.Pictures.Thumbnail(result.File, File.GetLastWriteTimeUtc(result.File), 640);
             await RefreshFiles();
+            if (Studio.Queue.Active == 0) Flash();
             if (Studio.Settings.Chime) System.Media.SystemSounds.Asterisk.Play();
             if (Page != "Create" || Create.Mode != job.Plan.Mode) Toast(job.Kind + " finished", false, "Show", () => { Go("Create"); Create.ShowJob(job); });
             if (result.CleanupPending) Toast(Renderer.CleanupWarning, true);
@@ -145,8 +150,31 @@ public partial class MainWindow : Window
         Create.JobFinished(job);
     }
 
+    // The taskbar button fills as a render goes along, so Trinity can stay in the background.
+    RenderJob? watched;
+    void Measure(object? sender, PropertyChangedEventArgs? e)
+    {
+        Taskbar.ProgressState = watched == null ? TaskbarItemProgressState.None : watched.Measured ? TaskbarItemProgressState.Normal : TaskbarItemProgressState.Indeterminate;
+        Taskbar.ProgressValue = watched?.Fraction ?? 0;
+    }
+
+    // Flashes the taskbar button once when everything is finished and another window is in front.
+    void Flash()
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        if (!IsActive && handle != 0) FlashWindow(handle, true);
+    }
+    [DllImport("user32.dll")] static extern bool FlashWindow(nint window, bool invert);
+
     void ShowActivity()
     {
+        if (watched != Studio.Queue.Current)
+        {
+            if (watched != null) watched.PropertyChanged -= Measure;
+            watched = Studio.Queue.Current;
+            if (watched != null) watched.PropertyChanged += Measure;
+            Measure(null, null);
+        }
         int active = Studio.Queue.Active;
         Title = active == 0 ? "Trinity" : $"Trinity  ·  {active} rendering";
         RailQueue.Visibility = Ui.Show(Studio.Queue.Jobs.Count > 0);
@@ -230,6 +258,7 @@ public partial class MainWindow : Window
         if (item != null) Add(item.Favorite ? "Remove favorite" : "Add to favorites", item.Favorite ? "\uE735" : "\uE734", async () => await Star(item));
         if (Upscaler.IsPicture(file))
         {
+            if (Studio.History.Find(file)?.Recipe is { Workflow: "text-to-image" } recipe) Add("Make four more like this", "\uE710", () => { Go("Create"); Create.MoreLike(recipe); });
             Add("Edit this picture", "\uE70F", () => Create.Use(file, "image-to-image"));
             Add("Animate", "\uE805", () => Create.Use(file, "image-to-video"));
         }

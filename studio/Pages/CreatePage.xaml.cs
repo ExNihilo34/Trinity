@@ -400,7 +400,32 @@ public partial class CreatePage : UserControl, IPage
     List<RenderJob> batch = [];
     UniformGrid? batchPanel;
     void BatchLoaded(object sender, RoutedEventArgs e) { batchPanel = (UniformGrid)sender; ArrangeBatch(); }
-    void ArrangeBatch() { if (batchPanel != null) batchPanel.Columns = batch.Count switch { <= 3 => batch.Count, 4 => 2, _ => 4 }; MakeRoom(); }
+    void BatchSized(object sender, SizeChangedEventArgs e) => ArrangeBatch();
+    void ArrangeBatch()
+    {
+        MakeRoom();
+        if (batchPanel == null || batch.Count == 0 || Batch.ActualWidth < 1 || Batch.ActualHeight < 1) return;
+        // Use the number of columns that shows this shape largest in this window.
+        double shape = (double)batch[0].Plan.Width / batch[0].Plan.Height;
+        batchPanel.Columns = Enumerable.Range(1, batch.Count).MaxBy(c => Math.Min(Batch.ActualWidth / c, Batch.ActualHeight / Math.Ceiling(batch.Count / (double)c) * shape));
+    }
+    /// <summary>Puts a render that is running again back in its place in the batch.</summary>
+    internal void Replace(RenderJob old, RenderJob again)
+    {
+        int at = batch.IndexOf(old);
+        if (at < 0) return;
+        bool open = Batch.IsVisible;
+        batch = [.. batch[..at], again, .. batch[(at + 1)..]];
+        if (open) ShowBatch(batch);
+    }
+
+    /// <summary>Four new pictures from the same words and settings, each with its own seed.</summary>
+    internal void MoreLike(Recipe recipe)
+    {
+        UseSettings(recipe);
+        (Draft.SeedLocked, Draft.Count) = (false, 4);
+        Start();
+    }
     // The progress card sits below the grid, not on it.
     void MakeRoom() => Batch.Margin = new(0, 0, 0, Progress.Visibility == Visibility.Visible ? 112 : 0);
     internal void ShowBatch(List<RenderJob> jobs)
@@ -414,8 +439,9 @@ public partial class CreatePage : UserControl, IPage
         Batch.SelectedItem = null;
         Recent.SelectedItem = null;
         picking = false;
-        ArrangeBatch();
         Batch.Visibility = Visibility.Visible;
+        Batch.UpdateLayout();
+        ArrangeBatch();
     }
     void BatchChosen(object sender, SelectionChangedEventArgs e)
     {

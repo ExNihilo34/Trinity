@@ -4,8 +4,8 @@ Times are Pacific. The full record of the v3 runs is in this file's Git history.
 
 ## Now
 
-- **Version:** 4.2.0
-- **Runs:** 3 since the rebuild began on December 24, 2026
+- **Version:** 4.3.0
+- **Runs:** 4 since the rebuild began on December 24, 2026
 - **Rollback:** v3.4.0
 
 ## Review of earlier builds
@@ -45,6 +45,13 @@ The Syndicate's roles guided the work. The Coordinator set the scope. The Produc
 - Tests: every screen and phone check, and real renders of each workflow.
 - A game and other programs were busy on the PC during testing. One pair of renders with the same seed differed while the graphics card was shared, and matched again afterwards. A lower priority for renders was tried and taken out, because a color look took nearly two minutes on the busy PC.
 - Found and fixed: a crash on settings from an unknown style, and the video length that Windows rounds down.
+
+### v4.3.0 · More with less clicking
+
+- Reviewed the new batch grid on a 3440 × 1440 window, where two columns wasted most of the space.
+- Added four more like this, progress on the taskbar and a grid that fits the window.
+- Found and fixed: a batch of four in one thin column after a batch of two, and previews that were slow to appear on a busy PC.
+- Tests: every screen and phone check.
 
 ## Open problems
 
