@@ -1,0 +1,42 @@
+<UserControl x:Class="Trinity.Pages.GalleryPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:t="clr-namespace:Trinity">
+  <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition x:Name="SideColumn" Width="Auto"/></Grid.ColumnDefinitions>
+    <DockPanel Margin="32,26,14,0">
+      <Grid DockPanel.Dock="Top" Margin="0,0,18,18"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <StackPanel><TextBlock Text="Gallery" Style="{StaticResource Title}"/><TextBlock x:Name="Count" Style="{StaticResource Note}" Margin="0,4,0,0"/></StackPanel>
+      </Grid>
+      <WrapPanel DockPanel.Dock="Top" Margin="0,0,18,16">
+        <TextBox x:Name="Search" Width="290" t:Ui.Hint="Search names, words and dates" TextChanged="SearchChanged" AutomationProperties.Name="Search the gallery" Margin="0,0,14,8" VerticalAlignment="Center"/>
+        <Border Background="{StaticResource Field}" CornerRadius="11" Padding="3" Margin="0,0,14,8"><StackPanel Orientation="Horizontal">
+          <RadioButton Style="{StaticResource Segment}" GroupName="Kind" Content="All" Tag="all" IsChecked="True" Checked="KindChecked"/>
+          <RadioButton Style="{StaticResource Segment}" GroupName="Kind" Content="Pictures" Tag="pictures" Checked="KindChecked"/>
+          <RadioButton Style="{StaticResource Segment}" GroupName="Kind" Content="Videos" Tag="videos" Checked="KindChecked"/>
+          <RadioButton Style="{StaticResource Segment}" GroupName="Kind" Content="Favorites" Tag="favorites" t:Ui.Icon="&#xE734;" Checked="KindChecked"/></StackPanel></Border>
+        <TextBlock Text="Size" VerticalAlignment="Center" Style="{StaticResource Note}" Margin="4,0,10,8"/><Slider x:Name="SizeSlider" Minimum="140" Maximum="360" Width="120" VerticalAlignment="Center" Margin="0,0,0,8" Value="{Binding Thumbs}" AutomationProperties.Name="Thumbnail size"/>
+      </WrapPanel>
+      <TextBlock x:Name="Warning" DockPanel.Dock="Top" Style="{StaticResource Note}" Foreground="{StaticResource Warn}" Margin="0,0,18,12" Visibility="Collapsed"/>
+      <Grid>
+        <ListBox x:Name="List" Style="{StaticResource Tiles}" SelectionChanged="Chosen" MouseDoubleClick="Opened" AutomationProperties.Name="Results">
+          <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel Margin="0,0,0,24"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+          <ListBox.ItemTemplate><DataTemplate>
+            <StackPanel Width="{Binding DataContext.Thumbs, RelativeSource={RelativeSource AncestorType=ListBox}}" Margin="3,3,3,8">
+              <Grid Height="{Binding DataContext.Thumbs, RelativeSource={RelativeSource AncestorType=ListBox}}"><Border CornerRadius="10" Background="{StaticResource Panel}"/><Border CornerRadius="10"><Border.Background><ImageBrush ImageSource="{Binding Image}" Stretch="UniformToFill"/></Border.Background></Border>
+                <Border CornerRadius="8" Background="{StaticResource Glass}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8" Padding="7,5"><Border.Style><Style TargetType="Border"><Style.Triggers><DataTrigger Binding="{Binding Badge}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></Border.Style>
+                  <TextBlock Text="{Binding Badge}" FontFamily="{StaticResource Symbols}" FontSize="13" Foreground="{StaticResource Ice}"/></Border></Grid>
+              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" Margin="6,9,6,0"/><TextBlock Text="{Binding Date}" Style="{StaticResource Note}" FontSize="12" Margin="6,2,6,0"/>
+            </StackPanel></DataTemplate></ListBox.ItemTemplate>
+        </ListBox>
+        <StackPanel x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed" MaxWidth="420"><Image Source="{StaticResource Logo}" Width="60" Opacity=".7"/><TextBlock x:Name="EmptyTitle" Style="{StaticResource Heading}" HorizontalAlignment="Center" Margin="0,18,0,6"/><TextBlock x:Name="EmptyText" Style="{StaticResource Note}" TextAlignment="Center"/><Button x:Name="EmptyButton" Margin="0,18,0,0" HorizontalAlignment="Center" Click="EmptyClick"/></StackPanel>
+      </Grid>
+    </DockPanel>
+    <Border x:Name="Side" Grid.Column="1" Width="420" Background="{StaticResource Side}" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0" Padding="0,44,0,0" Visibility="Collapsed">
+      <ScrollViewer><StackPanel Margin="24,0,24,24">
+        <Grid Height="330"><Border CornerRadius="14" Background="{StaticResource Field}"/><t:PictureView x:Name="Picture" Margin="8" Cursor="Hand" AutomationProperties.Name="Selected picture"/><t:VideoView x:Name="Video" Margin="8" Visibility="Collapsed"/></Grid>
+        <DockPanel Margin="0,18,0,0"><Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" t:Ui.Icon="&#xE8AC;" ToolTip="Name this  ·  F2" AutomationProperties.Name="Name this" Click="RenameClick"/><TextBlock x:Name="ItemName" Style="{StaticResource Heading}" TextWrapping="Wrap" VerticalAlignment="Center"/></DockPanel>
+        <TextBlock x:Name="ItemInfo" Style="{StaticResource Note}" Margin="0,4,0,18"/>
+        <WrapPanel x:Name="Actions"/>
+        <Border x:Name="Made" Style="{StaticResource Card}" Margin="0,14,0,0" Padding="18"><StackPanel><TextBlock x:Name="MadeTitle" Style="{StaticResource Label}"/><TextBox x:Name="MadeWords" IsReadOnly="True" Background="Transparent" BorderThickness="0" Padding="0" TextWrapping="Wrap" AutomationProperties.Name="Description used"/><TextBlock x:Name="MadeHow" Style="{StaticResource Note}" Margin="0,10,0,0"/><Button x:Name="Again" Content="Use these settings" t:Ui.Icon="&#xE81C;" Margin="0,16,0,0" Click="AgainClick"/></StackPanel></Border>
+      </StackPanel></ScrollViewer>
+    </Border>
+  </Grid>
+</UserControl>

@@ -1,91 +1,41 @@
+#Requires -Version 7.2
+# Builds Trinity into dist/Trinity-v<version>. Works offline.
 [CmdletBinding()]
-param(
-    [string] $Jdk = $env:JAVA_HOME,
-    [string] $Runtime,
-    [switch] $Test
-)
+param([switch]$Test, [switch]$Render)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-if (!$Runtime) {
-    $candidates = @(
-        (Join-Path $PSScriptRoot '..\java-tools\jre1.8.0_321'),
-        (Join-Path $PSScriptRoot 'jre1.8.0_321'),
-        (Join-Path $env:ProgramFiles 'Java\jre1.8.0_321')
-    )
-    foreach ($candidate in $candidates) {
-        if (Test-Path -LiteralPath (Join-Path $candidate 'bin\java.exe')) { $Runtime = $candidate; break }
+$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'; $env:DOTNET_NOLOGO = '1'
+$root = $PSScriptRoot
+$version = ([xml](Get-Content -Raw "$root/studio/Trinity.csproj")).Project.PropertyGroup.Version
+if ((Get-Content -Raw "$root/studio/Shell/Studio.cs") -notmatch ('Version = "' + [regex]::Escape($version) + '"')) { throw 'The app and the project disagree about the version.' }
+if ((Get-Content -Raw "$root/CHANGELOG.md") -notmatch ('(?m)^## v' + [regex]::Escape($version) + '\b')) { throw "Add v$version to CHANGELOG.md first." }
+$out = "$root/dist/Trinity-v$version"
+if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Recurse -Force }
+dotnet publish "$root/studio/Trinity.csproj" -c Release -o $out -v q
+if ($LASTEXITCODE) { throw 'The build failed.' }
+Copy-Item "$root/docs/START-HERE.md" "$out/START HERE.md"
+$exe = Get-Item "$out/Trinity.exe"
+if ($exe.VersionInfo.ProductVersion -ne $version) { throw "Unexpected version $($exe.VersionInfo.ProductVersion)." }
+Write-Output "Built Trinity v$version"
+
+if ($Test -or $Render) {
+    $names = 'Downloads', 'MediaLibrary', 'ModelLibrary', 'Upscale', 'Render', 'Studio'
+    foreach ($name in $names) {
+        dotnet build "$root/checks/$name/$name.csproj" -c Release -v q
+        if ($LASTEXITCODE) { throw "The $name checks did not compile." }
     }
-}
-if ($Test -and (!$Runtime -or !(Test-Path -LiteralPath (Join-Path $Runtime 'bin\java.exe')))) {
-    throw 'Testing needs 64-bit Java 8 Update 321. Pass its home directory with -Runtime.'
-}
-Push-Location -LiteralPath $PSScriptRoot
-try {
-    if (!$Jdk) {
-        $command = Get-Command javac.exe -ErrorAction SilentlyContinue
-        if ($command) { $Jdk = Split-Path -Parent (Split-Path -Parent $command.Source) }
-        else { throw 'Set JAVA_HOME to a JDK or pass the JDK directory with -Jdk.' }
+    $shots = "$root/.build/screens"
+    [void](New-Item -ItemType Directory -Force $shots)
+    $runs = @(
+        @('Downloads'), @('MediaLibrary'), @('ModelLibrary', '--synthetic'),
+        (@('Upscale') + @(if ($Render) { '--ai' })), (@('Render', '--media') + @(if ($Render) { '--ai' })), @('Studio', $shots, 'ui'))
+    if ($Render) { $runs += , @('Studio', $shots, 'render') }
+    $failed = $runs | ForEach-Object -ThrottleLimit 4 -Parallel {
+        $name = $_[0]; $rest = @($_ | Select-Object -Skip 1)
+        $file = Get-ChildItem "$using:root/checks/$name/bin/Release/*/*.exe" | Where-Object BaseName -in $name, "${name}Checks" | Select-Object -First 1
+        $text = & $file.FullName @rest 2>&1 | Out-String
+        if ($LASTEXITCODE) { Write-Host "FAIL $($_ -join ' ')`n$text"; $name } else { Write-Host "PASS $name $($rest | Select-Object -Last 1)" }
     }
-    $compiler = Join-Path $Jdk 'bin\javac.exe'
-    $packer = Join-Path $Jdk 'bin\jar.exe'
-    if (!(Test-Path -LiteralPath $compiler)) { throw 'Specify a JDK with -Jdk. A runtime alone cannot compile the project.' }
-    # Builds are offline. Restoring prerequisites is an explicit, separate step.
-    & (Join-Path $PSScriptRoot 'Restore-Dependencies.ps1') -VerifyOnly
-    $jar = 'Trinity-v2.80.0.jar'
-    $out = Join-Path ([IO.Path]::GetTempPath()) ('trinity-compile-' + [Guid]::NewGuid().ToString('N'))
-    $classes = Join-Path $out 'classes'
-    $testClasses = Join-Path $out 'tests'
-    New-Item -ItemType Directory -Path $classes,$testClasses | Out-Null
-    $target = @('--release','8','-Xlint:-options')
-    if ((Get-Content -LiteralPath (Join-Path $Jdk 'release') | Select-String '^JAVA_VERSION="1\.8\.')) {
-        $target = @('-source','1.8','-target','1.8')
-    }
-    $sources = @(Get-ChildItem -Path 'src\trinity\*.java' -File | ForEach-Object { $_.FullName })
-    & $compiler @target -encoding UTF-8 -cp 'lib/*' -d $classes @sources
-    if ($LASTEXITCODE -ne 0) { throw 'Trinity compilation failed.' }
-    $class = [IO.File]::ReadAllBytes((Join-Path $classes 'trinity\Trinity.class'))
-    if ($class[6] -ne 0 -or $class[7] -ne 52) { throw 'Expected Java 8 bytecode.' }
-    $candidate = Join-Path $out $jar
-    & $packer cfm $candidate MANIFEST.MF -C $classes . web
-    if ($LASTEXITCODE -ne 0) { throw 'Could not create executable JAR.' }
-    Write-Output "Compiled $jar for Java 8."
-    # The candidate runs beside the application to resolve its relative libraries and tools.
-    $scratchJar = Join-Path $PSScriptRoot ('trinity-check-' + [Guid]::NewGuid().ToString('N') + '.jar')
-    [IO.File]::Copy($candidate,$scratchJar)
-    if ($Test) {
-        $java = Join-Path $Runtime 'bin\java.exe'
-        & $java -jar $scratchJar --check-runtime
-        if ($LASTEXITCODE -ne 0) { throw 'Testing requires Oracle Java 8u321 x64.' }
-        $tests = @(Get-ChildItem -Path 'tests\*Test.java' -File | Sort-Object Name)
-        $testFiles = @($tests | ForEach-Object { $_.FullName })
-        & $compiler @target -encoding UTF-8 -cp "$scratchJar;lib/*" -d $testClasses @testFiles
-        if ($LASTEXITCODE -ne 0) { throw 'Test compilation failed.' }
-        foreach ($testFile in $tests) {
-            Write-Output "Running $($testFile.BaseName)"
-            & $java '-Dfile.encoding=UTF-8' '-Djava.awt.headless=true' -cp "$testClasses;$scratchJar;lib/*" "trinity.$($testFile.BaseName)"
-            if ($LASTEXITCODE -ne 0) { throw "Failed $($testFile.BaseName)" }
-        }
-        Write-Output "Passed $($tests.Count) test suites."
-    }
-    # Swap only after the requested checks pass. Keep the previous JAR on compilation or test failure.
-    $published = Join-Path $PSScriptRoot $jar
-    if ([IO.File]::Exists($published)) {
-        # Windows PowerShell binds an ordinary $null string as an invalid empty backup path.
-        [IO.File]::Replace($scratchJar,$published,[System.Management.Automation.Language.NullString]::Value)
-    } else {
-        [IO.File]::Move($scratchJar,$published)
-    }
-    Write-Output "Built $jar for Java 8."
-} finally {
-    if ((Get-Variable -Name scratchJar -Scope Local -ErrorAction SilentlyContinue) -and [IO.File]::Exists($scratchJar)) {
-        [IO.File]::Delete($scratchJar)
-    }
-    Pop-Location
-    if ((Get-Variable -Name out -ErrorAction SilentlyContinue) -and $out -and (Test-Path -LiteralPath $out)) {
-        $tmpRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
-        $actual = (Resolve-Path -LiteralPath $out).Path
-        if ((Split-Path -Parent $actual) -eq $tmpRoot -and (Split-Path -Leaf $actual) -match '^trinity-compile-[a-f0-9]{32}$') {
-            Remove-Item -LiteralPath $actual -Recurse -Force
-        }
-    }
+    if ($failed) { throw "Failed: $($failed -join ', ')" }
+    Write-Output 'Every check passed.'
 }

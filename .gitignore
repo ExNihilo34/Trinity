@@ -43,3 +43,8 @@ profiles-v*.lock
 *~
 /.runs/
 /Backups/
+bin/
+obj/
+.build/
+dist/
+/dist/

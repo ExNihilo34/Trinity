@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF>
+    <AssemblyName>StudioChecks</AssemblyName><RootNamespace>StudioChecks</RootNamespace><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
+    <RollForward>Major</RollForward><PlatformTarget>x64</PlatformTarget><TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="../../studio/Trinity.csproj"/></ItemGroup>
+</Project>

@@ -1,0 +1,13 @@
+<UserControl x:Class="Trinity.Pages.ModelsPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:t="clr-namespace:Trinity">
+  <ScrollViewer><StackPanel Margin="32,26,32,32" MaxWidth="1240">
+    <TextBlock Text="Models" Style="{StaticResource Title}"/>
+    <TextBlock Text="A model is the trained file that turns words into pictures. Each has its own taste." Style="{StaticResource Note}" Margin="0,4,0,22"/>
+    <Border x:Name="Progress" Style="{StaticResource Card}" BorderBrush="{StaticResource Edge}" Margin="0,0,0,18" Visibility="Collapsed"><DockPanel><Button x:Name="StopButton" DockPanel.Dock="Right" Content="Pause" t:Ui.Icon="&#xE769;" Margin="20,0,0,0" Click="StopClick"/><StackPanel><TextBlock x:Name="Stage" FontWeight="SemiBold"/><ProgressBar x:Name="Bar" Margin="0,10,0,0"/></StackPanel></DockPanel></Border>
+    <DockPanel Margin="0,0,0,12"><Button x:Name="Import" DockPanel.Dock="Right" Content="Add a model file" t:Ui.Icon="&#xE8E5;" Click="ImportClick" ToolTip="A Stable Diffusion 1.5 .safetensors file"/><StackPanel><TextBlock Text="On this PC" Style="{StaticResource Heading}"/><TextBlock x:Name="Space" Style="{StaticResource Note}" Margin="0,2,0,0"/></StackPanel></DockPanel>
+    <StackPanel x:Name="Installed"/>
+    <TextBlock Text="Get more" Style="{StaticResource Heading}" Margin="0,28,0,2"/>
+    <TextBlock Text="Downloads come from Hugging Face and are checked before use. Nothing you type or make is sent." Style="{StaticResource Note}" Margin="0,0,0,14"/>
+    <DockPanel Margin="0,0,0,12"><Button x:Name="FindButton" DockPanel.Dock="Right" Content="Look" t:Ui.Icon="&#xE721;" Margin="10,0,0,0" Click="FindClick"/><TextBox x:Name="Repo" t:Ui.Hint="Look inside a Hugging Face page, such as Lykon/DreamShaper" KeyDown="RepoKey" AutomationProperties.Name="Hugging Face page"/></DockPanel>
+    <StackPanel x:Name="Offers"/>
+  </StackPanel></ScrollViewer>
+</UserControl>

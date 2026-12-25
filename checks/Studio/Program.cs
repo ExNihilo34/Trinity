@@ -1,0 +1,297 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Trinity;
+using Trinity.Engine;
+
+// Drives the real window off screen, in its own folders. Usage: StudioChecks <shots folder> [ui|render]
+static class Program
+{
+    static int passed, failed;
+    static string shots = "", root = "";
+    static MainWindow window = null!;
+
+    static void Check(bool ok, string name) { if (ok) { passed++; return; } failed++; Console.WriteLine("FAIL  " + name); }
+
+    [STAThread]
+    static int Main(string[] args)
+    {
+        shots = Path.GetFullPath(args[0]);
+        Directory.CreateDirectory(shots);
+        root = Directory.CreateTempSubdirectory("Trinity-checks-").FullName;
+        App.UnderTest = true;
+        var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.InitializeComponent();
+        app.DispatcherUnhandledException += (_, e) => { failed++; Console.WriteLine("CRASH " + e.Exception); e.Handled = true; app.Dispatcher.InvokeShutdown(); };
+        app.Dispatcher.InvokeAsync(async () =>
+        {
+            try { if (args.Contains("render")) await Render(); else await Interface(); }
+            catch (Exception ex) { failed++; Console.WriteLine("CRASH " + ex); }
+            window?.Hide();
+            app.Dispatcher.InvokeShutdown();
+        });
+        Dispatcher.Run();
+        try { Directory.Delete(root, true); } catch (IOException) { Console.WriteLine("Left behind " + root); }
+        Console.WriteLine($"{passed} passed, {failed} failed");
+        return failed == 0 ? 0 : 1;
+    }
+
+    static string Library => Path.Combine(root, "library");
+    static string Output => Path.Combine(Library, "Trinity-v2.81.0", "output");
+    static string Data => Path.Combine(root, "data");
+
+    static async Task Open(int width, int height, Func<RenderPlan, IProgress<RenderProgress>, CancellationToken, Task<RenderResult>>? render = null)
+    {
+        Directory.CreateDirectory(Output);
+        window = new MainWindow(new Studio(Data, Library, render))
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowInTaskbar = false, ShowActivated = false, WindowState = WindowState.Normal, Width = width, Height = height
+        };
+        window.Show();
+        await Settle();
+    }
+
+    static async Task Settle(int ms = 260) { await Task.Delay(ms); await Dispatcher.CurrentDispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle); }
+    static async Task<bool> Until(Func<bool> done, int seconds = 20)
+    {
+        for (int i = 0; i < seconds * 20; i++) { if (done()) return true; await Task.Delay(50); }
+        return false;
+    }
+
+    static async Task Shot(string name)
+    {
+        await Settle();
+        var view = (FrameworkElement)window.Content;
+        var picture = new RenderTargetBitmap((int)view.ActualWidth, (int)view.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        var back = new DrawingVisual();
+        using (var dc = back.RenderOpen()) { dc.DrawRectangle(window.Background, null, new(view.RenderSize)); dc.DrawRectangle(new VisualBrush(view) { Stretch = Stretch.None, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new(view.RenderSize) }, null, new(view.RenderSize)); }
+        picture.Render(back);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(picture));
+        using var file = File.Create(Path.Combine(shots, name + ".png"));
+        png.Save(file);
+    }
+
+    static IEnumerable<T> All<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T match) yield return match;
+            foreach (var deeper in All<T>(child)) yield return deeper;
+        }
+    }
+
+    static void Click(ButtonBase button) { button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); if (button is RadioButton r) r.IsChecked = true; }
+    static ButtonBase? Button(string name, DependencyObject? within = null) => All<ButtonBase>(within ?? window).FirstOrDefault(b => b.IsVisible && (b.Content as string == name || AutomationProperties.GetName(b) == name));
+
+    // Every control must be reachable by name and none may be cut off by its page.
+    static void Inspect(string screen)
+    {
+        foreach (var control in All<Control>(window).Where(c => c.IsVisible && c is ButtonBase or TextBox or ComboBox or Slider or ListBox && c.TemplatedParent == null))
+        {
+            var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(control);
+            Check(!string.IsNullOrWhiteSpace(peer?.GetName()) || control is ListBox, $"{screen}: a {control.GetType().Name} has no name ({control.Name})");
+        }
+        foreach (var words in All<TextBlock>(window).Where(t => t.IsVisible && t.Text.Length > 1 && t.TextTrimming == TextTrimming.None && t.TextWrapping == TextWrapping.NoWrap))
+            Check(words.ActualWidth + .5 >= words.DesiredSize.Width - words.Margin.Left - words.Margin.Right, $"{screen}: cut off “{words.Text}”");
+    }
+
+    static string Sample(string name, int width, int height, Color a, Color b)
+    {
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle(new LinearGradientBrush(a, b, 60), null, new(0, 0, width, height));
+            var random = new Random(name.Length * 31 + width);
+            for (int i = 0; i < 9; i++) dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(70, 255, 255, 255)), null, new(random.Next(width), random.Next(height)), random.Next(20, 150), random.Next(20, 150));
+        }
+        var image = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        image.Render(visual);
+        var png = new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(image));
+        string path = Path.Combine(Output, name);
+        using (var file = File.Create(path)) png.Save(file);
+        return path;
+    }
+
+    static async Task<RenderResult> Pretend(RenderPlan plan, IProgress<RenderProgress> progress, CancellationToken ct)
+    {
+        var preview = File.ReadAllBytes(Directory.GetFiles(Output, "a-*.png")[0]);
+        for (int i = 1; i <= 10; i++) { await Task.Delay(60, ct); progress.Report(new($"Step {i} of 10", i / 10d, 10 - i, preview)); }
+        if (plan.Prompt.Contains("fail")) throw new TrinityException("The model file changed. Check it in Models.");
+        string id = Guid.NewGuid().ToString("N"), file = Path.Combine(Output, $"Trinity-{id}-1.png");
+        File.Copy(Directory.GetFiles(Output, "b-*.png")[0], file);
+        File.SetLastWriteTimeUtc(file, DateTime.UtcNow);
+        return new(id, file, new(768, 512, false, false), plan, DateTime.UtcNow, TimeSpan.FromSeconds(9));
+    }
+
+    static async Task Interface()
+    {
+        Directory.CreateDirectory(Output);
+        string wide = Sample("a-harbor.png", 768, 512, Color.FromRgb(20, 60, 120), Color.FromRgb(240, 150, 90));
+        Sample("b-meadow.png", 512, 768, Color.FromRgb(20, 110, 90), Color.FromRgb(230, 230, 120));
+        Sample("c-night.png", 1024, 512, Color.FromRgb(30, 10, 70), Color.FromRgb(80, 200, 255));
+        Sample("d-rose.png", 512, 512, Color.FromRgb(150, 30, 80), Color.FromRgb(255, 200, 190));
+        await Open(1440, 900, Pretend);
+        var create = window.Create;
+        await Until(() => window.Files.Count == 4);
+        Check(window.Files.Count == 4, "the gallery finds four results");
+        await Shot("01-create"); Inspect("create");
+
+        // Drafts stay with their own workflow.
+        create.Draft.Prompt = "a small red boat";
+        create.SetMode("image-to-image");
+        Check(create.Draft.Prompt == "", "each workflow has its own description");
+        await Shot("02-edit-empty"); Inspect("edit");
+        await create.UseAsync(wide, "image-to-image");
+        Check(create.Draft.Source == wide && (create.Draft.Width, create.Draft.Height) == (768, 512), "the shape follows the source");
+        create.Draft.Prompt = "a harbor at night";
+        Click(create.PaintButton);
+        create.Painter.Add(() => new(new Point[] {new(200, 200), new(420, 260), new(500, 340)}));
+        await Shot("03-edit-paint"); Inspect("paint");
+        var mask = create.Painter.Png();
+        Check(mask != null && Pictures.Decode(mask) is { PixelWidth: 768, PixelHeight: 512 }, "the painted area matches the output size");
+        create.Draft.Width = 512;
+        Check(!create.Painter.HasPaint, "changing the shape clears paint that no longer fits");
+        create.Draft.Width = 768;
+        await Settle(600);
+
+        create.SetMode("image-to-video"); Check(create.SoundBox.SelectedItem != null, "animate shows its sound choice"); await Shot("04-animate-empty"); Inspect("animate");
+        await create.UseAsync(wide, "image-to-video"); create.Advanced.IsExpanded = true; await Shot("05-animate"); Inspect("animate with a picture"); create.Advanced.IsExpanded = false;
+        Click(create.ProofButton);
+        Check(await Until(() => create.Picture.Comparing), "a preview compares the first and last frames");
+        await Shot("06-animate-preview");
+        create.SetMode("video-to-video"); await Shot("07-color"); Inspect("color");
+
+        // Queue
+        create.SetMode("text-to-image");
+        Check(create.Draft.Prompt == "a small red boat", "a description comes back with its workflow");
+        create.Draft.Count = 2; create.Draft.SeedLocked = true; create.Draft.Seed = 41;
+        Check(create.Start(), "a render starts");
+        create.Draft.Prompt = "a second idea"; create.Draft.Count = 1;
+        Check(create.Start(), "another render can be queued while one runs");
+        await Settle(320);
+        await Shot("08-rendering"); Inspect("rendering");
+        var jobs = window.Studio.Queue.Jobs;
+        Check(jobs.Count == 3 && jobs[1].Plan.Seed == 42 && jobs[2].Plan.Prompt == "a second idea", "queued renders keep their own settings and seeds");
+        window.Studio.Queue.Cancel(jobs[1]);
+        await window.Studio.Queue.Work; await Settle(500);
+        Check(jobs[0].State == JobState.Done && jobs[1].State == JobState.Cancelled && jobs[2].State == JobState.Done, "one stopped render does not stop the others");
+        Check(create.Shown == jobs[2].Result!.File, "the newest result is on the canvas");
+        await Shot("09-result"); Inspect("result");
+        create.Draft.Prompt = "please fail"; create.Start(); await window.Studio.Queue.Work; await Settle();
+        Check(All<TextBlock>(window.Toasts).Any(t => t.Text.Contains("model file changed")), "a failure is explained");
+        await Shot("10-failure");
+        window.Toasts.Children.Clear();
+
+        // Gallery
+        window.Go("Gallery"); await Settle(500);
+        Check(window.Gallery.Matches == 6, "the gallery shows new results");
+        await Shot("11-gallery"); Inspect("gallery");
+        window.Gallery.List.SelectedIndex = 0; await Settle(500);
+        await Shot("12-gallery-item"); Inspect("gallery item");
+        Check(window.Studio.History.Find(window.Gallery.Selected!.Name)?.Recipe.Description == "a second idea", "the gallery knows what made a result");
+        window.Gallery.Find("second idea"); Check(window.Gallery.Matches == 1, "search finds words from a description");
+        window.Gallery.Find("nothing like this"); await Shot("13-gallery-none"); Check(window.Gallery.Matches == 0, "an empty search says so");
+        window.Gallery.Find("");
+        await window.Star(window.Files.First(f => f.Name == "a-harbor.png"));
+        window.Gallery.Find("", "favorites"); Check(window.Gallery.Matches == 1, "favorites are saved and filtered"); window.Gallery.Find("");
+        create.Draft.Prompt = "something else";
+        window.Gallery.List.SelectedIndex = 0; await Settle(); Click(window.Gallery.Again); await Settle();
+        Check(create.Draft.Prompt != "something else" && window.Page == "Create", "settings can be used again");
+        window.ShowViewer(window.Files, 0); await Shot("14-viewer"); Inspect("viewer"); window.CloseOverlay();
+
+        // Other pages
+        window.Go("Enlarge"); await Shot("15-enlarge-empty"); Inspect("enlarge");
+        await window.Enlarge.Open(wide); window.Enlarge.Exact.IsChecked = true; Click(window.Enlarge.Go); await window.Enlarge.Work; await Settle();
+        Check(window.Enlarge.Result != null && window.Enlarge.Picture.Comparing, "enlarging works and compares");
+        await Shot("16-enlarged"); Inspect("enlarged");
+        window.Go("Frames"); await Shot("17-frames"); Inspect("frames");
+        window.Go("Models"); await Shot("18-models"); Inspect("models");
+        window.Go("Settings"); await window.Settings.CheckSetup(); await Shot("19-settings"); Inspect("settings");
+        Check(window.Settings.SetupText.Text == "Everything is ready.", "the setup check passes");
+        window.ShowPalette(); await Shot("20-find"); Inspect("find"); window.CloseOverlay();
+        window.ShowShortcuts(); await Shot("21-shortcuts"); window.CloseOverlay();
+        var ask = window.Ask("Stop and close?", "Trinity is still working on 2 renders.", "Stop and close", true); await Shot("22-question");
+        Click(Button("Cancel", window.Overlay)!); Check(!await ask, "a question can be declined");
+
+        // Sizes
+        window.Toasts.Children.Clear(); window.Go("Create"); create.Home();
+        (window.Width, window.Height) = (980, 640); await Settle(400); await Shot("23-small"); Inspect("small window");
+        create.SetMode("image-to-image"); await Shot("24-small-edit"); Inspect("small edit");
+        window.Go("Gallery"); await Shot("25-small-gallery"); Inspect("small gallery");
+        window.Go("Settings"); await Shot("26-small-settings"); window.Go("Models"); await Shot("27-small-models"); Inspect("small models");
+        (window.Width, window.Height) = (3440, 1400); window.Go("Create"); create.SetMode("text-to-image"); await Settle(400); await Shot("28-ultrawide"); Inspect("ultrawide");
+        window.Go("Gallery"); await Shot("29-ultrawide-gallery");
+
+        // Preferences survive a restart, and a damaged file does not stop the app.
+        create.Draft.Prompt = "remember me"; create.Draft.Style = "Noir?"; Check(window.SaveNow(), "preferences are saved");
+        window.Hide(); await Open(1440, 900, Pretend);
+        Check(window.Create.Draft.Prompt == "remember me" && window.Create.Draft.Style == Styles.None, "drafts return and bad values are repaired");
+        window.Hide();
+        File.WriteAllText(Path.Combine(Data, "studio.json"), "{ broken"); File.AppendAllText(Path.Combine(Data, "history.jsonl"), "{ broken\n");
+        await Open(1440, 900, Pretend);
+        Check(window.Create.Draft.Prompt == "" && File.Exists(Path.Combine(Data, "studio.json.unreadable")), "a damaged preferences file is kept and replaced");
+        Check(window.Studio.History.Count >= 2 && window.Studio.History.Skipped == 1, "one damaged history line is skipped");
+    }
+
+    static byte[] Pixels(string file)
+    {
+        var image = new FormatConvertedBitmap(Pictures.Decode(File.ReadAllBytes(file)), PixelFormats.Bgra32, null, 0);
+        var data = new byte[image.PixelWidth * image.PixelHeight * 4]; image.CopyPixels(data, image.PixelWidth * 4, 0); return data;
+    }
+
+    // Real renders on this PC's graphics card, saved to the test folder.
+    static async Task Render()
+    {
+        await Open(1440, 900);
+        var create = window.Create; var queue = window.Studio.Queue;
+        async Task<RenderJob> Make(string name, int seconds = 240)
+        {
+            Check(create.Start(), name + " starts");
+            var job = queue.Jobs[^1];
+            Check(await Until(() => !job.Active, seconds) && job.State == JobState.Done, $"{name} finishes ({job.State}: {job.Stage})");
+            await queue.Work; await Settle(900);
+            Console.WriteLine($"{name}: {job.Result?.Took.TotalSeconds:0.0} s  {job.Result?.Info}");
+            return job;
+        }
+        create.Draft.Prompt = "a lighthouse on a rocky coast at sunset, warm light in the window"; create.Draft.Style = "Cinematic"; create.Draft.Steps = 14; create.Draft.SeedLocked = true; create.Draft.Seed = 7;
+        bool preview = false; queue.Changed += () => { if (queue.Current is { } j) j.PropertyChanged += (_, _) => preview |= j.Preview != null; };
+        var first = await Make("picture");
+        Check(preview, "a live preview arrives while rendering"); await Shot("40-real-picture");
+        var again = await Make("the same picture");
+        if (first.Result != null && again.Result != null) Check(File.ReadAllBytes(first.Result.File).AsSpan().SequenceEqual(File.ReadAllBytes(again.Result.File)), "the same seed gives the same picture");
+        string source = first.Result!.File;
+
+        await create.UseAsync(source, "image-to-image"); create.Draft.Prompt = "a lighthouse on a rocky coast, a full moon in a starry night sky"; create.Draft.Steps = 14; create.Draft.Strength = .8;
+        Click(create.PaintButton); create.Painter.Brush(170); create.Painter.Add(() => new(new Point[] {new(60, 80), new(300, 80), new(700, 80)})); await Shot("41-real-paint");
+        var edited = await Make("painted edit"); await Shot("42-real-edit");
+        if (edited.Result != null)
+        {
+            var old = Pixels(source); var now = Pixels(edited.Result.File); long inside = 0, outside = 0;
+            for (int y = 0; y < 512; y++) for (int x = 0; x < 768; x++) { int i = (y * 768 + x) * 4, d = Math.Abs(old[i] - now[i]) + Math.Abs(old[i + 1] - now[i + 1]) + Math.Abs(old[i + 2] - now[i + 2]); if (y > 230) outside += d; else if (y is > 40 and < 120 && x is > 120 and < 640) inside += d; }
+            Console.WriteLine($"change inside paint {inside}, outside {outside}");
+            Check(inside > 100000 && outside == 0, "only the painted area changes");
+        }
+
+        await create.UseAsync(source, "image-to-video"); create.Draft.Length = 2; create.Draft.Loop = true; create.Draft.Move = "Drift"; create.Draft.Audio = "Score";
+        var movie = await Make("camera move with music"); await Shot("43-real-move");
+        Check(movie.Result?.Info is { Audio: "aac", Frames: 94 }, "the video has its music and exact length");
+
+        await create.UseAsync(movie.Result!.File, "video-to-video"); create.Draft.Look = "Teal and amber"; create.Draft.Amount = .7; create.Draft.Steady = true;
+        var colored = await Make("color look");
+        Check(colored.Result?.Info is { Audio: "aac", Frames: 94 }, "a color look keeps sound and timing");
+        window.Go("Frames"); Check(await window.Frames.Open(movie.Result.File) && await window.Frames.SaveAt(1.2), "a frame is saved"); await Shot("44-real-frame");
+        window.Go("Enlarge"); await window.Enlarge.Open(source); Check(window.Enlarge.Ai.IsChecked == true, "AI detail is offered"); Click(window.Enlarge.Go); await window.Enlarge.Work;
+        Check(window.Enlarge.Result != null, "AI enlarging works"); await Shot("45-real-enlarge");
+        Check(Directory.GetDirectories(Output).Length == 0, "no temporary folders are left");
+
+        create.SetMode("text-to-image"); create.Draft.Steps = 40; create.Start(); await Until(() => queue.Current?.Fraction > .1, 60); queue.CancelAll(); await queue.Work; await Settle(500);
+        Check(queue.Jobs[^1].State == JobState.Cancelled && Directory.GetDirectories(Output).Length == 0, "stopping midway leaves nothing behind");
+    }
+}
